@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createObservableSpeechToSpeechSession } from "../../src/live/session-events.js";
 import {
   LiveLang,
   type LiveLangEvent,
@@ -39,6 +40,25 @@ describe("LiveLang", () => {
       "response-end",
     ]);
     await session.close();
+  });
+
+  it("shares close failures with concurrent and reentrant callers", async () => {
+    const failure = new Error("transport close failed");
+    let reentrant: Promise<void> | undefined;
+    const close = vi.fn(() => {
+      reentrant = session.close();
+      throw failure;
+    });
+    const session = await createObservableSpeechToSpeechSession({}, async () => ({
+      appendAudio: async () => {},
+      close,
+    }));
+
+    const first = session.close();
+    expect(reentrant).toBe(first);
+    expect(session.close()).toBe(first);
+    await expect(first).rejects.toBe(failure);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("accepts a custom provider through the same connection lifecycle", async () => {

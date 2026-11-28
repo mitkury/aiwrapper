@@ -24,8 +24,7 @@ export async function createObservableSpeechToSpeechSession(
 ): Promise<SpeechToSpeechSession> {
   speechToSpeechFunctionDeclarations(options, supportsManualTools);
   const listeners = new Map<ListenerType, Set<Listener>>();
-  let closed = false;
-  let closing: Promise<void> | undefined;
+  let state: { status: "open" } | { status: "closed"; completion: Promise<void> } = { status: "open" };
   const dispatch = (event: SpeechToSpeechEvent): void => {
     const recipients = [
       options.onEvent,
@@ -33,13 +32,13 @@ export async function createObservableSpeechToSpeechSession(
       ...(listeners.get(event.type) ?? []),
     ];
     for (const listener of recipients) {
-      if (closed || options.signal?.aborted) return;
+      if (state.status === "closed" || options.signal?.aborted) return;
       callListener(listener, event);
     }
   };
   const transport = await createTransport({ ...options, onEvent: dispatch });
   const assertOpen = () => {
-    if (closed) throw new Error("Speech-to-speech session is closed");
+    if (state.status === "closed") throw new Error("Speech-to-speech session is closed");
   };
 
   return {
@@ -83,16 +82,18 @@ export async function createObservableSpeechToSpeechSession(
         await transport.sendToolResults!(results);
       },
     } : {}),
-    async close() {
-      if (!closed) {
-        closed = true;
-        listeners.clear();
-        closing = transport.close();
-      }
-      await closing;
+    close() {
+      if (state.status === "closed") return state.completion;
+      // Publish the shared result before close can synchronously call back.
+      let settle!: (result: Promise<void>) => void;
+      const completion = new Promise<void>((resolve) => { settle = resolve; });
+      state = { status: "closed", completion };
+      listeners.clear();
+      settle((async () => transport.close())());
+      return completion;
     },
     addEventListener(type: ListenerType, listener: Listener) {
-      if (closed) return;
+      if (state.status === "closed") return;
       const group = listeners.get(type) ?? new Set<Listener>();
       group.add(listener);
       listeners.set(type, group);

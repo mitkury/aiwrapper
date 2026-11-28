@@ -96,13 +96,11 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
   private socket?: RealtimeSpeechWebSocket;
   private state: "connecting" | "open" | "closed" = "connecting";
   private configurationSent = false;
-  private responseActive = false;
-  private responseInterrupted = false;
+  // The server can finish generating while playback or tool handling is still active.
+  private responsePhase: "idle" | "requested" | "generating" | "canceling" | "done" = "idle";
+  private playback: "idle" | "active" | "interrupted" = "idle";
   private responseGeneration = 0;
-  private responseDone = false;
   private manualContinuationGeneration = -1;
-  private responseRequested = false;
-  private cancellationRequested = false;
   private textResponsePending = false;
   private readonly manualCalls = new Map<string, { name: string; generation: number }>();
   private messageTask: Promise<void> = Promise.resolve();
@@ -215,10 +213,10 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
     } });
     if (options.turnComplete === false) return;
     this.textResponsePending = true;
-    if ((this.responseActive && !this.responseDone) || this.responseRequested) {
+    if (this.responsePhase !== "idle" && this.responsePhase !== "done") {
       this.cancelResponse();
     } else {
-      if (this.responseActive) this.emitInterrupted();
+      if (this.playback === "active") this.emitInterrupted();
       this.requestTextResponse();
     }
   }
@@ -232,9 +230,11 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
   async interrupt(): Promise<void> {
     this.assertOpen();
     this.textResponsePending = false;
-    if (this.responseRequested || (this.responseActive && !this.responseInterrupted)) {
-      if (!this.responseDone || this.responseRequested) this.cancelResponse();
-      else this.emitInterrupted();
+    if (this.responsePhase === "requested" ||
+        (this.responsePhase === "generating" && this.playback === "active")) {
+      this.cancelResponse();
+    } else if (this.playback === "active") {
+      this.emitInterrupted();
     }
   }
 
@@ -275,26 +275,25 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
   }
 
   private cancelResponse(): void {
-    if (this.cancellationRequested) return;
-    this.cancellationRequested = true;
+    if (this.responsePhase === "canceling") return;
+    this.responsePhase = "canceling";
     this.send({ type: "response.cancel" });
     this.emitInterrupted();
   }
 
   private requestTextResponse(): void {
     this.textResponsePending = false;
-    this.responseRequested = true;
+    this.responsePhase = "requested";
     this.send({ type: "response.create" });
   }
 
   private continueManualResponse(): void {
-    if (!this.responseDone || this.responseRequested || this.responseInterrupted || this.seenToolCallIds.size === 0
+    if (this.responsePhase !== "done" || this.playback === "interrupted" || this.seenToolCallIds.size === 0
       || this.manualContinuationGeneration === this.responseGeneration) return;
     if ([...this.manualCalls.values()].some(call => call.generation === this.responseGeneration)) return;
     this.manualContinuationGeneration = this.responseGeneration;
-    this.responseDone = false;
-    this.responseActive = false;
-    this.responseRequested = true;
+    this.playback = "idle";
+    this.responsePhase = "requested";
     this.send({ type: "response.create" });
   }
 
@@ -349,19 +348,21 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
     }
     if (type === "response.created") {
       this.responseGeneration += 1;
-      this.responseRequested = false;
-      this.responseDone = false;
       this.seenToolCallIds.clear();
-      this.responseActive = true;
-      this.responseInterrupted = this.cancellationRequested;
-      if (!this.responseInterrupted) this.session.onEvent?.({ type: "response-start" });
+      if (this.responsePhase === "canceling") {
+        this.playback = "interrupted";
+      } else {
+        this.responsePhase = "generating";
+        this.playback = "active";
+        this.session.onEvent?.({ type: "response-start" });
+      }
       return;
     }
     if (
       type === "response.output_audio.delta" ||
       type === "response.audio.delta"
     ) {
-      if (!this.responseInterrupted && typeof event.delta === "string" && event.delta) {
+      if (this.playback !== "interrupted" && typeof event.delta === "string" && event.delta) {
         this.session.onEvent?.({
           type: "output-audio",
           ...(this.provider.conversationControl && typeof event.item_id === "string" && event.item_id
@@ -421,7 +422,7 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
         type: "input-speech-start",
         ...(typeof event.item_id === "string" ? { id: event.item_id } : {}),
       });
-      if (this.responseActive) this.emitInterrupted();
+      if (this.playback === "active") this.emitInterrupted();
       return;
     }
     if (type === "output_audio_buffer.cleared") {
@@ -461,9 +462,7 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
             } | null;
           }
         | undefined;
-      this.responseDone = true;
-      this.responseRequested = false;
-      this.cancellationRequested = false;
+      this.responsePhase = "done";
       if (response?.status === "cancelled" || response?.status === "failed") {
         this.pendingToolCalls.clear();
         this.cancelManualCalls();
@@ -488,10 +487,10 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
           this.fail(toError(error))
         );
         return;
-      } else if (!this.responseInterrupted) {
+      } else if (this.playback !== "interrupted") {
         this.session.onEvent?.({ type: "response-end" });
       }
-      this.responseActive = false;
+      if (this.playback === "active") this.playback = "idle";
       if (this.textResponsePending) this.requestTextResponse();
       return;
     }
@@ -519,7 +518,7 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
     value: unknown,
     id?: unknown,
   ): void {
-    if (type === "output-transcript" && this.responseInterrupted) return;
+    if (type === "output-transcript" && this.playback === "interrupted") return;
     if (typeof value !== "string" || (!value && transcriptType !== "final")) return;
     this.session.onEvent?.({
       type,
@@ -532,8 +531,9 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
   }
 
   private emitInterrupted(): void {
-    if ((!this.responseActive && !this.responseRequested) || this.responseInterrupted) return;
-    this.responseInterrupted = true;
+    if (this.playback === "interrupted") return;
+    if (this.playback === "idle" && this.responsePhase !== "requested" && this.responsePhase !== "canceling") return;
+    this.playback = "interrupted";
     this.session.onEvent?.({ type: "response-interrupted" });
   }
 
@@ -559,7 +559,7 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
   private queueToolCall(
     call: ReturnType<typeof parseSpeechToSpeechToolCall>,
   ): void {
-    if (!call || this.responseInterrupted || this.seenToolCallIds.has(call.callId)) return;
+    if (!call || this.playback === "interrupted" || this.seenToolCallIds.has(call.callId)) return;
     this.seenToolCallIds.add(call.callId);
     if (this.session.toolHandling === "manual") {
       this.manualCalls.set(call.callId, { name: call.name, generation: this.responseGeneration });
@@ -594,9 +594,9 @@ class OpenAICompatibleRealtimeSpeechToSpeechSession {
     }
     // A newer turn or a barge-in supersedes this continuation. Tool outputs
     // still belong in history, but must not restart an interrupted response.
-    if (generation === this.responseGeneration && !this.responseInterrupted) {
-      this.responseActive = false;
-      this.responseRequested = true;
+    if (generation === this.responseGeneration && this.playback !== "interrupted") {
+      this.playback = "idle";
+      this.responsePhase = "requested";
       this.send({ type: "response.create" });
     }
   }

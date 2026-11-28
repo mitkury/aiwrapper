@@ -1,3 +1,4 @@
+import { AsyncQueue } from "../async-queue.js";
 import { emitUsage, type UsageHandler } from "../usage.js";
 import {
   assertPcmFrame,
@@ -175,7 +176,7 @@ class AmazonNovaSonicSession {
       this.pushEvent({ promptEnd: { promptName: this.promptName } });
       this.pushEvent({ sessionEnd: {} });
     }
-    this.input.close();
+    this.input.end();
     this.controller.abort();
     this.closeTransport?.();
     this.unlinkAbort();
@@ -456,54 +457,6 @@ type NovaContent = {
   generationStage: string;
   text: string;
 };
-
-class AsyncQueue<T> implements AsyncIterable<T> {
-  private readonly values: T[] = [];
-  private readonly readers: Array<{
-    resolve: (value: IteratorResult<T>) => void;
-    reject: (reason?: unknown) => void;
-  }> = [];
-  private ended = false;
-  private error?: Error;
-
-  push(value: T): void {
-    if (this.ended) return;
-    const reader = this.readers.shift();
-    if (reader) reader.resolve({ value, done: false });
-    else this.values.push(value);
-  }
-
-  close(): void {
-    if (this.ended) return;
-    this.ended = true;
-    for (const reader of this.readers.splice(0)) {
-      reader.resolve({ value: undefined, done: true });
-    }
-  }
-
-  fail(error: Error): void {
-    if (this.ended) return;
-    this.ended = true;
-    this.error = error;
-    for (const reader of this.readers.splice(0)) reader.reject(error);
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return {
-      next: () => {
-        const value = this.values.shift();
-        if (value !== undefined) return Promise.resolve({ value, done: false });
-        if (this.error) return Promise.reject(this.error);
-        if (this.ended) {
-          return Promise.resolve({ value: undefined, done: true });
-        }
-        return new Promise<IteratorResult<T>>((resolve, reject) => {
-          this.readers.push({ resolve, reject });
-        });
-      },
-    };
-  }
-}
 
 async function invokeNovaSonic(options: {
   modelId: string;

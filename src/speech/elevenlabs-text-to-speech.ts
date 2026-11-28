@@ -1,3 +1,4 @@
+import { AsyncQueue } from "../async-queue.js";
 import { emitUsage, type UsageHandler } from "../usage.js";
 import { httpRequestWithRetry as fetch } from "../http-request.js";
 import {
@@ -179,18 +180,17 @@ type ElevenLabsStreamMessage = {
 };
 
 class ElevenLabsStreamingTextToSpeechSession implements StreamingTextToSpeechSession {
-  private readonly frames = new AsyncFrameQueue();
+  private readonly frames = new AsyncQueue<PcmAudioFrame>();
   private carry: number | undefined;
   private inputEnded = false;
   private closed = false;
-  private finalized = false;
   private readonly onMessage = (event: { data?: unknown }) => {
     void this.handleMessage(event.data).catch((error) => this.fail(error));
   };
   private readonly onError = () =>
     this.fail(new Error("ElevenLabs text-to-speech WebSocket failed"));
   private readonly onClose = () => {
-    if (!this.closed && !this.finalized) {
+    if (!this.closed && !this.frames.ended) {
       this.fail(
         new Error(
           "ElevenLabs text-to-speech WebSocket closed before completion",
@@ -255,7 +255,6 @@ class ElevenLabsStreamingTextToSpeechSession implements StreamingTextToSpeechSes
       if (this.carry !== undefined) {
         throw new Error("ElevenLabs returned an incomplete PCM sample");
       }
-      this.finalized = true;
       this.frames.end();
     }
   }
@@ -292,47 +291,6 @@ class ElevenLabsStreamingTextToSpeechSession implements StreamingTextToSpeechSes
     this.socket.removeEventListener("error", this.onError);
     this.socket.removeEventListener("close", this.onClose);
     this.signal?.removeEventListener("abort", this.onAbort);
-  }
-}
-
-class AsyncFrameQueue implements AsyncIterator<PcmAudioFrame> {
-  private readonly values: PcmAudioFrame[] = [];
-  private readonly waiters: Array<{
-    resolve: (result: IteratorResult<PcmAudioFrame>) => void;
-    reject: (error: Error) => void;
-  }> = [];
-  private finished = false;
-  private error?: Error;
-
-  next(): Promise<IteratorResult<PcmAudioFrame>> {
-    const value = this.values.shift();
-    if (value) return Promise.resolve({ value, done: false });
-    if (this.error) return Promise.reject(this.error);
-    if (this.finished) return Promise.resolve({ value: undefined, done: true });
-    return new Promise((resolve, reject) =>
-      this.waiters.push({ resolve, reject }),
-    );
-  }
-
-  push(value: PcmAudioFrame): void {
-    if (this.finished || this.error) return;
-    const waiter = this.waiters.shift();
-    if (waiter) waiter.resolve({ value, done: false });
-    else this.values.push(value);
-  }
-
-  end(): void {
-    if (this.finished || this.error) return;
-    this.finished = true;
-    for (const waiter of this.waiters.splice(0)) {
-      waiter.resolve({ value: undefined, done: true });
-    }
-  }
-
-  fail(error: Error): void {
-    if (this.finished || this.error) return;
-    this.error = error;
-    for (const waiter of this.waiters.splice(0)) waiter.reject(error);
   }
 }
 
