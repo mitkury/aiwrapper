@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { openMediaStream } from '../realtime/open-media-stream';
 
 	type ProviderConfig = {
 		openai: boolean;
@@ -7,7 +8,7 @@
 		elevenLabsVoiceId: string;
 		openaiVoice: string;
 	};
-	type Phase = 'idle' | 'recording' | 'transcribing' | 'speaking';
+	type Phase = 'idle' | 'requesting-microphone' | 'recording' | 'transcribing' | 'generating' | 'playing';
 
 	let config = $state<ProviderConfig>({
 		openai: false,
@@ -21,9 +22,8 @@
 	let voice = $state('coral');
 	let error = $state('');
 	let recordingSeconds = $state(0);
-	let audioPlaying = $state(false);
+	const ready = $derived(phase === 'idle' || phase === 'playing');
 
-	let microphoneStream: MediaStream | undefined;
 	let recordingContext: AudioContext | undefined;
 	let recordingSource: MediaStreamAudioSourceNode | undefined;
 	let recordingProcessor: ScriptProcessorNode | undefined;
@@ -61,21 +61,25 @@
 	}
 
 	async function startRecording() {
+		if (!ready) return;
 		error = '';
 		transcript = '';
 		stopPlayback();
-		activeRequest?.abort();
+		const controller = new AbortController();
+		activeRequest = controller;
+		phase = 'requesting-microphone';
 		recordingChunks = [];
 
 		try {
-			microphoneStream = await navigator.mediaDevices.getUserMedia({
+			const microphoneStream = await openMediaStream({
 				audio: {
 					channelCount: 1,
 					echoCancellation: true,
 					noiseSuppression: true,
 					autoGainControl: true
 				}
-			});
+			}, controller.signal);
+			if (controller.signal.aborted) return;
 			recordingContext = new AudioContext();
 			recordingSampleRate = recordingContext.sampleRate;
 			recordingSource = recordingContext.createMediaStreamSource(microphoneStream);
@@ -97,7 +101,11 @@
 				recordingSeconds = (Date.now() - recordingStartedAt) / 1000;
 			}, 100);
 		} catch (recordingError) {
+			if (controller.signal.aborted) return;
+			controller.abort();
 			await stopRecorderResources();
+			if (controller !== activeRequest) return;
+			activeRequest = undefined;
 			phase = 'idle';
 			error = errorMessage(recordingError);
 		}
@@ -106,18 +114,21 @@
 	async function stopAndTranscribe() {
 		if (phase !== 'recording') return;
 		phase = 'transcribing';
+		activeRequest?.abort();
+		const controller = new AbortController();
+		activeRequest = controller;
 		const samples = concatenate(recordingChunks);
 		const sampleRate = recordingSampleRate;
 		await stopRecorderResources();
+		if (controller.signal.aborted) return;
 
 		if (samples.length === 0) {
+			activeRequest = undefined;
 			phase = 'idle';
 			error = 'The microphone did not produce any audio.';
 			return;
 		}
 
-		const controller = new AbortController();
-		activeRequest = controller;
 		try {
 			const response = await fetch('/api/speech/transcribe', {
 				method: 'POST',
@@ -130,24 +141,27 @@
 			});
 			const result = (await response.json()) as { text?: string; error?: string };
 			if (!response.ok) throw new Error(result.error || 'Transcription failed');
+			if (controller.signal.aborted) return;
 			transcript = result.text ?? '';
 		} catch (transcriptionError) {
 			if (!controller.signal.aborted) error = errorMessage(transcriptionError);
 		} finally {
-			if (activeRequest === controller) activeRequest = undefined;
-			phase = 'idle';
+			if (activeRequest === controller) {
+				activeRequest = undefined;
+				phase = 'idle';
+			}
 		}
 	}
 
 	async function speak() {
 		const text = transcript.trim();
-		if (!text) return;
+		if (!text || !ready) return;
 		error = '';
 		stopPlayback();
 		activeRequest?.abort();
 		const controller = new AbortController();
 		activeRequest = controller;
-		phase = 'speaking';
+		phase = 'generating';
 
 		try {
 			const response = await fetch('/api/speech/speak', {
@@ -162,12 +176,16 @@
 			}
 
 			const sampleRate = Number(response.headers.get('x-audio-sample-rate'));
-			await playPcm(await response.arrayBuffer(), sampleRate);
+			const bytes = await response.arrayBuffer();
+			if (!controller.signal.aborted) playPcm(bytes, sampleRate);
 		} catch (speechError) {
-			if (!controller.signal.aborted) error = errorMessage(speechError);
+			if (!controller.signal.aborted) {
+				error = errorMessage(speechError);
+				stopPlayback();
+				phase = 'idle';
+			}
 		} finally {
 			if (activeRequest === controller) activeRequest = undefined;
-			phase = 'idle';
 		}
 	}
 
@@ -181,25 +199,28 @@
 	async function stopRecorderResources() {
 		if (recordingTimer) clearInterval(recordingTimer);
 		recordingTimer = undefined;
-		recordingProcessor?.disconnect();
+		if (recordingProcessor) {
+			recordingProcessor.onaudioprocess = null;
+			recordingProcessor.disconnect();
+		}
 		recordingSource?.disconnect();
 		recordingGain?.disconnect();
-		microphoneStream?.getTracks().forEach((track) => track.stop());
-		if (recordingContext && recordingContext.state !== 'closed') {
-			await recordingContext.close();
-		}
-		microphoneStream = undefined;
+		const context = recordingContext;
 		recordingContext = undefined;
 		recordingSource = undefined;
 		recordingProcessor = undefined;
 		recordingGain = undefined;
+		if (context && context.state !== 'closed') {
+			await context.close().catch((cause) => { error = errorMessage(cause); });
+		}
 	}
 
-	async function playPcm(bytes: ArrayBuffer, sampleRate: number) {
+	function playPcm(bytes: ArrayBuffer, sampleRate: number) {
 		if (!Number.isFinite(sampleRate) || sampleRate <= 0 || bytes.byteLength % 2 !== 0) {
 			throw new Error('The server returned an invalid PCM response');
 		}
 		const context = new AudioContext();
+		playbackContext = context;
 		const view = new DataView(bytes);
 		const buffer = context.createBuffer(1, bytes.byteLength / 2, sampleRate);
 		const channel = buffer.getChannelData(0);
@@ -215,12 +236,11 @@
 			if (context.state !== 'closed') void context.close();
 			playbackSource = undefined;
 			playbackContext = undefined;
-			audioPlaying = false;
+			phase = 'idle';
 		};
-		playbackContext = context;
 		playbackSource = source;
 		source.start();
-		audioPlaying = true;
+		phase = 'playing';
 	}
 
 	function stopPlayback() {
@@ -233,7 +253,7 @@
 		if (playbackContext && playbackContext.state !== 'closed') void playbackContext.close();
 		playbackSource = undefined;
 		playbackContext = undefined;
-		audioPlaying = false;
+		if (phase === 'playing') phase = 'idle';
 	}
 
 	function floatToPcm(input: Float32Array): Int16Array {
@@ -311,13 +331,13 @@
 					<button
 						type="button"
 						onclick={startRecording}
-						disabled={phase !== 'idle' || !config.openai}
+						disabled={!ready || !config.openai}
 						class="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
 					>
-						{phase === 'transcribing' ? 'Transcribing…' : 'Record'}
+						{phase === 'requesting-microphone' ? 'Requesting microphone…' : phase === 'transcribing' ? 'Transcribing…' : 'Record'}
 					</button>
 				{/if}
-				{#if phase === 'transcribing' || phase === 'speaking'}
+				{#if phase === 'requesting-microphone' || phase === 'transcribing' || phase === 'generating'}
 					<button
 						type="button"
 						onclick={cancel}
@@ -373,13 +393,13 @@
 					type="button"
 					onclick={speak}
 					disabled={!transcript.trim() ||
-						phase !== 'idle' ||
+						!ready ||
 						(ttsProvider === 'openai' ? !config.openai : !config.elevenlabs || !voice.trim())}
 					class="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
 				>
-					{phase === 'speaking' ? 'Generating…' : 'Generate & play'}
+					{phase === 'generating' ? 'Generating…' : 'Generate & play'}
 				</button>
-				{#if audioPlaying}
+				{#if phase === 'playing'}
 					<button
 						type="button"
 						onclick={stopPlayback}

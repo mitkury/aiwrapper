@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { openMediaStream } from '../realtime/open-media-stream';
 	import { PcmStreamPlayer } from '$lib/realtime/pcm-player';
 	import { resampleToPcm } from '$lib/realtime/pcm';
 	import {
@@ -19,7 +20,7 @@
 		voice: string;
 	};
 	type LiveConfig = Record<SpeechToSpeechProviderId, ProviderConfig>;
-	type Phase = 'disconnected' | 'connecting' | 'listening' | 'thinking' | 'speaking';
+	type Phase = 'disconnected' | 'connecting' | 'disconnecting' | 'listening' | 'thinking' | 'speaking';
 	type TimelineEntry = {
 		stage: Exclude<SpeechToSpeechTimelineStage, 'session-ready'>;
 		milliseconds: number;
@@ -63,6 +64,7 @@
 
 	let session: RemoteSpeechToSpeechSession | undefined;
 	let unsubscribe: (() => void) | undefined;
+	let connection: AbortController | undefined;
 	let mediaStream: MediaStream | undefined;
 	let recordingContext: AudioContext | undefined;
 	let recordingSource: MediaStreamAudioSourceNode | undefined;
@@ -76,7 +78,7 @@
 	const canConnect = $derived(
 		configLoaded && selectedConfig.configured && model.trim() && voice.trim()
 	);
-	const connected = $derived(phase !== 'disconnected' && phase !== 'connecting');
+	const connected = $derived(phase !== 'disconnected' && phase !== 'connecting' && phase !== 'disconnecting');
 	const timelineParts = $derived.by(() => {
 		let previous = 0;
 		return timelineEntries.map((entry) => {
@@ -154,8 +156,10 @@
 		timelineEntries = [];
 		toolEntries = [];
 		phase = 'connecting';
+		const attempt = new AbortController();
+		connection = attempt;
 		try {
-			mediaStream = await navigator.mediaDevices.getUserMedia({
+			const stream = await openMediaStream({
 				audio: {
 					channelCount: 1,
 					echoCancellation: true,
@@ -163,9 +167,12 @@
 					autoGainControl: true
 				},
 				video: false
-			});
+			}, attempt.signal);
+			if (attempt.signal.aborted) return;
+			mediaStream = stream;
 			player = new PcmStreamPlayer();
 			await player.resume();
+			if (attempt.signal.aborted) return;
 			session = new RemoteSpeechToSpeechSession({
 				provider,
 				model: model.trim(),
@@ -174,10 +181,12 @@
 			});
 			unsubscribe = session.subscribe(handleEvent);
 			await session.connect();
+			if (attempt.signal.aborted) return;
 			sessionInputRate = session.inputSampleRate;
 			startMicrophone(session);
 			phase = 'listening';
 		} catch (value) {
+			if (attempt.signal.aborted) return;
 			error = errorMessage(value);
 			await disconnect();
 		}
@@ -191,7 +200,7 @@
 		recordingGain = recordingContext.createGain();
 		recordingGain.gain.value = 0;
 		recordingProcessor.onaudioprocess = (event) => {
-			if (phase === 'disconnected') return;
+			if (!connection || activeSession !== session) return;
 			const samples = resampleToPcm(
 				event.inputBuffer.getChannelData(0),
 				recordingContext?.sampleRate ?? activeSession.inputSampleRate,
@@ -207,7 +216,7 @@
 					})
 				)
 				.catch((value) => {
-					if (phase !== 'disconnected') error = errorMessage(value);
+					if (connection && activeSession === session) error = errorMessage(value);
 				});
 		};
 		recordingSource.connect(recordingProcessor);
@@ -307,23 +316,31 @@
 	}
 
 	async function disconnect() {
-		recordingProcessor?.disconnect();
+		if (!connection) return;
+		phase = 'disconnecting';
+		connection.abort();
+		connection = undefined;
+		unsubscribe?.();
+		unsubscribe = undefined;
+		if (recordingProcessor) {
+			recordingProcessor.onaudioprocess = null;
+			recordingProcessor.disconnect();
+		}
 		recordingSource?.disconnect();
 		recordingGain?.disconnect();
 		recordingProcessor = undefined;
 		recordingSource = undefined;
 		recordingGain = undefined;
-		mediaStream?.getTracks().forEach((track) => track.stop());
 		mediaStream = undefined;
-		if (recordingContext && recordingContext.state !== 'closed') await recordingContext.close();
+		if (recordingContext && recordingContext.state !== 'closed') {
+			await recordingContext.close().catch((cause) => { error = errorMessage(cause); });
+		}
 		recordingContext = undefined;
 		await audioUploadTail;
 		const activeSession = session;
 		session = undefined;
 		if (activeSession) await activeSession.close().catch(() => undefined);
-		unsubscribe?.();
-		unsubscribe = undefined;
-		await player?.close();
+		await player?.close().catch((cause) => { error = errorMessage(cause); });
 		player = undefined;
 		sessionInputRate = undefined;
 		phase = 'disconnected';
@@ -335,6 +352,7 @@
 
 	function phaseLabel(value: Phase): string {
 		if (value === 'connecting') return 'Connecting';
+		if (value === 'disconnecting') return 'Disconnecting';
 		if (value === 'listening') return 'Listening';
 		if (value === 'thinking') return 'Thinking';
 		if (value === 'speaking') return 'Speaking';
@@ -419,10 +437,10 @@
 		</div>
 		<button
 			onclick={connected ? disconnect : connect}
-			disabled={phase === 'connecting' || (!connected && !canConnect)}
+			disabled={phase === 'connecting' || phase === 'disconnecting' || (!connected && !canConnect)}
 			class="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-40"
 		>
-			{connected ? 'Disconnect' : phase === 'connecting' ? 'Connecting…' : 'Connect microphone'}
+			{connected ? 'Disconnect' : phase === 'connecting' ? 'Connecting…' : phase === 'disconnecting' ? 'Disconnecting…' : 'Connect microphone'}
 		</button>
 	</div>
 

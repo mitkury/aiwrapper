@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { openMediaStream } from '../realtime/open-media-stream';
 	import { getProviderPreferences } from '$lib/provider-settings.svelte';
 	import {
 		getProviderConfig,
@@ -32,7 +33,7 @@
 	type TtsProvider = 'openai' | 'elevenlabs';
 	type VoiceOption = { id: string; name: string };
 	type Phase =
-		'disconnected' | 'connecting' | 'listening' | 'user-speaking' | 'thinking' | 'speaking';
+		'disconnected' | 'connecting' | 'disconnecting' | 'listening' | 'user-speaking' | 'thinking' | 'speaking';
 	type TranscriptEntry = {
 		id: number;
 		speaker: 'user' | 'assistant';
@@ -91,6 +92,7 @@
 
 	let agent: RemoteRealtimeSession | undefined;
 	let unsubscribeAgent: (() => void) | undefined;
+	let connection: AbortController | undefined;
 	let mediaStream: MediaStream | undefined;
 	let recordingContext: AudioContext | undefined;
 	let recordingSource: MediaStreamAudioSourceNode | undefined;
@@ -101,7 +103,7 @@
 	let player: PcmStreamPlayer | undefined;
 	let transcriptId = 0;
 
-	const connected = $derived(phase !== 'disconnected' && phase !== 'connecting');
+	const connected = $derived(phase !== 'disconnected' && phase !== 'connecting' && phase !== 'disconnecting');
 	const llmProviderConfig = $derived(getProviderConfig(llmProviderId));
 	const llmModels = $derived(getProviderModels(llmProviderConfig));
 	const selectedLlmModelIsInCatalog = $derived(llmModels.some((model) => model.id === modelName));
@@ -249,13 +251,15 @@
 		if (!canConnect || phase !== 'disconnected') return;
 		clearError();
 		phase = 'connecting';
+		const attempt = new AbortController();
+		connection = attempt;
 		transcripts = [];
 		resetLatency();
 
 		try {
-			mediaStream =
+			const stream =
 				microphoneEnabled || cameraEnabled
-					? await navigator.mediaDevices.getUserMedia({
+					? await openMediaStream({
 							audio: microphoneEnabled
 								? {
 										channelCount: 1,
@@ -267,16 +271,20 @@
 							video: cameraEnabled
 								? { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'environment' }
 								: false
-						})
+						}, attempt.signal)
 					: undefined;
+			if (attempt.signal.aborted) return;
+			mediaStream = stream;
 
 			if (cameraEnabled && mediaStream && videoElement) {
 				videoElement.srcObject = mediaStream;
 				await videoElement.play();
+				if (attempt.signal.aborted) return;
 			}
 
 			player = new PcmStreamPlayer();
 			await player.resume();
+			if (attempt.signal.aborted) return;
 			agent = new RemoteRealtimeSession({
 				stt: { provider: sttProvider, model: sttModel },
 				llm: { provider: llmProviderId, model: modelName },
@@ -284,13 +292,16 @@
 			});
 			unsubscribeAgent = agent.subscribe(handleAgentEvent);
 			await agent.connect();
+			if (attempt.signal.aborted) return;
 			startMicrophone();
 			if (cameraEnabled) {
 				await captureCameraFrame();
+				if (attempt.signal.aborted) return;
 				cameraTimer = setInterval(() => void captureCameraFrame(), 1000);
 			}
 			phase = 'listening';
 		} catch (connectError) {
+			if (attempt.signal.aborted) return;
 			reportError('Connection', connectError);
 			await disconnect();
 		}
@@ -304,7 +315,7 @@
 		recordingGain = recordingContext.createGain();
 		recordingGain.gain.value = 0;
 		recordingProcessor.onaudioprocess = (event) => {
-			if (!microphoneEnabled || !agent || phase === 'disconnected') return;
+			if (!microphoneEnabled || !agent || !connection) return;
 			const samples = resampleToPcm(
 				event.inputBuffer.getChannelData(0),
 				recordingContext?.sampleRate ?? 24000,
@@ -321,7 +332,7 @@
 					})
 				)
 				.catch((uploadError) => {
-					if (phase !== 'disconnected') reportError('Speech input', uploadError);
+					if (connection && activeAgent === agent) reportError('Speech input', uploadError);
 				});
 		};
 		recordingSource.connect(recordingProcessor);
@@ -332,6 +343,7 @@
 	async function captureCameraFrame() {
 		if (!agent || !cameraEnabled || !videoElement || !canvasElement || !videoElement.videoWidth)
 			return;
+		const activeAgent = agent;
 		const width = Math.min(384, videoElement.videoWidth);
 		const height = Math.round((videoElement.videoHeight / videoElement.videoWidth) * width);
 		canvasElement.width = width;
@@ -342,7 +354,7 @@
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvasElement.toBlob(resolve, 'image/jpeg', 0.65)
 		);
-		if (blob) agent.setImage({ kind: 'blob', blob, mimeType: 'image/jpeg' });
+		if (blob && connection && activeAgent === agent) activeAgent.setImage({ kind: 'blob', blob, mimeType: 'image/jpeg' });
 	}
 
 	function handleAgentEvent(event: RemoteRealtimeEvent) {
@@ -416,7 +428,8 @@
 	async function sendTypedMessage(event: SubmitEvent) {
 		event.preventDefault();
 		const text = textInput.trim();
-		if (!text || !agent) return;
+		if (!text || !agent || !connection) return;
+		const attempt = connection;
 		textInput = '';
 		clearError();
 		resetLatency();
@@ -424,6 +437,7 @@
 		try {
 			await agent.sendText(text);
 		} catch (sendError) {
+			if (attempt.signal.aborted) return;
 			if (!error) reportError('Pipeline error', sendError);
 			phase = 'listening';
 		}
@@ -505,26 +519,34 @@
 	}
 
 	async function disconnect() {
+		if (!connection) return;
+		phase = 'disconnecting';
+		connection.abort();
+		connection = undefined;
+		unsubscribeAgent?.();
+		unsubscribeAgent = undefined;
 		if (cameraTimer) clearInterval(cameraTimer);
 		cameraTimer = undefined;
-		recordingProcessor?.disconnect();
+		if (recordingProcessor) {
+			recordingProcessor.onaudioprocess = null;
+			recordingProcessor.disconnect();
+		}
 		recordingSource?.disconnect();
 		recordingGain?.disconnect();
 		recordingProcessor = undefined;
 		recordingSource = undefined;
 		recordingGain = undefined;
-		mediaStream?.getTracks().forEach((track) => track.stop());
 		mediaStream = undefined;
 		if (videoElement) videoElement.srcObject = null;
-		if (recordingContext && recordingContext.state !== 'closed') await recordingContext.close();
+		if (recordingContext && recordingContext.state !== 'closed') {
+			await recordingContext.close().catch((cause) => reportError('Audio cleanup', cause));
+		}
 		recordingContext = undefined;
 		await audioUploadTail;
 		const activeAgent = agent;
 		agent = undefined;
 		if (activeAgent) await activeAgent.close().catch(() => undefined);
-		unsubscribeAgent?.();
-		unsubscribeAgent = undefined;
-		await player?.close();
+		await player?.close().catch((cause) => reportError('Audio cleanup', cause));
 		player = undefined;
 		phase = 'disconnected';
 	}
@@ -994,10 +1016,11 @@
 					</div>
 
 					<div class="mt-5">
-						{#if connected || phase === 'connecting'}
+						{#if phase !== 'disconnected'}
 							<button
 								type="button"
 								onclick={disconnect}
+								disabled={phase === 'disconnecting'}
 								class="w-full rounded-full border border-neutral-300 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-neutral-100"
 								>Disconnect</button
 							>
