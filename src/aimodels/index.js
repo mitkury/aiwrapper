@@ -1,5 +1,154 @@
 // src/data.js
 var models = {
+  "Aleph-Alpha/Kolibri-1.1": {
+    "id": "Aleph-Alpha/Kolibri-1.1",
+    "name": "Kolibri 1.1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "aleph-alpha"
+  },
+  "decision-model": {
+    "id": "decision-model",
+    "name": "Alibaba Cloud Decision Model",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 268288,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-25",
+    "creatorId": "alibaba-cloud"
+  },
+  "AminiTech/Soma-1X-lite": {
+    "id": "AminiTech/Soma-1X-lite",
+    "name": "Soma-1X Lite",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "amini"
+  },
+  "lingdt-decision-fast-1.0": {
+    "id": "lingdt-decision-fast-1.0",
+    "name": "LingDT Decision Fast 1.0",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "antgroup"
+  },
+  "lingsante-medguard-4b": {
+    "id": "lingsante-medguard-4b",
+    "name": "LingSante MedGuard 4B",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 64e3,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Ming-Image-0.2-Design": {
+    "id": "inclusionAI/Ming-Image-0.2-Design",
+    "name": "Ming Image 0.2 Design",
+    "license": "mit",
+    "capabilities": [
+      "txt-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1K",
+        "2K"
+      ]
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/LingSante-3.1-air-VL": {
+    "id": "inclusionAI/LingSante-3.1-air-VL",
+    "name": "LingSante 3.1 Air VL",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/LingSante-3.1-flash": {
+    "id": "inclusionAI/LingSante-3.1-flash",
+    "extends": "Ling-3.1-flash",
+    "overrides": {
+      "name": "LingSante 3.1 Flash",
+      "context": {
+        "type": "token",
+        "total": 262144,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Ling-3.2-air": {
+    "id": "inclusionAI/Ling-3.2-air",
+    "name": "Ling 3.2 Air",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "Ling-3.2-flash": {
     "id": "Ling-3.2-flash",
     "name": "Ling 3.2 Flash",
@@ -494,6 +643,7 @@ var models = {
   "ernie-5.5-flash-preview": {
     "id": "ernie-5.5-flash-preview",
     "name": "ERNIE 5.5 Flash Preview",
+    "license": "apache-2.0",
     "capabilities": [
       "chat",
       "txt-in",
@@ -507,6 +657,9 @@ var models = {
       "total": 1e6,
       "maxOutput": 1e6
     },
+    "aliases": [
+      "baidu/ERNIE-5.5-Flash-Preview"
+    ],
     "releasedAt": "2026-11-11",
     "creatorId": "baidu"
   },
@@ -612,6 +765,88 @@ var models = {
     },
     "releasedAt": "2026-01-22",
     "creatorId": "baidu"
+  },
+  "decision-models/baseten-bison-latest": {
+    "id": "decision-models/baseten-bison-latest",
+    "name": "Bison 1",
+    "license": "mit-and-apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-20",
+    "creatorId": "baseten"
+  },
+  "decision-models/baseten-groundhog-latest": {
+    "id": "decision-models/baseten-groundhog-latest",
+    "name": "Groundhog 1",
+    "license": "mit-and-apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-20",
+    "creatorId": "baseten"
+  },
+  "bharatgenai/Patram1.5-7B": {
+    "id": "bharatgenai/Patram1.5-7B",
+    "name": "Patram 1.5 7B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": null
+    },
+    "creatorId": "bharatgen"
+  },
+  "doubao-seed-tts-3.0": {
+    "id": "doubao-seed-tts-3.0",
+    "name": "Seed-TTS 3.0",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "bytedance"
+  },
+  "doubao-seedance-2-5-flash-261115": {
+    "id": "doubao-seedance-2-5-flash-261115",
+    "name": "Seedance 2.5 Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "bytedance"
   },
   "doubao-seedream-5-5-261028": {
     "id": "doubao-seedream-5-5-261028",
@@ -1197,6 +1432,43 @@ var models = {
     },
     "creatorId": "cohere"
   },
+  "decagon-ai/Decibel-30B-A3B-v0": {
+    "id": "decagon-ai/Decibel-30B-A3B-v0",
+    "name": "Decibel 30B A3B v0",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "decagon"
+  },
+  "deepseek-ai/DeepSeek-V4-Pro-0813": {
+    "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "extends": "deepseek-v4-pro",
+    "overrides": {
+      "name": "DeepSeek V4 Pro 0813",
+      "context": {
+        "type": "token",
+        "total": 1048576,
+        "maxOutput": 393216
+      }
+    },
+    "releasedAt": "2026-08-13",
+    "creatorId": "deepseek"
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1017 Fast"
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "extends": "deepseek-flash",
@@ -1321,6 +1593,46 @@ var models = {
       "deepseek-reasoner-latest"
     ],
     "creatorId": "deepseek"
+  },
+  "genie-4": {
+    "id": "genie-4",
+    "name": "Genie 4",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "aliases": [
+      "models/genie-4"
+    ],
+    "releasedAt": "2026-11-19",
+    "creatorId": "google"
+  },
+  "gemini-4-neon": {
+    "id": "gemini-4-neon",
+    "extends": "gemini-4-carbon",
+    "overrides": {
+      "name": "Gemini 4 Neon"
+    },
+    "releasedAt": "2026-11-18",
+    "creatorId": "google"
+  },
+  "gemini-4-neon-cyber-permissive": {
+    "id": "gemini-4-neon-cyber-permissive",
+    "extends": "gemini-4-neon",
+    "overrides": {
+      "name": "Gemini 4 Neon for Cyber"
+    },
+    "releasedAt": "2026-11-23",
+    "creatorId": "google"
   },
   "gemini-4-carbon": {
     "id": "gemini-4-carbon",
@@ -1787,6 +2099,29 @@ var models = {
       "type": "token",
       "total": 8192,
       "maxOutput": 16384
+    },
+    "creatorId": "google"
+  },
+  "gemini-2.5-flash-preview-tts": {
+    "id": "gemini-2.5-flash-preview-tts",
+    "name": "Gemini 2.5 Flash TTS Preview",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 8192,
+      "maxOutput": 16384
+    },
+    "creatorId": "google"
+  },
+  "gemini-2.5-pro-preview-tts": {
+    "id": "gemini-2.5-pro-preview-tts",
+    "extends": "gemini-2.5-flash-preview-tts",
+    "overrides": {
+      "name": "Gemini 2.5 Pro TTS Preview"
     },
     "creatorId": "google"
   },
@@ -2612,6 +2947,128 @@ var models = {
     "releasedAt": "2026-03-31",
     "creatorId": "google"
   },
+  "heygen-decision-1": {
+    "id": "heygen-decision-1",
+    "name": "HeyGen Decision 1",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 0
+    },
+    "creatorId": "heygen"
+  },
+  "heygen-decision-1-turbo": {
+    "id": "heygen-decision-1-turbo",
+    "name": "HeyGen Decision 1 Turbo",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "creatorId": "heygen"
+  },
+  "ibm-granite/granite-4.1-3b-llmon-preview": {
+    "id": "ibm-granite/granite-4.1-3b-llmon-preview",
+    "name": "Granite 4.1 3B LLMON Preview",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "ibm"
+  },
+  "ibm-granite/granite-4.1-8b-llmon-preview": {
+    "id": "ibm-granite/granite-4.1-8b-llmon-preview",
+    "name": "Granite 4.1 8B LLMON Preview",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "ibm"
+  },
+  "illuin/IVE-4B": {
+    "id": "illuin/IVE-4B",
+    "name": "IVE 4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "illuin"
+  },
+  "illuin/Ivonnet-0.8B": {
+    "id": "illuin/Ivonnet-0.8B",
+    "extends": "illuin/IVE-4B",
+    "overrides": {
+      "name": "Ivonnet 0.8B"
+    },
+    "creatorId": "illuin"
+  },
+  "internlm/Sage-S2.1-Flash": {
+    "id": "internlm/Sage-S2.1-Flash",
+    "name": "Sage S2.1 Flash",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "internlm"
+  },
+  "JetBrains/Mellum2.1-12B-A2.5B-Instruct": {
+    "id": "JetBrains/Mellum2.1-12B-A2.5B-Instruct",
+    "name": "Mellum2.1 Instruct",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "jetbrains"
+  },
   "kimi-k3.1-pro": {
     "id": "kimi-k3.1-pro",
     "extends": "kimi-k3",
@@ -2782,6 +3239,70 @@ var models = {
     },
     "creatorId": "kimi"
   },
+  "KittenML/kitten-tts-2-mini": {
+    "id": "KittenML/kitten-tts-2-mini",
+    "name": "KittenTTS 2 Mini",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "character",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "kittenml"
+  },
+  "KittenML/kitten-tts-2-nano": {
+    "id": "KittenML/kitten-tts-2-nano",
+    "name": "KittenTTS 2 Nano",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "character",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "kittenml"
+  },
+  "KittenML/kitten-tts-2-pico": {
+    "id": "KittenML/kitten-tts-2-pico",
+    "name": "KittenTTS 2 Pico",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "character",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "kittenml"
+  },
+  "raon-1-mini": {
+    "id": "raon-1-mini",
+    "name": "Raon-1 mini",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "krafton"
+  },
   "k-exaone_v2.5": {
     "id": "k-exaone_v2.5",
     "name": "K-EXAONE 2.5",
@@ -2801,6 +3322,49 @@ var models = {
     "releasedAt": "2026-11-09",
     "creatorId": "lgai"
   },
+  "d1.3-ultra": {
+    "id": "d1.3-ultra",
+    "extends": "d1.2-ultra",
+    "overrides": {
+      "name": "d1.3-ultra"
+    },
+    "releasedAt": "2026-11-27",
+    "creatorId": "liquid"
+  },
+  "d1.2": {
+    "id": "d1.2",
+    "name": "d1.2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-16",
+    "creatorId": "liquid"
+  },
+  "d1.2-ultra": {
+    "id": "d1.2-ultra",
+    "name": "d1.2-ultra",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-16",
+    "creatorId": "liquid"
+  },
   "lfm3-1.7b": {
     "id": "lfm3-1.7b",
     "name": "LFM3-1.7B",
@@ -2819,6 +3383,24 @@ var models = {
     },
     "releasedAt": "2026-10-27",
     "creatorId": "liquid"
+  },
+  "meituan-longcat/LongCat-Video-Avatar-1.6": {
+    "id": "meituan-longcat/LongCat-Video-Avatar-1.6",
+    "name": "LongCat Video Avatar 1.6",
+    "license": "mit",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "meituan"
   },
   "LongCat-2.5": {
     "id": "LongCat-2.5",
@@ -3671,6 +4253,25 @@ var models = {
     ],
     "creatorId": "mistral"
   },
+  "nvidia/Nemotron-Labs-Image-30B-A3B": {
+    "id": "nvidia/Nemotron-Labs-Image-30B-A3B",
+    "name": "Nemotron Labs Image 30B A3B",
+    "license": "nvidia-license",
+    "capabilities": [
+      "txt-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1024x1024",
+        "1184x880",
+        "1248x832",
+        "880x1184"
+      ]
+    },
+    "creatorId": "nvidia"
+  },
   "nvidia/nemotron-3.5-super-vl-120b-a12b": {
     "id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "name": "NVIDIA Nemotron 3.5 Super VL",
@@ -3808,6 +4409,69 @@ var models = {
     },
     "releasedAt": "2026-04-28",
     "creatorId": "nvidia"
+  },
+  "gpt-6.2-astra-healthcare": {
+    "id": "gpt-6.2-astra-healthcare",
+    "extends": "gpt-6.2-astra",
+    "overrides": {
+      "name": "GPT-6.2 Astra Healthcare"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "openai"
+  },
+  "gpt-6.2-sol-healthcare": {
+    "id": "gpt-6.2-sol-healthcare",
+    "extends": "gpt-6.2-sol",
+    "overrides": {
+      "name": "GPT-6.2 Sol Healthcare"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "openai"
+  },
+  "gpt-6-astra-healthcare": {
+    "id": "gpt-6-astra-healthcare",
+    "extends": "gpt-6-astra",
+    "overrides": {
+      "name": "GPT-6 Astra Healthcare"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "openai"
+  },
+  "gpt-6.1-sol-healthcare": {
+    "id": "gpt-6.1-sol-healthcare",
+    "extends": "gpt-6.1-sol",
+    "overrides": {
+      "name": "GPT-6.1 Sol Healthcare"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "openai"
+  },
+  "gpt-live-1.1": {
+    "id": "gpt-live-1.1",
+    "extends": "gpt-live-1",
+    "overrides": {
+      "name": "GPT-Live-1.1"
+    },
+    "releasedAt": "2026-11-19",
+    "creatorId": "openai"
+  },
+  "gpt-6.2-astra": {
+    "id": "gpt-6.2-astra",
+    "extends": "gpt-6-astra",
+    "overrides": {
+      "name": "GPT-6.2 Astra"
+    },
+    "releasedAt": "2026-11-17",
+    "creatorId": "openai"
+  },
+  "gpt-6.2-sol": {
+    "id": "gpt-6.2-sol",
+    "extends": "gpt-6-astra",
+    "overrides": {
+      "name": "GPT-6.2 Sol"
+    },
+    "releasedAt": "2026-11-17",
+    "creatorId": "openai"
   },
   "gpt-6-cyber": {
     "id": "gpt-6-cyber",
@@ -4794,6 +5458,115 @@ var models = {
     },
     "creatorId": "openbmb"
   },
+  "pplx-decider-v1.3": {
+    "id": "pplx-decider-v1.3",
+    "name": "Perplexity Decider v1.3",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-12",
+    "creatorId": "perplexity"
+  },
+  "pplx-decider-flash-v1.3": {
+    "id": "pplx-decider-flash-v1.3",
+    "name": "Perplexity Decider Flash v1.3",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-11-12",
+    "creatorId": "perplexity"
+  },
+  "perplexity-ai/pplx-embed-v2-context-9b": {
+    "id": "perplexity-ai/pplx-embed-v2-context-9b",
+    "name": "Perplexity Embed V2 Context 9B",
+    "license": "mit",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": null,
+      "dimensions": 2048,
+      "embeddingType": "multimodal",
+      "normalized": false
+    },
+    "creatorId": "perplexity"
+  },
+  "perplexity-ai/pplx-embed-v2-context-0.6b": {
+    "id": "perplexity-ai/pplx-embed-v2-context-0.6b",
+    "name": "Perplexity Embed V2 Context 0.6B",
+    "license": "mit",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": null,
+      "dimensions": 1024,
+      "embeddingType": "multimodal",
+      "normalized": false
+    },
+    "creatorId": "perplexity"
+  },
+  "prism-ml/Ternary-Bonsai-2.5-27B-GGUF": {
+    "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "name": "Ternary Bonsai 2.5 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "prismml"
+  },
+  "qwen4-max": {
+    "id": "qwen4-max",
+    "name": "Qwen 4 Max",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in",
+      "fn-out",
+      "json-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": 262144
+    },
+    "releasedAt": "2026-11-16",
+    "creatorId": "qwen"
+  },
   "qwen4-max-preview": {
     "id": "qwen4-max-preview",
     "name": "Qwen 4 Max Preview",
@@ -4873,6 +5646,58 @@ var models = {
       "type": "token",
       "total": 262144,
       "maxOutput": 16384
+    },
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-live": {
+    "id": "qwen-audio-3.1-live",
+    "name": "Qwen Audio 3.1 Live",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "audio-in",
+      "audio-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-23",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-captioner": {
+    "id": "qwen-audio-3.1-captioner",
+    "name": "Qwen Audio 3.1 Captioner",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "video-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-23",
+    "creatorId": "qwen"
+  },
+  "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice": {
+    "id": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+    "name": "Qwen3 TTS 12Hz 1.7B CustomVoice",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
     },
     "creatorId": "qwen"
   },
@@ -5358,6 +6183,243 @@ var models = {
     },
     "creatorId": "qwen"
   },
+  "RadixArk/DaisyRose-27B": {
+    "id": "RadixArk/DaisyRose-27B",
+    "name": "DaisyRose 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-18",
+    "creatorId": "radixark"
+  },
+  "recraftv4_1_flash_v2": {
+    "id": "recraftv4_1_flash_v2",
+    "name": "Recraft V4.1 Flash V2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 6,
+      "sizes": [
+        "1024x1024",
+        "1536x768",
+        "768x1536",
+        "1280x832",
+        "832x1280",
+        "1216x896",
+        "896x1216",
+        "1152x896",
+        "896x1152",
+        "832x1344",
+        "1280x896",
+        "896x1280",
+        "1344x768",
+        "768x1344"
+      ]
+    },
+    "releasedAt": "2026-11-13",
+    "creatorId": "recraft"
+  },
+  "salesforce-sovereign-intelligence/SOV-Transcribe-1": {
+    "id": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
+    "name": "SOV-Transcribe-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "salesforce"
+  },
+  "sarvam-105b": {
+    "id": "sarvam-105b",
+    "name": "Sarvam 105B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "sarvam"
+  },
+  "sarvam-105b-conversations": {
+    "id": "sarvam-105b-conversations",
+    "extends": "sarvam-105b",
+    "overrides": {
+      "name": "Sarvam 105B Conversations",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "fn-out"
+      ],
+      "context": {
+        "type": "token",
+        "total": 32768,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "sarvam"
+  },
+  "sarvamai/sarvam-105b-1711": {
+    "id": "sarvamai/sarvam-105b-1711",
+    "name": "Sarvam 105B 1711",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-22",
+    "creatorId": "sarvam"
+  },
+  "ai-sage/GigaChat4-708B-A41B": {
+    "id": "ai-sage/GigaChat4-708B-A41B",
+    "name": "GigaChat 4 708B A41B",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "creatorId": "sber"
+  },
+  "ai-sage/GigaChat4-708B-A41B-base": {
+    "id": "ai-sage/GigaChat4-708B-A41B-base",
+    "extends": "ai-sage/GigaChat4-708B-A41B",
+    "overrides": {
+      "name": "GigaChat 4 708B A41B Base",
+      "capabilities": [
+        "txt-in",
+        "txt-out"
+      ]
+    },
+    "creatorId": "sber"
+  },
+  "ai-sage/GigaChat4-37B-A4B": {
+    "id": "ai-sage/GigaChat4-37B-A4B",
+    "extends": "ai-sage/GigaChat4-708B-A41B",
+    "overrides": {
+      "name": "GigaChat 4 37B A4B",
+      "license": "noncommercial-license-for-individuals-1.0"
+    },
+    "creatorId": "sber"
+  },
+  "ai-sage/GigaChat4-37B-A4B-base": {
+    "id": "ai-sage/GigaChat4-37B-A4B-base",
+    "extends": "ai-sage/GigaChat4-37B-A4B",
+    "overrides": {
+      "name": "GigaChat 4 37B A4B Base",
+      "capabilities": [
+        "txt-in",
+        "txt-out"
+      ]
+    },
+    "creatorId": "sber"
+  },
+  "kandinskylab/Kandinsky-ImageSR-2.0": {
+    "id": "kandinskylab/Kandinsky-ImageSR-2.0",
+    "name": "Kandinsky ImageSR 2.0",
+    "license": "mit",
+    "capabilities": [
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "sber"
+  },
+  "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers": {
+    "id": "kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers",
+    "name": "Kandinsky 6.0 Video SR 2.0",
+    "license": "mit",
+    "capabilities": [
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "sber"
+  },
+  "sensenova/SenseNova-RoboRSI-27B": {
+    "id": "sensenova/SenseNova-RoboRSI-27B",
+    "name": "SenseNova RoboRSI 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "sensetime"
+  },
+  "sensenova/SenseNova-U1.6-8B-MoT": {
+    "id": "sensenova/SenseNova-U1.6-8B-MoT",
+    "name": "SenseNova U1.6 8B MoT",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "sensetime"
+  },
   "step-5-preview": {
     "id": "step-5-preview",
     "name": "Step 5 Preview",
@@ -5462,10 +6524,185 @@ var models = {
     "releasedAt": "2026-05-29",
     "creatorId": "stepfun"
   },
+  "hy-mt3-pro": {
+    "id": "hy-mt3-pro",
+    "name": "Hy-MT3 Pro",
+    "aliases": [
+      "hy-mt2-pro"
+    ],
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-25",
+    "creatorId": "tencent"
+  },
+  "hy-mt3-plus": {
+    "id": "hy-mt3-plus",
+    "name": "Hy-MT3 Plus",
+    "aliases": [
+      "hy-mt2-plus"
+    ],
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-25",
+    "creatorId": "tencent"
+  },
+  "hy-mt3-lite": {
+    "id": "hy-mt3-lite",
+    "name": "Hy-MT3 Lite",
+    "aliases": [
+      "hy-mt2-lite"
+    ],
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-25",
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Ecom-35B-A3B": {
+    "id": "tencent/WeMM-Ecom-35B-A3B",
+    "name": "WeMM-Ecom 35B-A3B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Ecom-9B": {
+    "id": "tencent/WeMM-Ecom-9B",
+    "extends": "tencent/WeMM-Ecom-35B-A3B",
+    "overrides": {
+      "name": "WeMM-Ecom 9B"
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Ecom-4B": {
+    "id": "tencent/WeMM-Ecom-4B",
+    "extends": "tencent/WeMM-Ecom-35B-A3B",
+    "overrides": {
+      "name": "WeMM-Ecom 4B"
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Ecom-2B": {
+    "id": "tencent/WeMM-Ecom-2B",
+    "extends": "tencent/WeMM-Ecom-35B-A3B",
+    "overrides": {
+      "name": "WeMM-Ecom 2B"
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Ecom-0.8B": {
+    "id": "tencent/WeMM-Ecom-0.8B",
+    "extends": "tencent/WeMM-Ecom-35B-A3B",
+    "overrides": {
+      "name": "WeMM-Ecom 0.8B"
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/Hy-MT3-30B-A3B": {
+    "id": "tencent/Hy-MT3-30B-A3B",
+    "name": "Tencent Hy-MT3 30B A3B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 8192,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "tencent"
+  },
+  "tencent/Hy-MT3-7B": {
+    "id": "tencent/Hy-MT3-7B",
+    "extends": "tencent/Hy-MT3-30B-A3B",
+    "overrides": {
+      "name": "Tencent Hy-MT3 7B"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "tencent"
+  },
+  "tencent/Hy-MT3-1.8B": {
+    "id": "tencent/Hy-MT3-1.8B",
+    "extends": "tencent/Hy-MT3-30B-A3B",
+    "overrides": {
+      "name": "Tencent Hy-MT3 1.8B"
+    },
+    "releasedAt": "2026-11-24",
+    "creatorId": "tencent"
+  },
+  "hy4-flash": {
+    "id": "hy4-flash",
+    "name": "Tencent Hy4 Flash",
+    "license": "tencent-hy-license",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-16",
+    "creatorId": "tencent"
+  },
+  "hy-world2-panorama": {
+    "id": "hy-world2-panorama",
+    "name": "Tencent HY-World 2.1 Panorama",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "tencent"
+  },
   "hy4": {
     "id": "hy4",
     "name": "Tencent Hy4",
-    "license": "proprietary",
+    "license": "tencent-hy-license",
     "capabilities": [
       "chat",
       "txt-in",
@@ -5533,6 +6770,26 @@ var models = {
     "releasedAt": "2026-04-23",
     "creatorId": "tencent"
   },
+  "thinkingmachines/Inkling-2-Mini": {
+    "id": "thinkingmachines/Inkling-2-Mini",
+    "name": "Inkling 2 Mini",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-11-20",
+    "creatorId": "thinkingmachines"
+  },
   "thinkingmachines/Inkling-2-Small": {
     "id": "thinkingmachines/Inkling-2-Small",
     "name": "Inkling 2 Small",
@@ -5594,6 +6851,53 @@ var models = {
     },
     "releasedAt": "2026-07-15",
     "creatorId": "thinkingmachines"
+  },
+  "solar-mini-4-5-preview": {
+    "id": "solar-mini-4-5-preview",
+    "name": "Solar Mini 4.5 Preview",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 524288,
+      "maxOutput": 131072
+    },
+    "releasedAt": "2026-11-23",
+    "creatorId": "upstage"
+  },
+  "solar-pro-4": {
+    "id": "solar-pro-4",
+    "name": "Solar Pro 4",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 524288,
+      "maxOutput": 131072
+    },
+    "aliases": [
+      "solar-pro4",
+      "solar-pro-4-260806",
+      "solar-pro4-260806",
+      "solar-pro-4-contributor",
+      "solar-pro-4-260806-contributor"
+    ],
+    "releasedAt": "2026-08-20",
+    "creatorId": "upstage"
   },
   "grok-4.7": {
     "id": "grok-4.7",
@@ -6281,6 +7585,14 @@ var models = {
     "releasedAt": "2026-06-16",
     "creatorId": "xai"
   },
+  "XiaomiMiMo/MiMo-V2.6-Flash-MOPD": {
+    "id": "XiaomiMiMo/MiMo-V2.6-Flash-MOPD",
+    "extends": "mimo-v2.6-flash",
+    "overrides": {
+      "name": "Xiaomi MiMo-V2.6-Flash-MOPD"
+    },
+    "creatorId": "xiaomi"
+  },
   "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B": {
     "id": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
     "name": "MiMo V2.6 Distill Qwen 9B",
@@ -6491,12 +7803,70 @@ var models = {
   }
 };
 var providers = {
+  "alibaba-cloud": {
+    "id": "alibaba-cloud",
+    "name": "Alibaba Cloud Model Studio Decisions",
+    "apiDocsUrl": "https://help.aliyun.com/en/model-studio/decision-model-api",
+    "models": [
+      {
+        "creator": "alibaba-cloud",
+        "include": [
+          "decision-model"
+        ]
+      }
+    ]
+  },
+  "alibaba-model-studio": {
+    "id": "alibaba-model-studio",
+    "name": "Alibaba Cloud Model Studio",
+    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/deepseek-api",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
+        }
+      }
+    ]
+  },
+  "antdigital": {
+    "id": "antdigital",
+    "name": "Ant Digital DTMaaS",
+    "apiUrl": "https://maas-api.antdigital.com/v1",
+    "apiDocsUrl": "https://maas.antdigital.com/models",
+    "models": [
+      {
+        "creator": "antgroup",
+        "include": [
+          "lingdt-decision-fast-1.0",
+          "lingsante-medguard-4b"
+        ]
+      }
+    ]
+  },
   "antgroup": {
     "id": "antgroup",
     "name": "Ant Ling",
     "apiUrl": "https://api.ant-ling.com/v1",
     "apiDocsUrl": "https://developer.ant-ling.com/en/docs/api-reference/chat/openai",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "antgroup",
+        "include": "all",
+        "exclude": [
+          "lingdt-decision-fast-1.0",
+          "lingsante-medguard-4b",
+          "inclusionAI/Ming-Image-0.2-Design",
+          "inclusionAI/LingSante-3.1-air-VL",
+          "inclusionAI/LingSante-3.1-flash",
+          "inclusionAI/Ling-3.2-air"
+        ]
+      }
+    ]
   },
   "anthropic": {
     "id": "anthropic",
@@ -6572,6 +7942,22 @@ var providers = {
       }
     ]
   },
+  "baseten": {
+    "id": "baseten",
+    "name": "Baseten",
+    "apiUrl": "https://inference.baseten.co/v1",
+    "apiDocsUrl": "https://www.baseten.co/resources/changelog/bison-1-and-groundhog-1-available-on-baseten/",
+    "pricing": {},
+    "models": [
+      {
+        "creator": "baseten",
+        "include": [
+          "decision-models/baseten-bison-latest",
+          "decision-models/baseten-groundhog-latest"
+        ]
+      }
+    ]
+  },
   "bedrock": {
     "id": "bedrock",
     "name": "AWS Bedrock",
@@ -6582,6 +7968,14 @@ var providers = {
       {
         "creator": "aws",
         "include": "all"
+      },
+      {
+        "creator": "openai",
+        "include": [
+          "gpt-6.2-astra",
+          "gpt-6.2-sol"
+        ],
+        "idPrefix": "us.openai."
       },
       {
         "creator": "anthropic",
@@ -6614,10 +8008,28 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
-          "doubao-seedream-5-5-261028": "dola-seedream-5-5-261028"
+          "doubao-seedream-5-5-261028": "dola-seedream-5-5-261028",
+          "doubao-seedance-2-5-flash-261115": "dreamina-seedance-2-5-flash-261115"
+        }
+      }
+    ]
+  },
+  "cloudflare-workers-ai": {
+    "id": "cloudflare-workers-ai",
+    "name": "Cloudflare Workers AI",
+    "apiDocsUrl": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+    "models": [
+      {
+        "creator": "thinkingmachines",
+        "include": [
+          "thinkingmachines/Inkling-2-Small"
+        ],
+        "idOverrides": {
+          "thinkingmachines/Inkling-2-Small": "@cf/thinkingmachines/inkling-2-small"
         }
       }
     ]
@@ -6638,6 +8050,34 @@ var providers = {
       }
     ]
   },
+  "computrix": {
+    "id": "computrix",
+    "name": "Computrix",
+    "apiUrl": "https://maas-api.computrix.ai/v1",
+    "apiDocsUrl": "https://github.com/inclusionAI/LingSante-MedGuard#single-api-call",
+    "models": [
+      {
+        "creator": "antgroup",
+        "include": [
+          "lingsante-medguard-4b"
+        ]
+      }
+    ]
+  },
+  "deepinfra": {
+    "id": "deepinfra",
+    "name": "DeepInfra",
+    "apiUrl": "https://api.deepinfra.com/v1/openai",
+    "apiDocsUrl": "https://deepinfra.com/inclusionAI/LingSante-3.1-air-VL/api",
+    "models": [
+      {
+        "creator": "antgroup",
+        "include": [
+          "inclusionAI/LingSante-3.1-air-VL"
+        ]
+      }
+    ]
+  },
   "deepseek": {
     "id": "deepseek",
     "name": "DeepSeek",
@@ -6650,6 +8090,21 @@ var providers = {
         "include": [
           "deepseek-flash",
           "deepseek-v4-pro"
+        ]
+      }
+    ]
+  },
+  "google-enterprise": {
+    "id": "google-enterprise",
+    "name": "Gemini Enterprise Agent Platform",
+    "apiUrl": "https://aiplatform.googleapis.com/v1",
+    "apiDocsUrl": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/overview",
+    "pricing": {},
+    "models": [
+      {
+        "creator": "google",
+        "include": [
+          "gemini-4-neon-cyber-permissive"
         ]
       }
     ]
@@ -6687,7 +8142,8 @@ var providers = {
           "veo-3.1-generate-preview",
           "veo-3.1-fast-generate-preview",
           "veo-3.1-lite-generate-preview",
-          "gemini-omni-flash-preview"
+          "gemini-omni-flash-preview",
+          "gemini-4-neon-cyber-permissive"
         ]
       }
     ]
@@ -6720,6 +8176,20 @@ var providers = {
       }
     ]
   },
+  "hugging-face": {
+    "id": "hugging-face",
+    "name": "Hugging Face Inference Providers",
+    "apiUrl": "https://router.huggingface.co/v1",
+    "apiDocsUrl": "https://huggingface.co/docs/inference-providers/routing",
+    "models": [
+      {
+        "creator": "qwen",
+        "include": [
+          "Qwen/Qwen3.8-27B"
+        ]
+      }
+    ]
+  },
   "kimi": {
     "id": "kimi",
     "name": "Moonshot AI",
@@ -6738,6 +8208,20 @@ var providers = {
       }
     ]
   },
+  "krafton": {
+    "id": "krafton",
+    "name": "KRAFTON Raon",
+    "apiUrl": "https://raon-api.krafton.ai/v1",
+    "apiDocsUrl": "https://raon-mini.krafton.ai/en/docs/models",
+    "models": [
+      {
+        "creator": "krafton",
+        "include": [
+          "raon-1-mini"
+        ]
+      }
+    ]
+  },
   "lgai": {
     "id": "lgai",
     "name": "EXAONE API Platform",
@@ -6745,12 +8229,56 @@ var providers = {
     "apiDocsUrl": "https://docs.exaone.ai/en/docs/overview",
     "pricing": {}
   },
+  "liquid-decisions": {
+    "id": "liquid-decisions",
+    "name": "Liquid AI Decisions",
+    "apiUrl": "https://api.liquid.ai/decisions/v1",
+    "apiDocsUrl": "https://www.liquid.ai/blog/d1-2",
+    "models": [
+      {
+        "creator": "liquid",
+        "include": [
+          "d1.3-ultra",
+          "d1.2",
+          "d1.2-ultra"
+        ]
+      }
+    ]
+  },
   "liquid": {
     "id": "liquid",
     "name": "Liquid AI",
     "apiUrl": "https://api.liquid.ai/openai/v1",
     "apiDocsUrl": "https://docs.liquid.ai/api/overview",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "liquid",
+        "include": "all",
+        "exclude": [
+          "d1.3-ultra",
+          "d1.2",
+          "d1.2-ultra"
+        ]
+      }
+    ]
+  },
+  "llm-gateway": {
+    "id": "llm-gateway",
+    "name": "LLM Gateway",
+    "apiUrl": "https://api.llmgateway.io/v1",
+    "apiDocsUrl": "https://llmgateway.io/models/deepseek-v4-pro-0813",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
+        }
+      }
+    ]
   },
   "meituan": {
     "id": "meituan",
@@ -6842,9 +8370,33 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/Nemotron-Labs-Image-30B-A3B",
           "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
           "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16"
         ]
+      }
+    ]
+  },
+  "ollama-cloud": {
+    "id": "ollama-cloud",
+    "name": "Ollama Cloud",
+    "apiUrl": "https://ollama.com/api",
+    "apiDocsUrl": "https://docs.ollama.com/cloud",
+    "models": [
+      {
+        "creator": "tencent",
+        "include": [
+          "hy4"
+        ]
+      },
+      {
+        "creator": "thinkingmachines",
+        "include": [
+          "thinkingmachines/Inkling-2-Small"
+        ],
+        "idOverrides": {
+          "thinkingmachines/Inkling-2-Small": "inkling-2-small"
+        }
       }
     ]
   },
@@ -6852,6 +8404,15 @@ var providers = {
     "id": "ollama",
     "name": "Ollama",
     "models": [
+      {
+        "creator": "thinkingmachines",
+        "include": [
+          "thinkingmachines/Inkling-2-Mini"
+        ],
+        "idOverrides": {
+          "thinkingmachines/Inkling-2-Mini": "inkling-2-mini"
+        }
+      },
       {
         "creator": "openbmb",
         "include": [
@@ -6903,6 +8464,8 @@ var providers = {
       {
         "creator": "openai",
         "include": [
+          "gpt-6.2-astra",
+          "gpt-6.2-sol",
           "gpt-image-2.6-sunburst",
           "gpt-image-2.6-flare",
           "gpt-6-luna",
@@ -6972,6 +8535,8 @@ var providers = {
       {
         "creator": "google",
         "include": [
+          "gemini-4-neon",
+          "gemini-decision-1",
           "gemini-4-carbon",
           "gemini-4-hydrogen",
           "gemini-omni-1.2-flash",
@@ -6997,6 +8562,8 @@ var providers = {
           "gemini-2.5-pro-preview-06-05",
           "gemini-2.5-flash",
           "gemini-2.5-flash-lite",
+          "gemini-2.5-flash-preview-tts",
+          "gemini-2.5-pro-preview-tts",
           "gemini-3.1-flash-lite-preview",
           "gemma-3-4b-it",
           "gemma-3-12b-it",
@@ -7005,7 +8572,9 @@ var providers = {
         ],
         "idPrefix": "google/",
         "idOverrides": {
-          "gemini-2.5-pro-preview-06-05": "google/gemini-2.5-pro-preview"
+          "gemini-2.5-pro-preview-06-05": "google/gemini-2.5-pro-preview",
+          "gemini-2.5-flash-preview-tts": "google/gemini-2.5-flash-tts",
+          "gemini-2.5-pro-preview-tts": "google/gemini-2.5-pro-tts"
         }
       },
       {
@@ -7048,15 +8617,18 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
+          "qwen4-max",
           "qwen3.8-omni-flash",
           "qwen3.8-max-0902",
           "qwen3.8-flash",
+          "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
           "Qwen/Qwen3.8-27B",
           "Qwen/Qwen3.6-35B-A3B",
           "Qwen/Qwen3.8-2.4T-A95B"
         ],
         "idPrefix": "qwen/",
         "idOverrides": {
+          "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice": "qwen/qwen3-tts-1.7b",
           "Qwen/Qwen3.6-35B-A3B": "qwen/qwen3.6-35b-a3b",
           "Qwen/Qwen3.8-27B": "qwen/qwen3.8-27b",
           "Qwen/Qwen3.8-2.4T-A95B": "qwen/qwen3.8-2.4t-a95b"
@@ -7065,12 +8637,15 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-v4-pro",
           "deepseek-flash",
           "deepseek-v4-flash-vision-exp"
         ],
         "idPrefix": "deepseek/",
         "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek/deepseek-v4-pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek/deepseek-v4.1-flash-1017",
           "deepseek-flash": "deepseek/deepseek-v4.1-flash"
         }
@@ -7078,23 +8653,33 @@ var providers = {
       {
         "creator": "antgroup",
         "include": [
+          "lingdt-decision-fast-1.0",
+          "inclusionAI/LingSante-3.1-air-VL",
+          "Ling-3.2-flash",
           "Ling-3.1-flash",
           "Ling-3.0-flash-VL",
           "Ling-3.0-tiny"
         ],
         "idOverrides": {
+          "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
+          "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
           "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
           "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl",
-          "Ling-3.0-tiny": "inclusionai/ling-3.0-tiny"
+          "Ling-3.0-tiny": "inclusionai/ling-3.0-tiny",
+          "Ling-3.2-flash": "inclusionai/ling-3.2-flash:free"
         }
       },
       {
         "creator": "liquid",
         "include": [
+          "d1.2-ultra",
+          "d1.2",
           "lfm3-1.7b"
         ],
         "idOverrides": {
-          "lfm3-1.7b": "liquid/lfm-3-1.7b"
+          "lfm3-1.7b": "liquid/lfm-3-1.7b",
+          "d1.2": "liquid/d1.2",
+          "d1.2-ultra": "liquid/d1.2-ultra"
         }
       },
       {
@@ -7110,20 +8695,47 @@ var providers = {
       {
         "creator": "tencent",
         "include": [
+          "hy-world2-panorama",
+          "hy4-flash",
           "hy4-preview",
           "hy4"
         ],
-        "idPrefix": "tencent/"
+        "idPrefix": "tencent/",
+        "idOverrides": {
+          "hy-world2-panorama": "tencent/hy-world-2.1-panorama"
+        }
       },
       {
         "creator": "thinkingmachines",
         "include": [
+          "thinkingmachines/Inkling-2-Mini",
           "thinkingmachines/Inkling-2-Small",
           "thinkingmachines/Inkling-Small"
         ],
         "idOverrides": {
+          "thinkingmachines/Inkling-2-Mini": "thinkingmachines/inkling-2-mini",
           "thinkingmachines/Inkling-2-Small": "thinkingmachines/inkling-2-small",
           "thinkingmachines/Inkling-Small": "thinkingmachines/inkling-small"
+        }
+      },
+      {
+        "creator": "baseten",
+        "include": [
+          "decision-models/baseten-bison-latest",
+          "decision-models/baseten-groundhog-latest"
+        ],
+        "idOverrides": {
+          "decision-models/baseten-bison-latest": "baseten/bison-1",
+          "decision-models/baseten-groundhog-latest": "baseten/groundhog-1"
+        }
+      },
+      {
+        "creator": "radixark",
+        "include": [
+          "RadixArk/DaisyRose-27B"
+        ],
+        "idOverrides": {
+          "RadixArk/DaisyRose-27B": "radixark/daisyrose-27b"
         }
       },
       {
@@ -7169,13 +8781,28 @@ var providers = {
         }
       },
       {
+        "creator": "upstage",
+        "include": [
+          "solar-mini-4-5-preview",
+          "solar-pro-4"
+        ],
+        "idOverrides": {
+          "solar-mini-4-5-preview": "upstage/solar-mini-4-5",
+          "solar-pro-4": "upstage/solar-pro-4-contributor"
+        }
+      },
+      {
         "creator": "xiaomi",
         "include": [
+          "XiaomiMiMo/MiMo-V2.6-Flash-MOPD",
           "mimo-v2.6-pro-ultraspeed",
           "mimo-v2.6-flash",
           "mimo-v2.6-pro"
         ],
-        "idPrefix": "xiaomi/"
+        "idPrefix": "xiaomi/",
+        "idOverrides": {
+          "XiaomiMiMo/MiMo-V2.6-Flash-MOPD": "xiaomi/mimo-v2.6-flash-mopd"
+        }
       },
       {
         "creator": "stepfun",
@@ -7233,10 +8860,49 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-tts-3.0",
+          "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
-          "doubao-seedream-5-5-261028": "bytedance-seed/seedream-5-5"
+          "doubao-seed-tts-3.0": "bytedance-seed/seed-tts-3-0",
+          "doubao-seedream-5-5-261028": "bytedance-seed/seedream-5-5",
+          "doubao-seedance-2-5-flash-261115": "bytedance/seedance-2.5-flash"
+        }
+      },
+      {
+        "creator": "perplexity",
+        "include": [
+          "pplx-decider-v1.3",
+          "pplx-decider-flash-v1.3",
+          "perplexity-ai/pplx-embed-v2-context-9b",
+          "perplexity-ai/pplx-embed-v2-context-0.6b"
+        ],
+        "idOverrides": {
+          "pplx-decider-v1.3": "perplexity/pplx-decider-v1.3:free",
+          "pplx-decider-flash-v1.3": "perplexity/pplx-decider-flash-v1.3:free",
+          "perplexity-ai/pplx-embed-v2-context-9b": "perplexity/pplx-embed-v2-context-9b",
+          "perplexity-ai/pplx-embed-v2-context-0.6b": "perplexity/pplx-embed-v2-context-0.6b"
+        }
+      },
+      {
+        "creator": "heygen",
+        "include": [
+          "heygen-decision-1",
+          "heygen-decision-1-turbo"
+        ],
+        "idOverrides": {
+          "heygen-decision-1": "heygen/heygen-decision-1",
+          "heygen-decision-1-turbo": "heygen/heygen-decision-1-turbo"
+        }
+      },
+      {
+        "creator": "recraft",
+        "include": [
+          "recraftv4_1_flash_v2"
+        ],
+        "idOverrides": {
+          "recraftv4_1_flash_v2": "recraft/recraft-v4.1-flash-v2"
         }
       }
     ]
@@ -7247,6 +8913,21 @@ var providers = {
     "apiUrl": "https://ai.oraclecloud.com",
     "apiDocsUrl": "https://docs.oracle.com/en-us/iaas/Content/generative-ai/overview.htm",
     "pricing": {}
+  },
+  "perplexity": {
+    "id": "perplexity",
+    "name": "Perplexity",
+    "apiUrl": "https://api.perplexity.ai/v1",
+    "apiDocsUrl": "https://docs.perplexity.ai/docs/decisions/quickstart",
+    "models": [
+      {
+        "creator": "perplexity",
+        "include": [
+          "pplx-decider-v1.3",
+          "pplx-decider-flash-v1.3"
+        ]
+      }
+    ]
   },
   "qwen": {
     "id": "qwen",
@@ -7263,7 +8944,8 @@ var providers = {
           "Qwen/Qwen3.8-2.4T-A95B",
           "Qwen/Qwen3.8-27B",
           "Qwen/Qwen3.6-35B-A3B",
-          "Qwen/Qwen3.8-Flash-Next"
+          "Qwen/Qwen3.8-Flash-Next",
+          "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
         ]
       }
     ]
@@ -7272,13 +8954,43 @@ var providers = {
     "id": "qwen-token-plan",
     "name": "Qwen Token Plan",
     "apiUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
-    "apiDocsUrl": "https://help.aliyun.com/en/model-studio/qwen4-max-preview",
+    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/token-plan-product-updates",
     "pricing": {},
     "models": [
       {
         "creator": "qwen",
         "include": [
-          "qwen4-max-preview"
+          "qwen4-max"
+        ]
+      }
+    ]
+  },
+  "recraft": {
+    "id": "recraft",
+    "name": "Recraft",
+    "apiUrl": "https://external.api.recraft.ai/v1",
+    "apiDocsUrl": "https://www.recraft.ai/docs",
+    "models": [
+      {
+        "creator": "recraft",
+        "include": [
+          "recraftv4_1_flash_v2"
+        ]
+      }
+    ]
+  },
+  "sarvam": {
+    "id": "sarvam",
+    "name": "Sarvam AI",
+    "apiUrl": "https://api.sarvam.ai/v1",
+    "apiDocsUrl": "https://docs.sarvam.ai/api/token-factory/chat-completions",
+    "pricing": {},
+    "models": [
+      {
+        "creator": "sarvam",
+        "include": [
+          "sarvam-105b",
+          "sarvam-105b-conversations"
         ]
       }
     ]
@@ -7299,7 +9011,17 @@ var providers = {
     "models": [
       {
         "creator": "tencent",
-        "include": "all"
+        "include": "all",
+        "exclude": [
+          "tencent/WeMM-Ecom-35B-A3B",
+          "tencent/WeMM-Ecom-9B",
+          "tencent/WeMM-Ecom-4B",
+          "tencent/WeMM-Ecom-2B",
+          "tencent/WeMM-Ecom-0.8B",
+          "tencent/Hy-MT3-30B-A3B",
+          "tencent/Hy-MT3-7B",
+          "tencent/Hy-MT3-1.8B"
+        ]
       },
       {
         "creator": "deepseek",
@@ -7363,6 +9085,34 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+        ]
+      },
+      {
+        "creator": "tencent",
+        "include": [
+          "hy4"
+        ],
+        "idOverrides": {
+          "hy4": "tencent/Hy4"
+        }
+      },
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen4-max",
+          "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+        ],
+        "idOverrides": {
+          "qwen4-max": "Qwen/Qwen4-Max",
+          "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice": "Qwen/Qwen3-TTS-12Hz-1.7B"
+        }
+      },
+      {
         "creator": "thinkingmachines",
         "include": [
           "thinkingmachines/Inkling-2-Small",
@@ -7370,6 +9120,65 @@ var providers = {
         ],
         "idOverrides": {
           "thinkingmachines/Inkling": "thinkingmachines/inkling"
+        }
+      }
+    ]
+  },
+  "upstage": {
+    "id": "upstage",
+    "name": "Upstage",
+    "apiUrl": "https://api.upstage.ai/v1",
+    "apiDocsUrl": "https://console.upstage.ai/docs",
+    "pricing": {},
+    "models": [
+      {
+        "creator": "upstage",
+        "include": "all"
+      }
+    ]
+  },
+  "vercel-ai-gateway": {
+    "id": "vercel-ai-gateway",
+    "name": "Vercel AI Gateway",
+    "apiUrl": "https://ai-gateway.vercel.sh/v1",
+    "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
+    "models": [
+      {
+        "creator": "thinkingmachines",
+        "include": [
+          "thinkingmachines/Inkling-2-Small"
+        ],
+        "idOverrides": {
+          "thinkingmachines/Inkling-2-Small": "thinkingmachines/inkling-2-small"
+        }
+      },
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen4-max"
+        ],
+        "idOverrides": {
+          "qwen4-max": "alibaba/qwen4-max"
+        }
+      },
+      {
+        "creator": "tencent",
+        "include": [
+          "hy4-flash"
+        ],
+        "idOverrides": {
+          "hy4-flash": "tencent/hy4-flash"
+        }
+      },
+      {
+        "creator": "perplexity",
+        "include": [
+          "pplx-decider-v1.3",
+          "pplx-decider-flash-v1.3"
+        ],
+        "idOverrides": {
+          "pplx-decider-v1.3": "perplexity/pplx-decider-v1.3",
+          "pplx-decider-flash-v1.3": "perplexity/pplx-decider-flash-v1.3"
         }
       }
     ]
@@ -7384,7 +9193,22 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
+        ]
+      }
+    ]
+  },
+  "volcengine-voice": {
+    "id": "volcengine-voice",
+    "name": "Volcengine Doubao Voice",
+    "apiUrl": "https://voice.cn-beijing.volces.com/api/v3",
+    "apiDocsUrl": "https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-intro?lang=zh",
+    "models": [
+      {
+        "creator": "bytedance",
+        "include": [
+          "doubao-seed-tts-3.0"
         ]
       }
     ]
@@ -7402,6 +9226,7 @@ var providers = {
         "exclude": [
           "grok-imagine-image-quality",
           "grok-code-fast-1",
+          "grok-build-0.1",
           "grok-4-fast-non-reasoning",
           "grok-4-1-fast-non-reasoning"
         ]
@@ -7419,6 +9244,7 @@ var providers = {
         "creator": "xiaomi",
         "include": "all",
         "exclude": [
+          "XiaomiMiMo/MiMo-V2.6-Flash-MOPD",
           "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
           "mimo-v2.5-pro",
           "mimo-v2.5"
@@ -7432,9 +9258,92 @@ var providers = {
     "apiUrl": "https://api.z.ai/api/paas/v4",
     "apiDocsUrl": "https://docs.z.ai/guides/overview/overview",
     "pricing": {}
+  },
+  "zenmux": {
+    "id": "zenmux",
+    "name": "ZenMux",
+    "apiUrl": "https://zenmux.ai/api/v1",
+    "apiDocsUrl": "https://zenmux.ai/docs/guide/quickstart",
+    "models": [
+      {
+        "creator": "tencent",
+        "include": [
+          "hy4-flash"
+        ],
+        "idOverrides": {
+          "hy4-flash": "tencent/hy4-flash"
+        }
+      }
+    ]
   }
 };
 var organizations = {
+  "bharatgen": {
+    "name": "BharatGen",
+    "websiteUrl": "https://bharatgen.com",
+    "country": "IND",
+    "founded": 2024
+  },
+  "amini": {
+    "name": "Amini",
+    "websiteUrl": "https://www.amini.ai",
+    "country": "KEN",
+    "founded": 2022
+  },
+  "decagon": {
+    "name": "Decagon",
+    "websiteUrl": "https://decagon.ai",
+    "country": "USA",
+    "founded": 2023
+  },
+  "prismml": {
+    "name": "PrismML",
+    "websiteUrl": "https://prismml.com",
+    "country": "USA",
+    "founded": 2025
+  },
+  "sensetime": {
+    "name": "SenseTime",
+    "websiteUrl": "https://www.sensetime.com",
+    "country": "CHN",
+    "founded": 2014
+  },
+  "sber": {
+    "name": "Sber",
+    "websiteUrl": "https://www.sberbank.com",
+    "country": "RUS",
+    "founded": 1841
+  },
+  "alibaba-cloud": {
+    "name": "Alibaba Cloud",
+    "websiteUrl": "https://www.alibabacloud.com",
+    "country": "CHN",
+    "founded": 2009
+  },
+  "aleph-alpha": {
+    "name": "Aleph Alpha",
+    "websiteUrl": "https://aleph-alpha.com",
+    "country": "DEU",
+    "founded": 2019
+  },
+  "jetbrains": {
+    "name": "JetBrains",
+    "websiteUrl": "https://www.jetbrains.com",
+    "country": "CZE",
+    "founded": 2e3
+  },
+  "illuin": {
+    "name": "ILLUIN Technology",
+    "websiteUrl": "https://www.illuin.tech",
+    "country": "FRA",
+    "founded": 2017
+  },
+  "krafton": {
+    "name": "KRAFTON",
+    "websiteUrl": "https://www.krafton.com",
+    "country": "KOR",
+    "founded": 2007
+  },
   "openai": {
     "name": "OpenAI",
     "websiteUrl": "https://openai.com",
@@ -7495,6 +9404,12 @@ var organizations = {
     "country": "CHN",
     "founded": 2023
   },
+  "sarvam": {
+    "name": "Sarvam AI",
+    "websiteUrl": "https://www.sarvam.ai",
+    "country": "IND",
+    "founded": 2023
+  },
   "kimi": {
     "name": "Moonshot AI",
     "websiteUrl": "https://www.moonshot.ai",
@@ -7530,6 +9445,12 @@ var organizations = {
     "websiteUrl": "https://www.tencent.com",
     "country": "CHN",
     "founded": 1998
+  },
+  "upstage": {
+    "name": "Upstage",
+    "websiteUrl": "https://www.upstage.ai",
+    "country": "KOR",
+    "founded": 2020
   },
   "xiaomi": {
     "name": "Xiaomi",
@@ -7615,11 +9536,65 @@ var organizations = {
     "country": "USA",
     "founded": 2023
   },
+  "baseten": {
+    "name": "Baseten",
+    "websiteUrl": "https://www.baseten.co",
+    "country": "USA",
+    "founded": 2019
+  },
+  "radixark": {
+    "name": "RadixArk",
+    "websiteUrl": "https://www.radixark.com",
+    "country": "USA",
+    "founded": 2026
+  },
   "together": {
     "name": "Together AI",
     "websiteUrl": "https://www.together.ai",
     "country": "USA",
     "founded": 2022
+  },
+  "perplexity": {
+    "name": "Perplexity",
+    "websiteUrl": "https://www.perplexity.ai",
+    "country": "USA",
+    "founded": 2022
+  },
+  "recraft": {
+    "name": "Recraft",
+    "websiteUrl": "https://www.recraft.ai",
+    "country": "GBR",
+    "founded": 2022
+  },
+  "heygen": {
+    "name": "HeyGen",
+    "websiteUrl": "https://www.heygen.com",
+    "country": "USA",
+    "founded": 2020
+  },
+  "salesforce": {
+    "name": "Salesforce",
+    "websiteUrl": "https://www.salesforce.com",
+    "country": "USA",
+    "founded": 1999
+  },
+  "ibm": {
+    "name": "IBM",
+    "websiteUrl": "https://www.ibm.com",
+    "country": "USA",
+    "founded": 1911
+  },
+  "kittenml": {
+    "name": "KittenML",
+    "websiteUrl": "https://kittenml.com",
+    "country": "USA",
+    "founded": 2025
+  },
+  "internlm": {
+    "name": "Shanghai Artificial Intelligence Laboratory",
+    "websiteUrl": "https://www.shlab.org.cn",
+    "country": "CHN",
+    "founded": 2020
   }
 };
 

@@ -51,6 +51,13 @@ fn first(models: impl IntoIterator<Item = &'static Model>, what: &str) -> &'stat
 }
 
 #[test]
+fn resolves_neon_for_google_and_openrouter() {
+    let neon = models().id("gemini-4-neon").unwrap();
+    assert_eq!(neon.id_for("google"), Some("gemini-4-neon"));
+    assert_eq!(neon.id_for("openrouter"), Some("google/gemini-4-neon"));
+}
+
+#[test]
 fn reexports_the_catalog() {
     let model = models().id("gpt-5.1").unwrap();
     assert_eq!(model.id_for("openrouter"), Some("openai/gpt-5.1"));

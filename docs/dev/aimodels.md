@@ -2,10 +2,13 @@
 
 `aimodels/` pins a commit of [mitkury/aimodels](https://github.com/mitkury/aimodels)
 as a Git submodule. `src/aimodels/` is its built runtime, declarations, and
-license, generated from the pinned commit and committed. AIWrapper's build and
-its consumers use that copy; npm consumers need neither Git nor a separate
-`aimodels` dependency, and source checkouts need the submodule only to change
-the catalog. CI fails when the committed copy differs from a fresh build.
+license, generated from the pinned commit and committed. The npm package uses that copy. CI checks it against a fresh build.
+
+Rust source builds use the `aimodels/rust` crate from the same submodule.
+Initialize it with `git submodule update --init aimodels` before running Cargo.
+For a crates.io release, first publish the corresponding AIModels catalog and
+set the minimum `aimodels` version in `native/Cargo.toml` to that release.
+Cargo uses the registry dependency when packaging AIWrapper.
 
 Import `models` and `Model` from `aiwrapper` to share the providers' catalog
 instance. A separately installed `aimodels` has its own instance and classes.

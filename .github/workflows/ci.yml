@@ -47,6 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -55,7 +57,7 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked -p aiwrapper --no-default-features --all-targets -- -D warnings
       - run: cargo test --locked -p aiwrapper --no-default-features
-      - run: cargo package --locked -p aiwrapper
+      - run: cargo package --locked --workspace
       - uses: actions/setup-node@v6
         with:
           node-version: '20'

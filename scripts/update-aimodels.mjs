@@ -33,7 +33,7 @@ export function updateCatalog(root, input = 'main') {
   if (!ancestor(current, target)) throw new Error('Catalog histories diverged; update the submodule manually');
   const relevant = git('diff', '--name-only', current, target, '--',
     'data', 'js/src', 'js/genDataFile.js', 'js/tsup.config.js', 'js/tsconfig.json',
-    'js/package.json', 'js/package-lock.json', 'LICENSE');
+    'js/package.json', 'js/package-lock.json', 'rust/src', 'rust/build.rs', 'rust/Cargo.toml', 'LICENSE');
   if (!relevant) return { changed: false, revision: current };
   git('checkout', '--detach', target);
   return { changed: true, revision: target };
