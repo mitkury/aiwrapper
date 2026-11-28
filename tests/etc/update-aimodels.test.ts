@@ -44,10 +44,12 @@ describe('catalog update automation', () => {
     expect(git(checkout, 'rev-parse', 'HEAD')).toBe(original);
   });
 
-  it('includes runtime changes even when catalog data is unchanged', () => {
-    const revision = commit(upstream, 'js/src/index.ts', 'export const models = [];');
-    expect(updateCatalog(root)).toEqual({ changed: true, revision });
-  });
+  it.each(['js/src/index.ts', 'rust/src/lib.rs', 'rust/build.rs', 'rust/Cargo.toml'])(
+    'includes changes to %s even when catalog data is unchanged', (path) => {
+      const revision = commit(upstream, path, 'updated runtime');
+      expect(updateCatalog(root)).toEqual({ changed: true, revision });
+    },
+  );
 
   it('preserves local uncommitted edits', () => {
     writeFileSync(join(checkout, 'data/catalog.json'), 'local work');

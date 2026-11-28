@@ -33,6 +33,7 @@ clean temporary consumer to verify runtime imports and TypeScript declarations.
 It needs npm registry access for dependencies. The published package contains
 `dist/`, `LICENSE`, and npm's standard package files.
 
-For the native library, use `cargo build --locked -p aiwrapper` and
+For the native library, initialize the catalog with
+`git submodule update --init aimodels`, then use `cargo build --locked -p aiwrapper` and
 `npm run native:check`. The docs submodule is development guidance; neither the
 npm build nor the Rust build reads it.

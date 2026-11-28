@@ -798,6 +798,23 @@ var models = {
     "releasedAt": "2026-11-20",
     "creatorId": "baseten"
   },
+  "bharatgenai/Patram1.5-7B": {
+    "id": "bharatgenai/Patram1.5-7B",
+    "name": "Patram 1.5 7B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": null
+    },
+    "creatorId": "bharatgen"
+  },
   "doubao-seed-tts-3.0": {
     "id": "doubao-seed-tts-3.0",
     "name": "Seed-TTS 3.0",
@@ -1429,6 +1446,28 @@ var models = {
       "maxOutput": 0
     },
     "creatorId": "decagon"
+  },
+  "deepseek-ai/DeepSeek-V4-Pro-0813": {
+    "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "extends": "deepseek-v4-pro",
+    "overrides": {
+      "name": "DeepSeek V4 Pro 0813",
+      "context": {
+        "type": "token",
+        "total": 1048576,
+        "maxOutput": 393216
+      }
+    },
+    "releasedAt": "2026-08-13",
+    "creatorId": "deepseek"
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1017 Fast"
+    },
+    "creatorId": "deepseek"
   },
   "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -3282,6 +3321,15 @@ var models = {
     },
     "releasedAt": "2026-11-09",
     "creatorId": "lgai"
+  },
+  "d1.3-ultra": {
+    "id": "d1.3-ultra",
+    "extends": "d1.2-ultra",
+    "overrides": {
+      "name": "d1.3-ultra"
+    },
+    "releasedAt": "2026-11-27",
+    "creatorId": "liquid"
   },
   "d1.2": {
     "id": "d1.2",
@@ -6337,6 +6385,25 @@ var models = {
     },
     "creatorId": "sber"
   },
+  "sensenova/SenseNova-RoboRSI-27B": {
+    "id": "sensenova/SenseNova-RoboRSI-27B",
+    "name": "SenseNova RoboRSI 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "sensetime"
+  },
   "sensenova/SenseNova-U1.6-8B-MoT": {
     "id": "sensenova/SenseNova-U1.6-8B-MoT",
     "name": "SenseNova U1.6 8B MoT",
@@ -7749,6 +7816,22 @@ var providers = {
       }
     ]
   },
+  "alibaba-model-studio": {
+    "id": "alibaba-model-studio",
+    "name": "Alibaba Cloud Model Studio",
+    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/deepseek-api",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
+        }
+      }
+    ]
+  },
   "antdigital": {
     "id": "antdigital",
     "name": "Ant Digital DTMaaS",
@@ -8155,6 +8238,7 @@ var providers = {
       {
         "creator": "liquid",
         "include": [
+          "d1.3-ultra",
           "d1.2",
           "d1.2-ultra"
         ]
@@ -8172,9 +8256,27 @@ var providers = {
         "creator": "liquid",
         "include": "all",
         "exclude": [
+          "d1.3-ultra",
           "d1.2",
           "d1.2-ultra"
         ]
+      }
+    ]
+  },
+  "llm-gateway": {
+    "id": "llm-gateway",
+    "name": "LLM Gateway",
+    "apiUrl": "https://api.llmgateway.io/v1",
+    "apiDocsUrl": "https://llmgateway.io/models/deepseek-v4-pro-0813",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
+        }
       }
     ]
   },
@@ -8535,12 +8637,15 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-v4-pro",
           "deepseek-flash",
           "deepseek-v4-flash-vision-exp"
         ],
         "idPrefix": "deepseek/",
         "idOverrides": {
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek/deepseek-v4-pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek/deepseek-v4.1-flash-1017",
           "deepseek-flash": "deepseek/deepseek-v4.1-flash"
         }
@@ -8980,6 +9085,14 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+        ]
+      },
+      {
         "creator": "tencent",
         "include": [
           "hy4"
@@ -9165,6 +9278,12 @@ var providers = {
   }
 };
 var organizations = {
+  "bharatgen": {
+    "name": "BharatGen",
+    "websiteUrl": "https://bharatgen.com",
+    "country": "IND",
+    "founded": 2024
+  },
   "amini": {
     "name": "Amini",
     "websiteUrl": "https://www.amini.ai",
