@@ -26,7 +26,13 @@
 		type RequestSnapshot
 	} from '$lib/realtime/request-snapshot';
 	import { TurnTimeline, type TurnTiming } from '$lib/realtime/turn-timeline';
-	import { providerConfigs, type ProviderId } from '$lib/provider-config';
+	import {
+		getModelIdForProvider,
+		getProviderConfig,
+		getProviderModels,
+		providerConfigs,
+		type ProviderId
+	} from '$lib/provider-config';
 	import { resampleToPcm } from '$lib/realtime/pcm';
 	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
 	import { CascadePlayer, type Cursor } from '$lib/realtime/cascade-player';
@@ -42,6 +48,7 @@
 		provider = $state<ProviderId>('anthropic'),
 		model = $state(''),
 		sttModel = $state('flux-general-en');
+	const languageProvider = $derived(getProviderConfig(provider));
 	const speechDefaults = {
 		elevenlabs: { label: 'ElevenLabs', model: 'eleven_flash_v2_5', voice: 'CwhRBWXzGAHq8TQ4Fs17' },
 		openai: { label: 'OpenAI', model: 'gpt-4o-mini-tts', voice: 'alloy' },
@@ -334,7 +341,7 @@
 					instructions: sessionInstructions,
 					cameraContext,
 					provider,
-					model,
+					model: live ? model : getModelIdForProvider(languageProvider, model),
 					sttModel,
 					tts,
 					ttsModel,
@@ -583,8 +590,7 @@
 			cameraSource = 'off';
 			return;
 		}
-		model =
-			configured[provider]?.model || providerConfigs.find((p) => p.id === provider)!.defaultModel;
+		model = configured[provider]?.model || languageProvider.defaultModel;
 	}
 	function chooseSpeech() {
 		ttsModel = speechDefaults[tts].model;
@@ -984,7 +990,17 @@
 								>{#each providerConfigs as p}<option value={p.id}
 										>{p.label}{configured[p.id]?.configured ? ' · configured' : ''}</option
 									>{/each}</select
-							><input aria-label="Language model ID" bind:value={model} placeholder="Model ID" />
+							><input
+								aria-label="Language model ID"
+								list="cascade-language-models"
+								bind:value={model}
+								placeholder="Model ID"
+							/>
+							<datalist id="cascade-language-models">
+								{#each getProviderModels(languageProvider) as choice}
+									<option value={choice.id}>{choice.name}</option>
+								{/each}
+							</datalist>
 						</div>
 						<div class="space-y-2">
 							<label for="tts">Speech output</label><select

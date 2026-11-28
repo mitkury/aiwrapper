@@ -10,6 +10,7 @@ executor. TypeScript handles browser media and the development process bridge.
 From the repository root, with Node.js 20+ and Rust installed:
 
 ```sh
+git submodule update --init aimodels
 npm ci
 npm ci --prefix playground
 cp .env.example .env # only if .env does not already exist
