@@ -717,8 +717,7 @@ impl Actor {
             // tail is emitted to the host, never retained in model history.
             if !cut.unplayed_text.is_empty() {
                 let meta = message.meta.get_or_insert_with(|| json!({}));
-                meta["cascadeInterruption"] =
-                    json!({"itemId":cut.item_id,"playedMs":cut.played_ms,"accuracy":cut.accuracy});
+                meta["cascadeInterruption"] = json!({"itemId":cut.item_id,"playedMs":cut.played_ms,"accuracy":cut.accuracy,"playbackConfirmed":cut.playback_confirmed});
                 self.diagnostic(json!({"kind":"playback-cut","cut":cut}))?;
             }
             self.report_history()?;
@@ -763,21 +762,37 @@ impl Actor {
             }
         }
         let mut conversation = self.config.conversation.clone();
-        if let Some(message) = conversation.messages.iter().rev().find(|m| {
-            m.meta
+        if let Some(reply) = conversation
+            .messages
+            .iter()
+            .rev()
+            .find(|m| m.role == Role::Assistant)
+            && let Some(cut) = reply
+                .meta
                 .as_ref()
-                .is_some_and(|v| v.get("cascadeInterruption").is_some())
-        }) {
-            let retained = message.answer();
-            let quote: String = retained
-                .chars()
-                .rev()
-                .take(160)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            conversation.instructions.push_str(&format!("\nPlayback context: the user interrupted an earlier assistant reply. User interruptions include speech or microphone sounds detected as speech, a new typed message, or an explicit stop action; they may occur without recognized words. This is normal turn-taking, not a provider or playback failure, and does not imply deliberate intent. The retained assistant text ends with {}. Any generated continuation was not played and has been removed. The cutoff may be approximate. Respond to the latest user input without claiming they heard the full reply. Mention the interruption only when relevant; do not routinely apologize or announce that you were cut off.", serde_json::to_string(&quote)?));
+                .and_then(|meta| meta.get("cascadeInterruption"))
+        {
+            let instructions = &mut conversation.instructions;
+            instructions.push_str("\nPlayback of the previous assistant reply was interrupted. ");
+            if reply.answer().is_empty() {
+                instructions.push_str("No spoken text was retained from that reply. ");
+            } else {
+                instructions.push_str("Its text in the conversation ends at the playback cutoff. ");
+            }
+            let boundary = match cut["accuracy"].as_str() {
+                Some("provider-timed") => "The cutoff uses speech timing.",
+                Some("segment-boundary") => {
+                    "Only complete speech segments were retained. Additional words may have played."
+                }
+                _ => "The last word is estimated from audio duration.",
+            };
+            instructions.push_str(boundary);
+            if cut["playbackConfirmed"] != true {
+                instructions.push_str(" The final playback position is unconfirmed.");
+            }
+            instructions.push_str(
+                " Respond to the latest input. Mention the interruption only if relevant.",
+            );
         }
         conversation.messages.retain(|m| !m.items.is_empty());
         conversation.validate()?;

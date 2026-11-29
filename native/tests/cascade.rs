@@ -259,6 +259,170 @@ async fn interrupt_before_first_token_does_not_replay_an_empty_assistant() {
     }
     session.sender.close().await.unwrap();
 }
+#[tokio::test]
+async fn a_host_can_retry_an_unanswered_turn_once_on_a_fresh_cascade() {
+    let started = CancellationToken::new();
+    let requests = Arc::new(Mutex::new(vec![]));
+    let language = Arc::new(PendingFirstReply {
+        started: started.clone(),
+        requests: requests.clone(),
+    });
+    let config = || CascadeConfig::new(language.clone(), Arc::new(MockSpeechOutput));
+    let first = config().connect().unwrap();
+    first
+        .sender
+        .send_realtime_text("Where were we?")
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(3), started.cancelled())
+        .await
+        .unwrap();
+    first.sender.close().await.unwrap();
+
+    // The host owns retry policy. Restore earlier context, then submit the
+    // unanswered turn exactly once as the input that triggers generation.
+    let mut fresh = config();
+    fresh
+        .conversation
+        .messages
+        .push(Message::user("Earlier context"));
+    let mut fresh = fresh.connect().unwrap();
+    fresh
+        .sender
+        .send_realtime_text("Where were we?")
+        .await
+        .unwrap();
+    synthesized(&mut fresh).await;
+    {
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(
+            requests[1]
+                .messages
+                .iter()
+                .map(Message::answer)
+                .collect::<Vec<_>>(),
+            ["Earlier context", "Where were we?"]
+        );
+        assert!(requests[1].messages.iter().all(|m| m.role == Role::User));
+    }
+    fresh.sender.close().await.unwrap();
+}
+
+async fn wait_for_model_event(agent: &mut LiveAgent, matches_event: fn(&LiveEvent) -> bool) {
+    loop {
+        let events = agent.next_events().await.unwrap().unwrap();
+        if events
+            .iter()
+            .any(|event| matches!(event, LiveAgentEvent::Model { event } if matches_event(event)))
+        {
+            return;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_tool_finishing_after_cascade_replacement_can_be_restored_without_reexecution() {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        let started = CancellationToken::new();
+        let runs = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tool = Tool::new("record", "Record a value", json!({"type":"object"}), {
+            let started = started.clone();
+            let runs = runs.clone();
+            move |_, ctx| {
+                let started = started.clone();
+                let runs = runs.clone();
+                async move {
+                    runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    started.cancel();
+                    // The write succeeded before replacement signalled cancellation.
+                    ctx.cancellation.cancelled().await;
+                    Ok(json!("saved entry 7"))
+                }
+            }
+        });
+        let mut first = CascadeConfig::new(
+            Arc::new(MockLang::interactive()),
+            Arc::new(MockSpeechOutput),
+        );
+        first.tools.push(tool.definition.clone());
+        let mut agent = LiveAgent::new(
+            first.connect().unwrap(),
+            vec![tool.clone()],
+            Default::default(),
+        )
+        .unwrap();
+        agent
+            .sender()
+            .send_realtime_text("tool: record {}")
+            .await
+            .unwrap();
+        wait_for_model_event(&mut agent, |e| matches!(e, LiveEvent::ToolCall { .. })).await;
+        started.cancelled().await;
+        agent.sender().close().await.unwrap();
+        wait_for_model_event(&mut agent, |e| matches!(e, LiveEvent::Closed { .. })).await;
+        let previous = agent.generation();
+        let requests = Arc::new(Mutex::new(vec![]));
+        let seen = requests.clone();
+        let language = MockLang::from_fn(move |c, _| {
+            seen.lock().unwrap().push(c.clone());
+            Ok(Message::assistant("Done."))
+        });
+        let mut fresh = CascadeConfig::new(Arc::new(language), Arc::new(MockSpeechOutput));
+        fresh.tools.push(tool.definition.clone());
+        agent
+            .replace(fresh.connect().unwrap(), vec![tool])
+            .await
+            .unwrap();
+        assert_ne!(agent.generation(), previous);
+        let outcome = 'events: loop {
+            let events = agent.next_events().await.unwrap().unwrap();
+            assert!(
+                !events
+                    .iter()
+                    .any(|e| matches!(e, LiveAgentEvent::ToolDeliveryFailed { .. }))
+            );
+            for e in events {
+                if let LiveAgentEvent::ToolResult {
+                    generation,
+                    status,
+                    result,
+                } = e
+                {
+                    assert_eq!(generation, previous);
+                    assert_eq!(status, LiveToolStatus::Success);
+                    break 'events result;
+                }
+            }
+        };
+        assert_eq!(outcome.result, json!("saved entry 7"));
+        let sender = agent.sender();
+        sender
+            .send_text(outcome.result.as_str().unwrap(), Role::User, false)
+            .await
+            .unwrap();
+        sender.send_realtime_text("What was saved?").await.unwrap();
+        wait_for_model_event(&mut agent, |e| matches!(e, LiveEvent::ResponseEnded)).await;
+        {
+            let requests = requests.lock().unwrap();
+            assert_eq!(requests.len(), 1);
+            assert_eq!(
+                requests[0]
+                    .messages
+                    .iter()
+                    .map(Message::answer)
+                    .collect::<Vec<_>>(),
+                ["saved entry 7", "What was saved?"]
+            );
+            assert!(requests[0].messages.iter().all(|m| m.role == Role::User));
+        }
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 1);
+        agent.close().await.unwrap();
+    })
+    .await
+    .unwrap();
+}
+
 #[async_trait]
 impl LanguageProvider for GatedLanguage {
     async fn complete(
@@ -478,23 +642,29 @@ async fn a_cut_waits_for_actual_tool_results_before_requesting_the_next_turn() {
         arguments: json!({}),
         thought_signature: None,
     });
-    let mut s = CascadeConfig::new(
-        Arc::new(MockLang::new([first, Message::assistant("Next answer.")])),
-        Arc::new(MockSpeechOutput),
-    )
-    .connect()
-    .unwrap();
+    let requests = Arc::new(Mutex::new(vec![]));
+    let seen = requests.clone();
+    let language = MockLang::from_fn(move |c, _| {
+        let mut requests = seen.lock().unwrap();
+        requests.push(c.clone());
+        Ok(if requests.len() == 1 {
+            first.clone()
+        } else {
+            Message::assistant("Next answer.")
+        })
+    });
+    let mut s = CascadeConfig::new(Arc::new(language), Arc::new(MockSpeechOutput))
+        .connect()
+        .unwrap();
     s.sender.send_realtime_text("first").await.unwrap();
-    loop {
-        if next(&mut s)
-            .await
-            .iter()
-            .any(|e| matches!(e, LiveEvent::ToolCall { .. }))
-        {
-            break;
-        }
-    }
+    let completed = next_state(&mut s, "synthesis-complete").await;
+    let id = completed["itemId"].as_str().unwrap();
     s.sender.send_realtime_text("new question").await.unwrap();
+    s.sender.truncate_audio(id, 0, 100).await.unwrap();
+    s.sender.playback_stopped(id).await.unwrap();
+    let cut = next_state(&mut s, "playback-cut").await;
+    assert_eq!(cut["cut"]["retainedText"], "Let me");
+    assert_eq!(requests.lock().unwrap().len(), 1);
     s.sender
         .send_tool_results(&[LiveToolResult {
             call_id: "call-1".into(),
@@ -505,6 +675,18 @@ async fn a_cut_waits_for_actual_tool_results_before_requesting_the_next_turn() {
         .await
         .unwrap();
     synthesized(&mut s).await;
+    {
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        let messages = &requests[1].messages;
+        assert_eq!(messages[1].answer(), "Let me");
+        assert!(messages[1].has_tools());
+        assert!(
+            matches!(&messages[2].items[..], [Item::ToolResult { call_id, result, .. }] if call_id == "call-1" && result == "actual result")
+        );
+        assert_eq!(messages[3].answer(), "new question");
+        requests[1].validate().unwrap();
+    }
     s.sender.close().await.unwrap();
 }
 #[tokio::test]
@@ -971,13 +1153,19 @@ async fn final_playback_ack_updates_history_before_next_request_and_matches_cut_
                 .contains("world.")
         );
         assert!(requests[1].instructions.contains("interrupted"));
+        assert!(!requests[1].instructions.contains("Hello"));
     }
     session.sender.close().await.unwrap();
 }
 
 #[tokio::test]
 async fn partial_playback_without_alignment_is_estimated_and_timeout_is_visible() {
-    let language = MockLang::from_fn(|_, _| Ok(Message::assistant("one two three four")));
+    let requests = Arc::new(Mutex::new(vec![]));
+    let seen = requests.clone();
+    let language = MockLang::from_fn(move |c, _| {
+        seen.lock().unwrap().push(c.clone());
+        Ok(Message::assistant("one two three four"))
+    });
     let mut session = CascadeConfig::new(Arc::new(language), Arc::new(MockSpeechOutput))
         .connect()
         .unwrap();
@@ -1010,6 +1198,30 @@ async fn partial_playback_without_alignment_is_estimated_and_timeout_is_visible(
             break;
         }
     }
+    session.sender.send_realtime_text("Continue").await.unwrap();
+    let next_reply = next_state(&mut session, "synthesis-complete").await;
+    {
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests[1].messages[1].answer(), "one two ");
+        assert!(requests[1].instructions.contains("estimated"));
+        assert!(requests[1].instructions.contains("unconfirmed"));
+    }
+    session
+        .sender
+        .truncate_audio(next_reply["itemId"].as_str().unwrap(), 0, 200)
+        .await
+        .unwrap();
+    session
+        .sender
+        .send_realtime_text("New topic")
+        .await
+        .unwrap();
+    synthesized(&mut session).await;
+    assert!(
+        !requests.lock().unwrap()[2]
+            .instructions
+            .contains("interrupted")
+    );
     session.sender.close().await.unwrap();
 }
 

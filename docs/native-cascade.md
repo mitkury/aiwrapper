@@ -228,6 +228,12 @@ all calls in that round are silent. A spoken tool preamble must finish playback
 before the follow-up model round; missing acknowledgement fails after 30 seconds.
 Call IDs must be unique within the session.
 
+A replacement cascade starts a fresh session. If a tool was already running,
+its handler can still return the outcome of a completed action. The host can
+restore that outcome as silent context before the next user turn. To retry an
+unanswered turn, restore the preceding conversation and submit the unanswered
+input once. The host owns the decision to retry.
+
 Audio events identify a response and segment. Hosts report cumulative **played**
 milliseconds for each segment through `truncate_audio`; queued audio does not
 count. On interruption, stop playback immediately. Rust emits `Interrupted`
@@ -243,12 +249,12 @@ under `cut`: response ID, played/generated milliseconds, retained text, generate
 remainder, boundary accuracy and acknowledgement status. It is emitted only
 when generated text was removed. Fully played replies are not marked interrupted.
 The same retained text is used in model history and the playground transcript.
-A playback-context note tells the model the user interrupted an earlier reply,
-through detected speech (including microphone sounds detected as speech without
-recognized words), a new typed message, or Stop reply. It describes normal
-turn-taking rather than a technical failure, without assuming deliberate intent.
-The model is asked to mention interruptions only when relevant. The discarded
-continuation is not sent back to the model.
+When the latest assistant reply was cut, the next model request includes its
+retained words in the assistant message. A short instruction identifies the
+interruption and how the cutoff was derived. If the stop acknowledgement timed
+out, the instruction flags the final playback position as unconfirmed. After a
+later assistant reply, subsequent requests keep the edited conversation history
+and omit the old instruction.
 
 `SpeechOutput::synthesize_timed` optionally supplies `SpeechEvent::Timing` points
 alongside audio. Points use UTF-8 byte offsets in the original segment text and
