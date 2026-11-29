@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { TurnTimeline, finished } from './turn-timeline';
+import { TurnTimeline, finished, roundPhase } from './turn-timeline';
 describe('bounded turn timeline', () => {
 	it('finishes a sound-only turn without labeling it interrupted on later input or shutdown', () => {
 		const t = new TurnTimeline(() => {});
@@ -30,7 +30,7 @@ describe('bounded turn timeline', () => {
 		expect(change).toHaveBeenCalledTimes(count);
 		t.playback('r1', 'start', 1950);
 		t.playback('r1', 'end', 2200);
-		expect(finished(t.turns[0].rounds[0])).toBe(false);
+		expect(roundPhase(t.turns[0].rounds[0])).toBe('waiting-for-audio');
 		t.mark('r1', 'audio', 2300);
 		expect(t.turns[0].rounds[0].end).toBeUndefined();
 		t.mark('r1', 'synthesisEnd', 2400);

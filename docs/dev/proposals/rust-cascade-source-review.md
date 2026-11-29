@@ -16,6 +16,29 @@ The recommendation remains a small Rust cascade over AIWrapper's existing
 providers and `LiveAgent`. This is an architectural choice based on the Rust
 embedding requirement, not evidence that these frameworks are slower.
 
+## Agent harness comparison, November 29, 2026
+
+| Reference | What carries over to the voice cascade |
+| --- | --- |
+| [Pi agent loop](https://github.com/earendil-works/pi/blob/main/packages/agent/src/agent-loop.ts) | Pi gives steering messages and follow-up messages separate places in its loop. The cascade similarly records whether a user turn or a tool continuation should run next. A spoken tool preamble adds a condition specific to voice. Playback must finish before the follow-up begins. |
+| [OpenCode session and event API](https://opencode.ai/docs/api) | A client can observe execution progress and cancellation independently of the final result. The cascade exposes the reply item ID, tool call IDs, and device playback acknowledgements. Those identifiers let the host attribute a late event to the reply that produced it. |
+| [PyHarness](https://github.com/z3e8/pyharness) | PyHarness routes external actions from generated Python through a broker. In the cascade, the model requests named tools and the existing Rust `LiveAgent` executes the host's registered handlers. Keep tool execution, outcome recording and delivery in that owner. |
+| [LiveKit session events](https://docs.livekit.io/reference/agents/events/) | User and agent activity can overlap. The cascade separately tracks transcription, generation and playback, so speech can interrupt while the device is still draining a completed model response. |
+
+The runtime advances on three different facts. A committed transcription can
+start a model request. A tool result can authorize a follow-up. The device
+cursor determines which assistant words belong in history after an interruption.
+Keeping those transitions in the Rust actor lets a browser or another embedding
+supply the same events. The browser owns device acquisition, playback and
+shutdown.
+
+One design question remains for latency experiments. The cascade forwards partial
+transcripts to the host but starts the language model at committed input. It
+already streams language output into synthesis. Starting generation from a
+partial transcript would require a policy for revised words, tool execution and
+when audio becomes audible. Measure time from the last spoken word to commitment
+and from commitment to first playback before adding that policy.
+
 ## LiveKit Agents
 
 Its media boundary is more flexible than a room-only description suggests.

@@ -237,12 +237,24 @@ async fn interrupt_before_first_token_does_not_replay_an_empty_assistant() {
         .await
         .unwrap();
     session.sender.interrupt().await.unwrap();
+    let stop = next_state(&mut session, "playback-stop-requested").await;
+    session
+        .sender
+        .playback_stopped(stop["itemId"].as_str().unwrap())
+        .await
+        .unwrap();
+    session
+        .sender
+        .send_text("updated context", Role::User, false)
+        .await
+        .unwrap();
     session.sender.send_realtime_text("second").await.unwrap();
     synthesized(&mut session).await;
     {
         let requests = requests.lock().unwrap();
         assert_eq!(requests.len(), 2);
-        assert_eq!(requests[1].messages.len(), 2);
+        assert_eq!(requests[1].messages.len(), 3);
+        assert_eq!(requests[1].messages[1].answer(), "updated context");
         assert!(requests[1].messages.iter().all(|m| m.role == Role::User));
     }
     session.sender.close().await.unwrap();
@@ -402,7 +414,7 @@ impl SpeechInput for NoInput {
     }
 }
 #[tokio::test]
-async fn duplicate_transcription_finals_do_not_start_another_response() {
+async fn completed_transcription_turn_ignores_late_speech_and_transcripts() {
     let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let count = calls.clone();
     let mut config = CascadeConfig::new(
@@ -431,6 +443,29 @@ async fn duplicate_transcription_finals_do_not_start_another_response() {
         .unwrap();
     }
     synthesized(&mut s).await;
+    for event in [
+        TranscriptionEvent::Started { id: "1".into() },
+        TranscriptionEvent::Transcript {
+            id: "1".into(),
+            text: "late partial".into(),
+            committed: false,
+        },
+        TranscriptionEvent::Started { id: "2".into() },
+    ] {
+        tx.send(Ok(event)).await.unwrap();
+    }
+    'events: loop {
+        for event in next(&mut s).await {
+            match event {
+                LiveEvent::SpeechStarted { id } => {
+                    assert_eq!(id.as_deref(), Some("2"));
+                    break 'events;
+                }
+                LiveEvent::Transcript { input: true, .. } => panic!("stale input transcript"),
+                _ => {}
+            }
+        }
+    }
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     s.sender.close().await.unwrap();
 }
@@ -619,7 +654,7 @@ async fn a_synchronous_model_burst_fails_visibly_instead_of_hanging_or_growing_a
 }
 
 #[tokio::test]
-async fn tool_followup_waits_for_preamble_playback_instead_of_cutting_it_off() {
+async fn mixed_tools_wait_for_preamble_playback_before_followup() {
     let first = Message::new(
         Role::Assistant,
         vec![
@@ -632,14 +667,27 @@ async fn tool_followup_waits_for_preamble_playback_instead_of_cutting_it_off() {
                 arguments: json!({}),
                 thought_signature: None,
             },
+            Item::Tool {
+                call_id: "two".into(),
+                name: "record".into(),
+                arguments: json!({}),
+                thought_signature: None,
+            },
         ],
     );
-    let mut s = CascadeConfig::new(
+    let mut config = CascadeConfig::new(
         Arc::new(MockLang::new([first, Message::assistant("Done.")])),
         Arc::new(MockSpeechOutput),
-    )
-    .connect()
-    .unwrap();
+    );
+    for (name, silent) in [("lookup", false), ("record", true)] {
+        config.tools.push(ToolDefinition {
+            name: name.into(),
+            description: name.into(),
+            parameters: json!({"type":"object"}),
+            silent,
+        });
+    }
+    let mut s = config.connect().unwrap();
     s.sender.send_realtime_text("hello").await.unwrap();
     let mut item = None;
     loop {
@@ -655,15 +703,17 @@ async fn tool_followup_waits_for_preamble_playback_instead_of_cutting_it_off() {
             break;
         }
     }
-    s.sender
-        .send_tool_results(&[LiveToolResult {
-            call_id: "one".into(),
-            name: "lookup".into(),
-            result: json!(5),
-            images: vec![],
-        }])
-        .await
-        .unwrap();
+    for (id, name) in [("one", "lookup"), ("two", "record")] {
+        s.sender
+            .send_tool_results(&[LiveToolResult {
+                call_id: id.into(),
+                name: name.into(),
+                result: json!(5),
+                images: vec![],
+            }])
+            .await
+            .unwrap();
+    }
     // Drain diagnostics while proving that no next response starts before a cursor.
     let premature = tokio::time::timeout(Duration::from_millis(30), async {
         loop {

@@ -60,9 +60,24 @@
 	let muted = $state(false);
 	let micStatus = $state('Waiting for microphone'),
 		micLevel = $state(0);
-	let phase = $state('Disconnected'),
-		error = $state(''),
-		id = $state(''),
+	type Session =
+		| { kind: 'Disconnected' | 'Disconnecting' }
+		| { kind: 'Connecting'; controller: AbortController }
+		| { kind: 'Starting' | 'Active'; controller: AbortController; id: string };
+	let session = $state.raw<Session>({ kind: 'Disconnected' });
+	let reply = $state<'idle' | 'responding' | 'draining'>('idle');
+	const id = $derived('id' in session ? session.id : '');
+	const connection = $derived('controller' in session ? session.controller : undefined);
+	const phase = $derived(
+		session.kind === 'Active'
+			? reply === 'responding'
+				? 'Responding'
+				: 'Listening'
+			: session.kind === 'Starting'
+				? 'Connecting'
+				: session.kind
+	);
+	let error = $state(''),
 		text = $state(''),
 		mic = $state(true);
 	let cameraSource = $state('off');
@@ -98,8 +113,7 @@
 	let transcripts = $state<TranscriptRow[]>([]);
 	let selected = $state<number | null>(null);
 	let video = $state<HTMLVideoElement>();
-	let connection: AbortController | undefined,
-		player: CascadePlayer | undefined,
+	let player: CascadePlayer | undefined,
 		media: MediaStream | undefined,
 		capture: AudioContext | undefined,
 		processor: ScriptProcessorNode | undefined;
@@ -107,7 +121,6 @@
 	let micTimer: ReturnType<typeof setInterval> | undefined;
 	let tail = Promise.resolve(),
 		queued = 0,
-		acceptAudio = false,
 		started = 0;
 	const connected = $derived(Boolean(id));
 	let turns = $state.raw<TurnTiming[]>([]);
@@ -153,14 +166,14 @@
 			throw new Error('Browser input queue overflow');
 		}
 		const target = id;
-		const session = connection;
+		const controller = connection;
 		const task = tail.then(async () => {
-			if (id !== target || connection !== session) return;
+			if (id !== target || connection !== controller) return;
 			const response = await fetch(`/api/cascade/${target}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(value),
-				signal: session?.signal
+				signal: controller?.signal
 			});
 			if (!response.ok) throw new Error((await response.json()).error || 'Input failed');
 		});
@@ -169,7 +182,7 @@
 			await task;
 		} catch (error) {
 			// A retired session cannot fail (and disconnect) the current one.
-			if (id === target && connection === session) throw error;
+			if (id === target && connection === controller) throw error;
 		} finally {
 			queued--;
 		}
@@ -195,7 +208,7 @@
 			if (e.type === 'response-ended') timeline.mark(undefined, 'modelEnd', at);
 		}
 		if (e.type === 'audio') {
-			if (acceptAudio) {
+			if (reply !== 'idle') {
 				const item = e.item_id || `live-${responseIndex}`;
 				if (!live && e.frame.samples.length) timeline.mark(item, 'audio', at);
 				const index = e.content_index ?? 0;
@@ -206,17 +219,15 @@
 			return;
 		}
 		if (e.type === 'response-started') {
-			acceptAudio = true;
-			phase = 'Responding';
+			reply = 'responding';
 			responseIndex++;
 		}
 		if (e.type === 'interrupted') {
-			acceptAudio = false;
+			reply = 'idle';
 			clearPlayback();
 			if (!live) timeline.stop(at, false);
-			phase = 'Listening';
 		}
-		if (live && e.type === 'response-ended') phase = 'Listening';
+		if (live && e.type === 'response-ended' && reply === 'responding') reply = 'draining';
 		if (e.type === 'closed') {
 			fail(e.reason || 'Provider closed the live session');
 			return;
@@ -279,15 +290,15 @@
 				droppedRequests += retained.dropped;
 				frameRequestIndex = Math.min(frameRequestIndex, Math.max(0, frameRequests.length - 1));
 			}
-			if (e.state.kind === 'connected') {
-				phase = 'Listening';
+			if (e.state.kind === 'connected' && session.kind === 'Starting') {
+				session = { ...session, kind: 'Active' };
 				inputRate = e.state.inputSampleRate || 24000;
 				const sessionId = id;
 				startMedia().catch((e) => {
 					if (id === sessionId) fail(e);
 				});
 			}
-			if (e.state.kind === 'synthesis-complete') phase = 'Listening';
+			if (e.state.kind === 'synthesis-complete' && reply === 'responding') reply = 'draining';
 			log(e.state.kind || 'provider-state', e.state);
 			return;
 		}
@@ -311,9 +322,8 @@
 		muted = false;
 		selected = null;
 		started = performance.now();
-		phase = 'Connecting';
-		connection = new AbortController();
-		const current = connection;
+		const current = new AbortController();
+		session = { kind: 'Connecting', controller: current };
 		try {
 			player = new CascadePlayer(
 				(cursor) => {
@@ -354,11 +364,12 @@
 				const detail = await response.json().catch(() => null);
 				throw new Error(detail?.error || `Could not start session (HTTP ${response.status}).`);
 			}
-			id = response.headers.get('X-Session-Id') || '';
-			if (!id || !response.body)
+			const sessionId = response.headers.get('X-Session-Id');
+			if (!sessionId || !response.body)
 				throw new Error(
 					'The session host returned an incomplete response. Restart the playground and try again.'
 				);
+			session = { kind: 'Starting', controller: current, id: sessionId };
 			const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 			let pending = '';
 			while (true) {
@@ -528,10 +539,9 @@
 		}
 	}
 	async function stopReply() {
-		acceptAudio = false;
+		reply = 'idle';
 		clearPlayback();
 		if (!live) timeline.stop(elapsed(), false);
-		phase = 'Listening';
 		if (!live || provider === 'openai') await command({ type: 'interrupt' });
 	}
 	async function send() {
@@ -539,7 +549,7 @@
 		const value = text;
 		text = '';
 		clearPlayback();
-		acceptAudio = false;
+		reply = 'idle';
 		if (!live) {
 			timeline.stop(elapsed());
 			timeline.begin('typed', elapsed(), undefined, value);
@@ -547,18 +557,16 @@
 		await command({ type: 'text', text: value }).catch(fail);
 	}
 	async function disconnect() {
-		if (phase === 'Disconnecting') return;
-		phase = 'Disconnecting';
+		if (session.kind === 'Disconnecting' || session.kind === 'Disconnected') return;
 		const old = id;
+		connection?.abort();
+		session = { kind: 'Disconnecting' };
 		muted = false;
 		if (playbackTimer) clearInterval(playbackTimer);
 		playbackTimer = undefined;
 		playing = false;
-		id = '';
-		connection?.abort();
-		connection = undefined;
 		liveCursor = undefined;
-		acceptAudio = false;
+		reply = 'idle';
 		if (cameraTimer) clearInterval(cameraTimer);
 		cameraTimer = undefined;
 		if (micTimer) clearInterval(micTimer);
@@ -574,14 +582,18 @@
 			t.stop();
 		});
 		media = undefined;
-		await capture?.close();
+		const cleanup = await Promise.allSettled([
+			capture?.close(),
+			player?.close(),
+			old ? fetch(`/api/cascade/${old}`, { method: 'DELETE', keepalive: true }) : undefined
+		]);
+		for (const result of cleanup) {
+			if (result.status === 'rejected') log('session-cleanup-error', String(result.reason));
+		}
 		capture = undefined;
-		await player?.close();
-		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
 		player = undefined;
-		if (old)
-			await fetch(`/api/cascade/${old}`, { method: 'DELETE', keepalive: true }).catch(() => {});
-		phase = 'Disconnected';
+		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
+		session = { kind: 'Disconnected' };
 	}
 	function chooseProvider() {
 		if (live) {

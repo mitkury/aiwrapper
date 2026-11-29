@@ -2,7 +2,7 @@
 	import { ChartNoAxesGantt, ChevronDown } from 'lucide-svelte';
 	import FrameReview from './FrameReview.svelte';
 	import ActivityTimeline from './ActivityTimeline.svelte';
-	import { duration, finished, type TurnTiming } from '$lib/realtime/turn-timeline';
+	import { duration, finished, roundPhase, type TurnTiming } from '$lib/realtime/turn-timeline';
 	import { tick } from 'svelte';
 	import RequestInspector from './RequestInspector.svelte';
 	import ProviderRequestView from './ProviderRequestView.svelte';
@@ -77,23 +77,22 @@
 	);
 	const playbackEnd = $derived(round?.end ?? round?.stopped ?? now);
 	const modelEnd = $derived(round?.modelEnd ?? round?.stopped ?? now);
-	const status = $derived(
-		(round ? round.stopped !== undefined : turn?.stopped !== undefined)
-			? (round?.stopReason ?? turn?.stopReason) === 'session-ended'
-				? 'Session ended'
-				: (round?.stopReason ?? turn?.stopReason) === 'error'
-					? 'Session error'
-					: 'Interrupted by user'
-			: round && finished(round)
-				? 'Complete'
-				: round?.play !== undefined
-					? 'Playing reply'
-					: turn?.ready !== undefined
-						? turn.label.trim()
-							? 'Processing'
-							: 'No words recognized'
-						: 'Receiving input'
-	);
+	const status = $derived.by(() => {
+		const phase = round && roundPhase(round);
+		if (phase === 'stopped' || (!round && turn?.stopped !== undefined)) {
+			const reason = round?.stopReason ?? turn?.stopReason;
+			if (reason === 'session-ended') return 'Session ended';
+			if (reason === 'error') return 'Session error';
+			return 'Interrupted by user';
+		}
+		if (phase === 'complete') return 'Complete';
+		if (phase === 'playing') return 'Playing reply';
+		if (phase === 'waiting-for-audio') return 'Waiting for more audio';
+		if (phase === 'processing' || (turn?.ready !== undefined && turn.label.trim()))
+			return 'Processing';
+		if (turn?.ready !== undefined) return 'No words recognized';
+		return 'Receiving input';
+	});
 </script>
 
 <details class="timeline" bind:open bind:this={panel}>

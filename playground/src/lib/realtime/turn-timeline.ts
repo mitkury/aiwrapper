@@ -25,10 +25,20 @@ export type TurnTiming = {
 	stopReason?: StopReason;
 	rounds: RoundTiming[];
 };
-export const finished = (r: RoundTiming) =>
-	r.stopped !== undefined ||
-	(r.synthesisEnd !== undefined &&
-		(r.end !== undefined || (r.audio === undefined && r.modelEnd !== undefined)));
+export function roundPhase(round: RoundTiming) {
+	if (round.stopped !== undefined) return 'stopped';
+	if (round.end !== undefined) {
+		return round.synthesisEnd === undefined ? 'waiting-for-audio' : 'complete';
+	}
+	if (round.synthesisEnd !== undefined && round.audio === undefined && round.modelEnd !== undefined)
+		return 'complete';
+	if (round.play !== undefined) return 'playing';
+	return 'processing';
+}
+export function finished(round: RoundTiming) {
+	const phase = roundPhase(round);
+	return phase === 'complete' || phase === 'stopped';
+}
 export const duration = (ms: number) =>
 	ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
 
