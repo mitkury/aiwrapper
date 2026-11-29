@@ -1,4 +1,4 @@
-import { models, type Model } from '../../../src/aimodels/index.js';
+import { models } from '../../../src/aimodels/index.js';
 import { describe, expect, it } from 'vitest';
 import {
 	getModelIdForProvider,
@@ -35,22 +35,13 @@ describe('chat provider configuration', () => {
 		expect(providerModelIds.has(selected)).toBe(true);
 	});
 
-	it('resolves canonical catalog IDs at the request boundary', () => {
-		const model = getProviderModels(openRouter).find((candidate) =>
-			Boolean(expectedOpenRouterId(candidate))
-		);
-		expect(model).toBeDefined();
-
-		expect(getModelIdForProvider(openRouter, model?.id ?? '')).toBe(expectedOpenRouterId(model));
+	it('offers Gemini 4 Neon and resolves its native and OpenRouter IDs', () => {
+		const google = getProviderConfig('google');
+		for (const provider of [google, openRouter]) {
+			expect(getProviderModels(provider).some((model) => model.id === 'gemini-4-neon')).toBe(true);
+		}
+		expect(getModelIdForProvider(google, 'gemini-4-neon')).toBe('gemini-4-neon');
+		expect(getModelIdForProvider(openRouter, 'gemini-4-neon')).toBe('google/gemini-4-neon');
+		expect(getModelIdForProvider(openRouter, 'private/custom')).toBe('private/custom');
 	});
 });
-function expectedOpenRouterId(model: Model | undefined): string | undefined {
-	if (!model) return undefined;
-	const providerAwareModel = model as Model & {
-		idFor?: (providerId: string) => string | undefined;
-	};
-	return (
-		providerAwareModel.idFor?.('openrouter') ??
-		(model.creatorId ? `${model.creatorId}/${model.id}` : undefined)
-	);
-}

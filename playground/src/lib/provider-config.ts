@@ -1,16 +1,5 @@
 import { models, type Model } from '../../../src/aimodels/index.js';
 
-type ProviderAwareModel = Model & {
-	idFor?: (providerId: string) => string | undefined;
-};
-
-type ProviderAwareModels = typeof models & {
-	fromProviderId?: (providerId: string, providerModelId: string) => Model | undefined;
-	resolveModelIdForProvider?: (modelId: string, providerId: string) => string | undefined;
-};
-
-const providerAwareModels = models as ProviderAwareModels;
-
 export type ProviderId =
 	| 'openai'
 	| 'anthropic'
@@ -177,23 +166,20 @@ export function getProviderModel(
 	const storedModel = values[provider.modelStorageKey]?.trim() || defaultModel;
 	if (!storedModel || !provider.catalogProviderId) return storedModel;
 
-	const modelFromProviderId = providerAwareModels.fromProviderId?.(
-		provider.catalogProviderId,
-		storedModel
-	);
+	const modelFromProviderId = models.fromProviderId(provider.catalogProviderId, storedModel);
 	if (modelFromProviderId) return modelFromProviderId.id;
 
 	const catalogModel = models.id(storedModel);
-	if (getCatalogModelIdForProvider(catalogModel, provider.catalogProviderId)) {
-		return catalogModel?.id ?? storedModel;
+	if (catalogModel?.idFor(provider.catalogProviderId)) {
+		return catalogModel.id;
 	}
 
 	// A known catalog model may have been removed from this provider after it
 	// was saved. Fall back instead of preserving a provider-invalid selection.
 	if (catalogModel) {
 		const defaultModel = models.id(provider.defaultModel);
-		if (getCatalogModelIdForProvider(defaultModel, provider.catalogProviderId)) {
-			return defaultModel?.id ?? provider.defaultModel;
+		if (defaultModel?.idFor(provider.catalogProviderId)) {
+			return defaultModel.id;
 		}
 
 		return getProviderModels(provider)[0]?.id ?? storedModel;
@@ -210,28 +196,8 @@ export function getProviderModels(provider: ProviderConfig): Model[] {
 export function getModelIdForProvider(provider: ProviderConfig, canonicalModelId: string): string {
 	if (!provider.catalogProviderId) return canonicalModelId;
 
-	const resolvedModelId = providerAwareModels.resolveModelIdForProvider?.(
-		canonicalModelId,
-		provider.catalogProviderId
+	return (
+		models.resolveModelIdForProvider(canonicalModelId, provider.catalogProviderId) ??
+		canonicalModelId
 	);
-	if (resolvedModelId) return resolvedModelId;
-
-	const catalogModel = models.id(canonicalModelId);
-	const resolvedByModel = getCatalogModelIdForProvider(catalogModel, provider.catalogProviderId);
-	if (resolvedByModel) return resolvedByModel;
-
-	// Older aimodels releases predate the conversion API. Keep OpenRouter
-	// usable during the transition, while preferring the catalog mapping above.
-	if (provider.catalogProviderId === 'openrouter' && catalogModel?.creatorId) {
-		return `${catalogModel.creatorId}/${catalogModel.id}`;
-	}
-
-	return canonicalModelId;
-}
-
-function getCatalogModelIdForProvider(
-	model: Model | undefined,
-	providerId: string
-): string | undefined {
-	return (model as ProviderAwareModel | undefined)?.idFor?.(providerId);
 }
