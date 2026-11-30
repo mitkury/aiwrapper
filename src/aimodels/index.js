@@ -51,6 +51,22 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/ZwZ2-27B-Qwen3.8": {
+    "id": "inclusionAI/ZwZ2-27B-Qwen3.8",
+    "name": "ZwZ2 27B Qwen3.8",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "lingdt-decision-fast-1.0": {
     "id": "lingdt-decision-fast-1.0",
     "name": "LingDT Decision Fast 1.0",
@@ -5621,6 +5637,36 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "goodwin71/Qwen-Audio-Jev-Base": {
+    "id": "goodwin71/Qwen-Audio-Jev-Base",
+    "name": "Qwen Audio Jev Base",
+    "license": "cc-by-nc-sa-4.0",
+    "capabilities": [
+      "txt-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "qwen"
+  },
+  "goodwin71/Qwen-Audio-Jev-Tiny": {
+    "id": "goodwin71/Qwen-Audio-Jev-Tiny",
+    "name": "Qwen Audio Jev Tiny",
+    "license": "cc-by-nc-sa-4.0",
+    "capabilities": [
+      "txt-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "qwen"
+  },
   "qwen4-max": {
     "id": "qwen4-max",
     "name": "Qwen 4 Max",
@@ -7984,6 +8030,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/ZwZ2-27B-Qwen3.8",
           "lingdt-decision-fast-1.0",
           "lingsante-medguard-4b",
           "inclusionAI/Ming-Image-0.2-Design",
@@ -8005,6 +8052,7 @@ var providers = {
         "creator": "anthropic",
         "include": "all",
         "exclude": [
+          "claude-opus-4-1-20250805",
           "claude-opus-4-20250514",
           "claude-sonnet-4-20250514"
         ]
@@ -8802,15 +8850,13 @@ var providers = {
           "inclusionAI/LingSante-3.1-air-VL",
           "Ling-3.2-flash",
           "Ling-3.1-flash",
-          "Ling-3.0-flash-VL",
-          "Ling-3.0-tiny"
+          "Ling-3.0-flash-VL"
         ],
         "idOverrides": {
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
           "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
           "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl",
-          "Ling-3.0-tiny": "inclusionai/ling-3.0-tiny",
           "Ling-3.2-flash": "inclusionai/ling-3.2-flash"
         }
       },
@@ -9083,6 +9129,8 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "goodwin71/Qwen-Audio-Jev-Base",
+          "goodwin71/Qwen-Audio-Jev-Tiny",
           "qwen4-max-preview",
           "Qwen/Qwen3.8-2.4T-A95B",
           "Qwen/Qwen3.8-27B",
