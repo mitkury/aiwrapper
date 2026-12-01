@@ -9901,7 +9901,7 @@ var ModelCollection = class _ModelCollection extends Array {
       if (context?.type !== "token" && context?.type !== "character") {
         return false;
       }
-      if (context.total === null) {
+      if (context.total == null) {
         return false;
       }
       return context.total >= tokens;

@@ -83,15 +83,15 @@ interface BaseContext {
 interface TokenContext extends BaseContext {
     type: "token";
     /** Maximum input tokens the model can accept */
-    total: number | null;
+    total?: number | null;
     /** Maximum tokens the model can generate in response */
-    maxOutput: number | null;
+    maxOutput?: number | null;
     /**
      * When set to 1, indicates the model can generate up to maxOutput tokens
      * regardless of input size (as long as input is within total limit).
      * When not set, available output tokens may be reduced based on input size.
      */
-    outputIsFixed?: 1;
+    outputIsFixed?: number | boolean;
     /**
      * Extended capabilities beyond the standard model behavior.
      * This is a flexible object that can contain any properties or nested objects
@@ -102,12 +102,13 @@ interface TokenContext extends BaseContext {
 interface CharacterContext extends BaseContext {
     type: "character";
     /** Maximum input characters the model can accept */
-    total: number | null;
+    total?: number | null;
     /** Maximum characters the model can generate in response */
-    maxOutput: number | null;
+    maxOutput?: number | null;
 }
-interface ImageContext extends BaseContext {
-    type: "image";
+interface ImageContext {
+    /** Catalog image records use sizes and omit the discriminator. */
+    type?: "image";
     /** Maximum outputs per request */
     maxOutput: number;
     /** Available image sizes (e.g. "1024x1024") */
@@ -117,6 +118,8 @@ interface ImageContext extends BaseContext {
 }
 interface AudioInputContext extends BaseContext {
     type: "audio-in";
+    total?: number | null;
+    maxOutput?: number | null;
     /** Maximum duration in seconds, null if unlimited */
     maxDuration?: number | null;
     /** Supported input formats */
@@ -126,6 +129,8 @@ interface AudioInputContext extends BaseContext {
 }
 interface AudioOutputContext extends BaseContext {
     type: "audio-out";
+    total?: number | null;
+    maxOutput?: number | null;
     /** Maximum text length that can be converted to speech */
     maxInput?: number | null;
     /** Supported output formats */
@@ -138,13 +143,13 @@ interface AudioOutputContext extends BaseContext {
 interface EmbeddingContext extends BaseContext {
     type: "embedding";
     /** Maximum input size */
-    total: number;
+    total?: number | null;
     /** Unit of measurement for input */
-    unit: "tokens" | "characters";
+    unit?: string;
     /** Size of output embedding vectors */
     dimensions: number;
     /** Type of embeddings produced */
-    embeddingType?: "text" | "image" | "audio" | "multimodal";
+    embeddingType?: string;
     /** Normalization of output vectors */
     normalized?: boolean;
 }
