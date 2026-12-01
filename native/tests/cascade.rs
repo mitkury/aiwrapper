@@ -26,6 +26,20 @@ async fn next_state(session: &mut LiveSession, kind: &str) -> serde_json::Value 
     }
 }
 
+async fn failure_before(session: &mut LiveSession, unexpected: fn(&LiveEvent) -> bool) -> Error {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            match session.receiver.next_events().await {
+                Ok(Some(events)) => assert!(!events.iter().any(unexpected)),
+                Ok(None) => panic!("session closed without an error"),
+                Err(error) => return error,
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
 async fn synthesized(session: &mut LiveSession) {
     next_state(session, "synthesis-complete").await;
 }
@@ -753,6 +767,42 @@ async fn stop_cancels_a_deferred_reply_but_preserves_history() {
 }
 
 #[tokio::test]
+async fn restored_tool_ids_cannot_be_dispatched_again() {
+    let call = Message::new(
+        Role::Assistant,
+        vec![Item::Tool {
+            call_id: "record-1".into(),
+            name: "record".into(),
+            arguments: json!({}),
+            thought_signature: None,
+        }],
+    );
+    let mut config = CascadeConfig::new(
+        Arc::new(MockLang::new([call.clone()])),
+        Arc::new(MockSpeechOutput),
+    );
+    config.conversation.messages = vec![
+        Message::user("save"),
+        call,
+        Message::new(
+            Role::ToolResults,
+            vec![Item::ToolResult {
+                call_id: "record-1".into(),
+                name: "record".into(),
+                result: json!("saved"),
+            }],
+        ),
+    ];
+    let mut session = config.connect().unwrap();
+    session.sender.send_realtime_text("continue").await.unwrap();
+    let error = failure_before(&mut session, |event| {
+        matches!(event, LiveEvent::ToolCall { .. })
+    })
+    .await;
+    assert!(error.to_string().contains("reused a tool call ID"));
+}
+
+#[tokio::test]
 async fn invalid_result_batch_is_atomic() {
     let first = Message::new(
         Role::Assistant,
@@ -1251,20 +1301,10 @@ async fn failed_playback_edit_cannot_resume_with_unheard_signed_text() {
 
     // A host can already have sent the next input when the stop acknowledgement fails.
     let _ = session.sender.send_realtime_text("continue").await;
-    let error = tokio::time::timeout(Duration::from_secs(3), async {
-        loop {
-            match session.receiver.next_events().await {
-                Ok(Some(events)) => assert!(
-                    !events
-                        .iter()
-                        .any(|e| matches!(e, LiveEvent::ResponseStarted))
-                ),
-                other => break other.unwrap_err(),
-            }
-        }
+    let error = failure_before(&mut session, |event| {
+        matches!(event, LiveEvent::ResponseStarted)
     })
-    .await
-    .unwrap();
+    .await;
     assert!(error.to_string().contains("signed Gemini text"));
     assert_eq!(*requests.lock().unwrap(), 1);
 }

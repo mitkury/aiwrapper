@@ -226,7 +226,7 @@ actual result must resolve before a queued user turn starts. The cascade does
 not invent a result or rerun the handler. Silent tools suppress a follow-up when
 all calls in that round are silent. A spoken tool preamble must finish playback
 before the follow-up model round; missing acknowledgement fails after 30 seconds.
-Call IDs must be unique within the session.
+Call IDs must be unique across the session and its restored conversation. A repeated ID stops the session before the host can dispatch the tool again.
 
 A replacement cascade starts a fresh session. If a tool was already running,
 its handler can still return the outcome of a completed action. The host can

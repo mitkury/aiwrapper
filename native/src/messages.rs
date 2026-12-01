@@ -1,6 +1,7 @@
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -122,7 +123,10 @@ impl Conversation {
     }
     /// Reject incomplete/duplicate pairs instead of inventing successful tool outcomes.
     pub fn validate(&self) -> Result<()> {
-        use std::collections::{HashMap, HashSet};
+        self.validated_tool_call_ids().map(|_| ())
+    }
+
+    pub(crate) fn validated_tool_call_ids(&self) -> Result<HashSet<&str>> {
         let mut pending = HashMap::new();
         let mut seen = HashSet::new();
         for message in &self.messages {
@@ -146,7 +150,7 @@ impl Conversation {
                             || call_id.is_empty()
                             || name.is_empty()
                             || !arguments.is_object()
-                            || !seen.insert(call_id)
+                            || !seen.insert(call_id.as_str())
                         {
                             return Err(Error::Invalid("invalid or duplicate tool call".into()));
                         }
@@ -180,7 +184,7 @@ impl Conversation {
                 "unresolved tool calls; supply explicit results before resuming".into(),
             ));
         }
-        Ok(())
+        Ok(seen)
     }
 }
 

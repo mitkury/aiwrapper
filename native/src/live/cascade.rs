@@ -42,7 +42,12 @@ impl CascadeConfig {
         }
     }
     pub fn connect(self) -> Result<LiveSession> {
-        self.conversation.validate()?;
+        let seen_calls = self
+            .conversation
+            .validated_tool_call_ids()?
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let cancellation = self.cancellation.child_token();
         let (commands, rx) = mpsc::channel(32);
         let (events, output) = mpsc::channel(128);
@@ -64,7 +69,7 @@ impl CascadeConfig {
         let tools = self.tools.clone();
         let speech_input = self.transcription.as_ref().map(|s| s.input.clone());
         tokio::spawn(async move {
-            let mut actor = Actor::new(self, events.clone(), cancellation.clone(), generation);
+            let mut actor = Actor::new(self, events, cancellation.clone(), generation, seen_calls);
             let result = actor.run(rx).await;
             actor.cancel_work();
             if let Err(error) = result {
@@ -404,6 +409,7 @@ impl Actor {
         output: mpsc::Sender<Output>,
         cancel: CancellationToken,
         generation: Arc<AtomicU64>,
+        seen_calls: HashSet<String>,
     ) -> Self {
         let (work_tx, work_rx) = mpsc::channel(128);
         Self {
@@ -418,7 +424,7 @@ impl Actor {
             work_rx,
             round: None,
             pending: BTreeMap::new(),
-            seen_calls: HashSet::new(),
+            seen_calls,
             queued: VecDeque::new(),
             last_committed_turn: None,
             rounds: 0,
