@@ -34,7 +34,9 @@ await agent.close();
 
 The application supplies `speaker`, microphone PCM, and optional camera images.
 Choose speech providers with compatible formats or resample at that boundary.
-Pass `signal` to `connect()` to cancel the session.
+Pass `signal` to `connect()` to cancel the session. Calling `close()` waits for
+the transcription provider to close and for the current response to settle.
+Audio and typed input require a new agent after shutdown.
 
 ## Turns
 
