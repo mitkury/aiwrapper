@@ -9883,6 +9883,7 @@ var ModelCollection = class _ModelCollection extends Array {
   }
   /** Find a canonical model from an ID returned by a provider. */
   fromProviderId(providerId, providerModelId) {
+    if (typeof providerModelId !== "string") return void 0;
     return this.find((model) => model.idFor(providerId) === providerModelId);
   }
   /** Get models available from a specific provider */
