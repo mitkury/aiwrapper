@@ -197,13 +197,8 @@ declare class Model {
     get languages(): string[] | undefined;
     get aliases(): string[] | undefined;
     get releasedAt(): string | undefined;
-    private isIncludedBy;
-    private providerMapping;
     get providerIds(): string[];
-    /**
-     * Resolve this catalog model's canonical ID to the ID required by a provider.
-     * Returns undefined when the provider does not expose this model.
-     */
+    /** Resolve the canonical model ID at the provider boundary. */
     idFor(providerId: string): string | undefined;
     get providers(): Provider[];
     get creatorId(): string | undefined;

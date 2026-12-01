@@ -51,6 +51,22 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/ZwZ2-27B-Qwen3.8": {
+    "id": "inclusionAI/ZwZ2-27B-Qwen3.8",
+    "name": "ZwZ2 27B Qwen3.8",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "lingdt-decision-fast-1.0": {
     "id": "lingdt-decision-fast-1.0",
     "name": "LingDT Decision Fast 1.0",
@@ -3034,6 +3050,22 @@ var models = {
     },
     "creatorId": "illuin"
   },
+  "internlm/Sage-Med-Preview": {
+    "id": "internlm/Sage-Med-Preview",
+    "name": "Sage Med Preview",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "internlm"
+  },
   "internlm/Sage-S2.1-Flash": {
     "id": "internlm/Sage-S2.1-Flash",
     "name": "Sage S2.1 Flash",
@@ -3875,6 +3907,8 @@ var models = {
     "capabilities": [
       "txt-in",
       "img-in",
+      "audio-in",
+      "video-in",
       "video-out"
     ],
     "context": {
@@ -3905,6 +3939,64 @@ var models = {
       ]
     },
     "releasedAt": "2026-07-31",
+    "creatorId": "minimax"
+  },
+  "MiniMax-H3-Highspeed": {
+    "id": "MiniMax-H3-Highspeed",
+    "name": "MiniMax H3 Highspeed",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "480p",
+        "768p"
+      ]
+    },
+    "creatorId": "minimax"
+  },
+  "MiniMax-H3-Lite": {
+    "id": "MiniMax-H3-Lite",
+    "extends": "MiniMax-H3-Highspeed",
+    "overrides": {
+      "name": "MiniMax H3 Lite"
+    },
+    "creatorId": "minimax"
+  },
+  "MiniMax-H3-Max-Turbo": {
+    "id": "MiniMax-H3-Max-Turbo",
+    "extends": "MiniMax-H3-Highspeed",
+    "overrides": {
+      "name": "MiniMax H3 Max Turbo"
+    },
+    "creatorId": "minimax"
+  },
+  "MiniMax-H3-MG": {
+    "id": "MiniMax-H3-MG",
+    "extends": "MiniMax-H3-Highspeed",
+    "overrides": {
+      "name": "MiniMax H3 MG",
+      "context": {
+        "maxOutput": 1,
+        "sizes": [
+          "768p",
+          "2k"
+        ]
+      }
+    },
+    "creatorId": "minimax"
+  },
+  "MiniMax-H3-NC": {
+    "id": "MiniMax-H3-NC",
+    "extends": "MiniMax-H3-Highspeed",
+    "overrides": {
+      "name": "MiniMax H3 NC"
+    },
     "creatorId": "minimax"
   },
   "MiniMax-M3": {
@@ -5545,6 +5637,36 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "goodwin71/Qwen-Audio-Jev-Base": {
+    "id": "goodwin71/Qwen-Audio-Jev-Base",
+    "name": "Qwen Audio Jev Base",
+    "license": "cc-by-nc-sa-4.0",
+    "capabilities": [
+      "txt-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "qwen"
+  },
+  "goodwin71/Qwen-Audio-Jev-Tiny": {
+    "id": "goodwin71/Qwen-Audio-Jev-Tiny",
+    "name": "Qwen Audio Jev Tiny",
+    "license": "cc-by-nc-sa-4.0",
+    "capabilities": [
+      "txt-in",
+      "audio-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "qwen"
+  },
   "qwen4-max": {
     "id": "qwen4-max",
     "name": "Qwen 4 Max",
@@ -6304,6 +6426,56 @@ var models = {
     },
     "releasedAt": "2026-11-22",
     "creatorId": "sarvam"
+  },
+  "ai-sage/GigaChat3.5-Omni-432B-A28B": {
+    "id": "ai-sage/GigaChat3.5-Omni-432B-A28B",
+    "name": "GigaChat 3.5 Omni 432B A28B",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "sber"
+  },
+  "ai-sage/GigaAM-v4": {
+    "id": "ai-sage/GigaAM-v4",
+    "name": "GigaAM v4",
+    "license": "mit",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "sber"
+  },
+  "ai-sage/GigaAM-Multilingual-v2": {
+    "id": "ai-sage/GigaAM-Multilingual-v2",
+    "name": "GigaAM Multilingual v2",
+    "license": "mit",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "sber"
   },
   "ai-sage/GigaChat4-708B-A41B": {
     "id": "ai-sage/GigaChat4-708B-A41B",
@@ -7858,6 +8030,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/ZwZ2-27B-Qwen3.8",
           "lingdt-decision-fast-1.0",
           "lingsante-medguard-4b",
           "inclusionAI/Ming-Image-0.2-Design",
@@ -7879,6 +8052,7 @@ var providers = {
         "creator": "anthropic",
         "include": "all",
         "exclude": [
+          "claude-opus-4-1-20250805",
           "claude-opus-4-20250514",
           "claude-sonnet-4-20250514"
         ]
@@ -8030,6 +8204,25 @@ var providers = {
         ],
         "idOverrides": {
           "thinkingmachines/Inkling-2-Small": "@cf/thinkingmachines/inkling-2-small"
+        }
+      },
+      {
+        "creator": "minimax",
+        "include": [
+          "MiniMax-H3",
+          "MiniMax-H3-Max",
+          "MiniMax-H3-Image",
+          "MiniMax-H3-Image-Highspeed",
+          "MiniMax-H3-Highspeed",
+          "MiniMax-H3-Lite"
+        ],
+        "idOverrides": {
+          "MiniMax-H3": "minimax/h3",
+          "MiniMax-H3-Max": "minimax/h3-max",
+          "MiniMax-H3-Image": "minimax/h3-image",
+          "MiniMax-H3-Image-Highspeed": "minimax/h3-image-highspeed",
+          "MiniMax-H3-Highspeed": "minimax/h3-highspeed",
+          "MiniMax-H3-Lite": "minimax/h3-lite"
         }
       }
     ]
@@ -8657,16 +8850,14 @@ var providers = {
           "inclusionAI/LingSante-3.1-air-VL",
           "Ling-3.2-flash",
           "Ling-3.1-flash",
-          "Ling-3.0-flash-VL",
-          "Ling-3.0-tiny"
+          "Ling-3.0-flash-VL"
         ],
         "idOverrides": {
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
           "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
           "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl",
-          "Ling-3.0-tiny": "inclusionai/ling-3.0-tiny",
-          "Ling-3.2-flash": "inclusionai/ling-3.2-flash:free"
+          "Ling-3.2-flash": "inclusionai/ling-3.2-flash"
         }
       },
       {
@@ -8831,7 +9022,6 @@ var providers = {
         "creator": "cohere",
         "include": [
           "command-a-plus-05-2026",
-          "north-mini-code-1-0",
           "command-a-03-2025",
           "command-r7b-12-2024",
           "command-r-08-2024",
@@ -8839,7 +9029,6 @@ var providers = {
         ],
         "idOverrides": {
           "command-a-plus-05-2026": "cohere/command-a-plus",
-          "north-mini-code-1-0": "cohere/north-mini-code:free",
           "command-a-03-2025": "cohere/command-a",
           "command-r7b-12-2024": "cohere/command-r7b-12-2024",
           "command-r-08-2024": "cohere/command-r-08-2024",
@@ -8940,6 +9129,8 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "goodwin71/Qwen-Audio-Jev-Base",
+          "goodwin71/Qwen-Audio-Jev-Tiny",
           "qwen4-max-preview",
           "Qwen/Qwen3.8-2.4T-A95B",
           "Qwen/Qwen3.8-27B",
@@ -9692,17 +9883,15 @@ var ModelCollection = class _ModelCollection extends Array {
   }
   /** Find a canonical model from an ID returned by a provider. */
   fromProviderId(providerId, providerModelId) {
-    return this.fromProvider(providerId).find((model) => model.idFor(providerId) === providerModelId);
+    return this.find((model) => model.idFor(providerId) === providerModelId);
   }
   /** Get models available from a specific provider */
   fromProvider(provider) {
-    return this.filter((model) => model.providerIds.includes(provider));
+    return this.filter((model) => model.idFor(provider) !== void 0);
   }
   /** Get models available from a specific creator */
   fromCreator(creator) {
-    return new _ModelCollection(
-      this.filter((model) => model.creatorId === creator)
-    );
+    return this.filter((model) => model.creatorId === creator);
   }
   /** Filter models by minimum context window size */
   withMinContext(tokens) {
@@ -9834,51 +10023,21 @@ var Model = class _Model {
   get releasedAt() {
     return this.source.releasedAt ?? this.source.overrides?.releasedAt;
   }
-  isIncludedBy(entry) {
-    if (entry.creator !== this.creatorId) return false;
-    if (entry.include === "all") return !entry.exclude?.includes(this.id);
-    return entry.include.includes(this.id);
-  }
-  providerMapping(providerId) {
-    return ModelCollection.providersData[providerId]?.models?.find((entry) => this.isIncludedBy(entry));
-  }
-  // Getters for related objects
   get providerIds() {
-    const ids = /* @__PURE__ */ new Set();
-    const creatorId = this.creatorId;
-    if (!creatorId) return [];
-    for (const [providerId, provider] of Object.entries(ModelCollection.providersData)) {
-      const isNative = providerId === creatorId;
-      const entries = provider.models;
-      if (isNative) {
-        if (!entries || entries.length === 0) {
-          ids.add(providerId);
-          continue;
-        }
-        const creatorEntry = entries.find((e) => e.creator === creatorId);
-        if (!creatorEntry) {
-          ids.add(providerId);
-        } else if (this.isIncludedBy(creatorEntry)) {
-          ids.add(providerId);
-        }
-        continue;
-      }
-      if (!entries) continue;
-      if (entries.some((entry) => this.isIncludedBy(entry))) {
-        ids.add(providerId);
-      }
-    }
-    return Array.from(ids);
+    return Object.keys(ModelCollection.providersData).filter((id) => this.idFor(id) !== void 0);
   }
-  /**
-   * Resolve this catalog model's canonical ID to the ID required by a provider.
-   * Returns undefined when the provider does not expose this model.
-   */
+  /** Resolve the canonical model ID at the provider boundary. */
   idFor(providerId) {
-    if (!this.providerIds.includes(providerId)) return void 0;
-    const entry = this.providerMapping(providerId);
-    const override = entry?.idOverrides?.[this.id];
-    return override ?? `${entry?.idPrefix ?? ""}${this.id}`;
+    const creator = this.creatorId;
+    if (!creator || !Object.prototype.hasOwnProperty.call(ModelCollection.providersData, providerId)) return void 0;
+    const provider = ModelCollection.providersData[providerId];
+    for (const entry of provider.models ?? []) {
+      if (entry.creator !== creator) continue;
+      const included = entry.include === "all" ? !entry.exclude?.includes(this.id) : entry.include.includes(this.id);
+      if (included) return entry.idOverrides?.[this.id] ?? `${entry.idPrefix ?? ""}${this.id}`;
+      if (providerId === creator) return void 0;
+    }
+    return providerId === creator ? this.id : void 0;
   }
   get providers() {
     const providers2 = [];
