@@ -298,7 +298,7 @@ async fn connect(config: Config, tools: &[Tool], cancel: CancellationToken) -> R
                 model: config.stt_model,
                 sample_rate: 24000,
             }
-            .connect(cancel.child_token())
+            .connect(cancel.clone())
             .await?,
         );
     }

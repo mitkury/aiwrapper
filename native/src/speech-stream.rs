@@ -48,6 +48,18 @@ pub struct DeepgramFlux {
 }
 impl DeepgramFlux {
     pub async fn connect(&self, cancellation: CancellationToken) -> Result<TranscriptionSession> {
+        self.connect_to(
+            reqwest::Url::parse("wss://api.deepgram.com/v2/listen").unwrap(),
+            cancellation,
+        )
+        .await
+    }
+
+    async fn connect_to(
+        &self,
+        mut url: reqwest::Url,
+        cancellation: CancellationToken,
+    ) -> Result<TranscriptionSession> {
         if self.api_key.is_empty()
             || ![8000, 16000, 24000, 44100, 48000].contains(&self.sample_rate)
         {
@@ -55,7 +67,6 @@ impl DeepgramFlux {
                 "Deepgram requires a key and a supported PCM sample rate".into(),
             ));
         }
-        let mut url = reqwest::Url::parse("wss://api.deepgram.com/v2/listen").unwrap();
         url.query_pairs_mut()
             .append_pair("model", &self.model)
             .append_pair("encoding", "linear16")
@@ -78,6 +89,7 @@ impl DeepgramFlux {
                 .map_err(|_| Error::Protocol("Deepgram handshake failed; check key and model".into()))?,
         };
         let (sink, stream) = socket.split();
+        let cancellation = cancellation.child_token();
         let input = FluxInput {
             sink: Mutex::new(Box::pin(
                 sink.sink_map_err(|_| Error::Protocol("Deepgram write failed".into())),
@@ -120,7 +132,7 @@ impl FluxInput {
             biased;
             _ = self.cancellation.cancelled() => return Err(Error::Cancelled),
             result = tokio::time::timeout(Duration::from_secs(5), async { self.sink.lock().await.send(message).await }) =>
-                result.map_err(|_| Error::Protocol("Deepgram write timed out".into()))?,
+                result.unwrap_or_else(|_| Err(Error::Protocol("Deepgram write timed out".into()))),
         };
         if result.is_err() {
             self.cancellation.cancel();
@@ -300,6 +312,66 @@ impl SpeechOutput for MockSpeechOutput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn closing_a_flux_session_preserves_its_callers_cancellation_token() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = reqwest::Url::parse(&format!(
+            "ws://{}/v2/listen",
+            listener.local_addr().unwrap()
+        ))
+        .unwrap();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = tokio_tungstenite::accept_async(socket).await.unwrap();
+            assert!(
+                matches!(socket.next().await, Some(Ok(WsMessage::Binary(pcm))) if pcm.len() == 2)
+            );
+            assert!(matches!(socket.next().await, Some(Ok(WsMessage::Close(_)))));
+        });
+        let parent = CancellationToken::new();
+        let mut session = DeepgramFlux {
+            api_key: "test".into(),
+            model: "flux".into(),
+            sample_rate: 24000,
+        }
+        .connect_to(endpoint, parent.clone())
+        .await
+        .unwrap();
+        session
+            .input
+            .append(&PcmFrame {
+                sample_rate: 24000,
+                samples: vec![1],
+            })
+            .await
+            .unwrap();
+        session.input.close().await.unwrap();
+        server.await.unwrap();
+        assert!(
+            !parent.is_cancelled(),
+            "closing one transcription stopped its siblings"
+        );
+        assert!(session.events.next().await.is_none());
+        assert!(matches!(
+            session.input.end_turn().await,
+            Err(Error::Cancelled)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_stalled_flux_write_stops_subsequent_input() {
+        let input = FluxInput {
+            sink: Mutex::new(Box::pin(futures_util::sink::unfold(
+                (),
+                |(), _: WsMessage| std::future::pending::<Result<()>>(),
+            ))),
+            rate: 24000,
+            cancellation: CancellationToken::new(),
+        };
+        assert!(matches!(input.end_turn().await, Err(Error::Protocol(_))));
+        assert!(matches!(input.end_turn().await, Err(Error::Cancelled)));
+    }
+
     #[test]
     fn flux_commits_only_end_of_turn_and_reports_errors() {
         for event in ["Update", "EagerEndOfTurn", "TurnResumed", "EndOfTurn"] {
