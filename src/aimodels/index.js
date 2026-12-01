@@ -51,6 +51,21 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/SingVL_S1_27B": {
+    "id": "inclusionAI/SingVL_S1_27B",
+    "name": "Sing VL S1 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/ZwZ2-27B-Qwen3.8": {
     "id": "inclusionAI/ZwZ2-27B-Qwen3.8",
     "name": "ZwZ2 27B Qwen3.8",
@@ -4066,6 +4081,24 @@ var models = {
     },
     "creatorId": "minimax"
   },
+  "mistralai/Mistral-Multimodal-Embed-1B": {
+    "id": "mistralai/Mistral-Multimodal-Embed-1B",
+    "name": "Mistral Multimodal Embed 1B (Clipstral)",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": null,
+      "dimensions": 1024,
+      "normalized": true
+    },
+    "creatorId": "mistral"
+  },
   "voxtral-mini-transcribe-3-0": {
     "id": "voxtral-mini-transcribe-3-0",
     "name": "Voxtral Mini Transcribe 3",
@@ -6592,6 +6625,26 @@ var models = {
     },
     "creatorId": "sensetime"
   },
+  "step-5": {
+    "id": "step-5",
+    "name": "Step 5",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": 64e3
+    },
+    "creatorId": "stepfun"
+  },
   "step-5-preview": {
     "id": "step-5-preview",
     "name": "Step 5 Preview",
@@ -8030,6 +8083,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/SingVL_S1_27B",
           "inclusionAI/ZwZ2-27B-Qwen3.8",
           "lingdt-decision-fast-1.0",
           "lingsante-medguard-4b",
@@ -8052,6 +8106,7 @@ var providers = {
         "creator": "anthropic",
         "include": "all",
         "exclude": [
+          "claude-sonnet-4-5-20250929",
           "claude-opus-4-1-20250805",
           "claude-opus-4-20250514",
           "claude-sonnet-4-20250514"
@@ -8157,12 +8212,14 @@ var providers = {
           "claude-mythos-5-2",
           "claude-fable-5-2",
           "claude-haiku-5-5",
+          "claude-sonnet-4-5-20250929",
           "claude-sonnet-5-5",
           "claude-opus-5-5",
           "claude-opus-5"
         ],
         "idOverrides": {
           "claude-mythos-5-2": "anthropic.claude-mythos-5-2",
+          "claude-sonnet-4-5-20250929": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
           "claude-fable-5-2": "anthropic.claude-fable-5-2",
           "claude-opus-5": "anthropic.claude-opus-5",
           "claude-opus-5-5": "anthropic.claude-opus-5-5",
@@ -8316,6 +8373,8 @@ var providers = {
           "google/embeddinggemma-2",
           "gemini-3-pro-preview",
           "gemini-3.1-flash-lite-preview",
+          "gemini-2.5-pro",
+          "gemini-2.5-flash",
           "gemini-2.5-pro-preview-06-05",
           "gemini-2.5-flash-preview-09-2025",
           "gemini-2.5-flash-lite-preview-09-2025",
@@ -8527,7 +8586,8 @@ var providers = {
         "creator": "mistral",
         "include": "all",
         "exclude": [
-          "mistral-ocr-4-0"
+          "mistral-ocr-4-0",
+          "mistralai/Mistral-Multimodal-Embed-1B"
         ]
       },
       {
@@ -8642,6 +8702,8 @@ var providers = {
           "o4-mini",
           "o4-mini-2025-04-16",
           "computer-use-preview-2025-03-11",
+          "gpt-image-1-mini",
+          "gpt-image-1.5",
           "gpt-image-1"
         ]
       }
@@ -8751,9 +8813,7 @@ var providers = {
           "gemini-3-pro-image",
           "lyria-3-clip-preview",
           "lyria-3-pro-preview",
-          "gemini-2.5-pro",
           "gemini-2.5-pro-preview-06-05",
-          "gemini-2.5-flash",
           "gemini-2.5-flash-lite",
           "gemini-2.5-flash-preview-tts",
           "gemini-2.5-pro-preview-tts",
@@ -8863,12 +8923,14 @@ var providers = {
       {
         "creator": "liquid",
         "include": [
+          "d1.3-ultra",
           "d1.2-ultra",
           "d1.2",
           "lfm3-1.7b"
         ],
         "idOverrides": {
           "lfm3-1.7b": "liquid/lfm-3-1.7b",
+          "d1.3-ultra": "liquid/d1.3-ultra",
           "d1.2": "liquid/d1.2",
           "d1.2-ultra": "liquid/d1.2-ultra"
         }
@@ -8998,6 +9060,7 @@ var providers = {
       {
         "creator": "stepfun",
         "include": [
+          "step-5",
           "step-5-preview"
         ],
         "idPrefix": "stepfun/"
@@ -9334,6 +9397,13 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "stepfun",
+        "include": [
+          "step-5"
+        ],
+        "idPrefix": "stepfun/"
+      },
       {
         "creator": "thinkingmachines",
         "include": [
@@ -9883,17 +9953,16 @@ var ModelCollection = class _ModelCollection extends Array {
   }
   /** Find a canonical model from an ID returned by a provider. */
   fromProviderId(providerId, providerModelId) {
-    return this.fromProvider(providerId).find((model) => model.idFor(providerId) === providerModelId);
+    if (typeof providerModelId !== "string") return void 0;
+    return this.find((model) => model.idFor(providerId) === providerModelId);
   }
   /** Get models available from a specific provider */
   fromProvider(provider) {
-    return this.filter((model) => model.providerIds.includes(provider));
+    return this.filter((model) => model.idFor(provider) !== void 0);
   }
   /** Get models available from a specific creator */
   fromCreator(creator) {
-    return new _ModelCollection(
-      this.filter((model) => model.creatorId === creator)
-    );
+    return this.filter((model) => model.creatorId === creator);
   }
   /** Filter models by minimum context window size */
   withMinContext(tokens) {
@@ -9902,7 +9971,7 @@ var ModelCollection = class _ModelCollection extends Array {
       if (context?.type !== "token" && context?.type !== "character") {
         return false;
       }
-      if (context.total === null) {
+      if (context.total == null) {
         return false;
       }
       return context.total >= tokens;
@@ -10025,51 +10094,21 @@ var Model = class _Model {
   get releasedAt() {
     return this.source.releasedAt ?? this.source.overrides?.releasedAt;
   }
-  isIncludedBy(entry) {
-    if (entry.creator !== this.creatorId) return false;
-    if (entry.include === "all") return !entry.exclude?.includes(this.id);
-    return entry.include.includes(this.id);
-  }
-  providerMapping(providerId) {
-    return ModelCollection.providersData[providerId]?.models?.find((entry) => this.isIncludedBy(entry));
-  }
-  // Getters for related objects
   get providerIds() {
-    const ids = /* @__PURE__ */ new Set();
-    const creatorId = this.creatorId;
-    if (!creatorId) return [];
-    for (const [providerId, provider] of Object.entries(ModelCollection.providersData)) {
-      const isNative = providerId === creatorId;
-      const entries = provider.models;
-      if (isNative) {
-        if (!entries || entries.length === 0) {
-          ids.add(providerId);
-          continue;
-        }
-        const creatorEntry = entries.find((e) => e.creator === creatorId);
-        if (!creatorEntry) {
-          ids.add(providerId);
-        } else if (this.isIncludedBy(creatorEntry)) {
-          ids.add(providerId);
-        }
-        continue;
-      }
-      if (!entries) continue;
-      if (entries.some((entry) => this.isIncludedBy(entry))) {
-        ids.add(providerId);
-      }
-    }
-    return Array.from(ids);
+    return Object.keys(ModelCollection.providersData).filter((id) => this.idFor(id) !== void 0);
   }
-  /**
-   * Resolve this catalog model's canonical ID to the ID required by a provider.
-   * Returns undefined when the provider does not expose this model.
-   */
+  /** Resolve the canonical model ID at the provider boundary. */
   idFor(providerId) {
-    if (!this.providerIds.includes(providerId)) return void 0;
-    const entry = this.providerMapping(providerId);
-    const override = entry?.idOverrides?.[this.id];
-    return override ?? `${entry?.idPrefix ?? ""}${this.id}`;
+    const creator = this.creatorId;
+    if (!creator || !Object.prototype.hasOwnProperty.call(ModelCollection.providersData, providerId)) return void 0;
+    const provider = ModelCollection.providersData[providerId];
+    for (const entry of provider.models ?? []) {
+      if (entry.creator !== creator) continue;
+      const included = entry.include === "all" ? !entry.exclude?.includes(this.id) : entry.include.includes(this.id);
+      if (included) return entry.idOverrides?.[this.id] ?? `${entry.idPrefix ?? ""}${this.id}`;
+      if (providerId === creator) return void 0;
+    }
+    return providerId === creator ? this.id : void 0;
   }
   get providers() {
     const providers2 = [];
