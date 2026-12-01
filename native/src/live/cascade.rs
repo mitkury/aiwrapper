@@ -709,10 +709,10 @@ impl Actor {
 
     fn finish_cut(&mut self, confirmed: bool) -> Result<()> {
         if let Some(round) = &mut self.round {
-            round.playback = PlaybackPhase::Stopped;
             let cut = round.playback_cut(confirmed);
             let message = &mut self.config.conversation.messages[round.message];
             replace_visible_text(message, &cut.retained_text)?;
+            round.playback = PlaybackPhase::Stopped;
             // Metadata is diagnostic, not provider replay content. The discarded
             // tail is emitted to the host, never retained in model history.
             if !cut.unplayed_text.is_empty() {
@@ -1135,21 +1135,20 @@ fn replace_visible_text(message: &mut Message, text: &str) -> Result<()> {
     if !text.is_empty() && message.answer() == text {
         return Ok(());
     }
-    let mut meta = message.meta.clone();
-    if let Some(meta) = meta.as_mut() {
+    if let Some(meta) = message.meta.as_mut() {
+        if meta["googleParts"].as_array().is_some_and(|blocks| {
+            blocks.iter().any(|b| {
+                b["thought"] != true
+                    && b.get("text").is_some()
+                    && b.get("thoughtSignature").is_some()
+            })
+        }) {
+            return Err(Error::Invalid(
+                "cannot truncate signed Gemini text; reconnect the session".into(),
+            ));
+        }
         for key in ["anthropicContent", "googleParts", "openaiOutput"] {
             if let Some(blocks) = meta.get_mut(key).and_then(Value::as_array_mut) {
-                if key == "googleParts"
-                    && blocks.iter().any(|b| {
-                        b["thought"] != true
-                            && b.get("text").is_some()
-                            && b.get("thoughtSignature").is_some()
-                    })
-                {
-                    return Err(Error::Invalid(
-                        "cannot truncate signed Gemini text; reconnect the session".into(),
-                    ));
-                }
                 match key {
                     "anthropicContent" => {
                         blocks.retain(|b| b["type"] != "text");
@@ -1177,7 +1176,6 @@ fn replace_visible_text(message: &mut Message, text: &str) -> Result<()> {
     if !text.is_empty() {
         message.items.push(Item::Text { text: text.into() });
     }
-    message.meta = meta;
     Ok(())
 }
 

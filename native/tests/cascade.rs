@@ -1226,6 +1226,50 @@ async fn partial_playback_without_alignment_is_estimated_and_timeout_is_visible(
 }
 
 #[tokio::test]
+async fn failed_playback_edit_cannot_resume_with_unheard_signed_text() {
+    let requests = Arc::new(Mutex::new(0));
+    let count = requests.clone();
+    let language = MockLang::from_fn(move |_, _| {
+        *count.lock().unwrap() += 1;
+        let mut message = Message::assistant("Unheard.");
+        message.meta =
+            Some(json!({"googleParts":[{"text":"Unheard.","thoughtSignature":"signed"}]}));
+        Ok(message)
+    });
+    let mut session = CascadeConfig::new(Arc::new(language), Arc::new(MockSpeechOutput))
+        .connect()
+        .unwrap();
+    session.sender.send_realtime_text("hi").await.unwrap();
+    let reply = next_state(&mut session, "synthesis-complete").await;
+    session.sender.interrupt().await.unwrap();
+    let error = session
+        .sender
+        .playback_stopped(reply["itemId"].as_str().unwrap())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("signed Gemini text"));
+
+    // A host can already have sent the next input when the stop acknowledgement fails.
+    let _ = session.sender.send_realtime_text("continue").await;
+    let error = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            match session.receiver.next_events().await {
+                Ok(Some(events)) => assert!(
+                    !events
+                        .iter()
+                        .any(|e| matches!(e, LiveEvent::ResponseStarted))
+                ),
+                other => break other.unwrap_err(),
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(error.to_string().contains("signed Gemini text"));
+    assert_eq!(*requests.lock().unwrap(), 1);
+}
+
+#[tokio::test]
 async fn fully_played_reply_is_not_marked_interrupted_or_delayed() {
     let mut session = CascadeConfig::new(
         Arc::new(MockLang::from_fn(|_, _| Ok(Message::assistant("Hello.")))),
