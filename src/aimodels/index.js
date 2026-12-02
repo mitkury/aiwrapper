@@ -51,6 +51,23 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/Skill-Venus-Embedding-0.6B": {
+    "id": "inclusionAI/Skill-Venus-Embedding-0.6B",
+    "name": "Skill-Venus Embedding 0.6B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": 8192,
+      "unit": "token",
+      "dimensions": 1024,
+      "normalized": true
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/SingVL_S1_27B": {
     "id": "inclusionAI/SingVL_S1_27B",
     "name": "Sing VL S1 27B",
@@ -588,6 +605,26 @@ var models = {
       }
     },
     "creatorId": "anthropic"
+  },
+  "amazon.ergo-1.0": {
+    "id": "amazon.ergo-1.0",
+    "name": "Amazon Ergo 1.0",
+    "license": "amazon-ergo-open-weights",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 131072
+    },
+    "releasedAt": "2026-12-01",
+    "creatorId": "aws"
   },
   "amazon.nova-2-5-sonic": {
     "id": "amazon.nova-2-5-sonic",
@@ -3856,6 +3893,21 @@ var models = {
     ],
     "creatorId": "meta"
   },
+  "azure-llm-speech": {
+    "id": "azure-llm-speech",
+    "name": "Azure LLM Speech",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "microsoft"
+  },
   "MiniMax-H3-Image": {
     "id": "MiniMax-H3-Image",
     "name": "MiniMax H3 Image",
@@ -4377,6 +4429,21 @@ var models = {
       "mistral-medium-2025"
     ],
     "creatorId": "mistral"
+  },
+  "nvidia/nemotron-3.5-rerank-1b": {
+    "id": "nvidia/nemotron-3.5-rerank-1b",
+    "name": "NVIDIA Nemotron 3.5 Rerank 1B",
+    "license": "openmdw-1.1",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 10240,
+      "maxOutput": 0
+    },
+    "creatorId": "nvidia"
   },
   "nvidia/Nemotron-Labs-Image-30B-A3B": {
     "id": "nvidia/Nemotron-Labs-Image-30B-A3B",
@@ -6590,6 +6657,25 @@ var models = {
     },
     "creatorId": "sber"
   },
+  "toolcall": {
+    "id": "toolcall",
+    "name": "ScaleDown Toolcall",
+    "license": "proprietary",
+    "aliases": [
+      "toolcall-1"
+    ],
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": null
+    },
+    "creatorId": "scaledown"
+  },
   "sensenova/SenseNova-RoboRSI-27B": {
     "id": "sensenova/SenseNova-RoboRSI-27B",
     "name": "SenseNova RoboRSI 27B",
@@ -6748,6 +6834,52 @@ var models = {
     },
     "releasedAt": "2026-05-29",
     "creatorId": "stepfun"
+  },
+  "t-tech/T-Decision-1-27B": {
+    "id": "t-tech/T-Decision-1-27B",
+    "name": "T-Decision-1 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "t-tech"
+  },
+  "t-tech/T-Decision-1-9B": {
+    "id": "t-tech/T-Decision-1-9B",
+    "extends": "t-tech/T-Decision-1-27B",
+    "overrides": {
+      "name": "T-Decision-1 9B"
+    },
+    "creatorId": "t-tech"
+  },
+  "t-tech/T-Decision-1-4B": {
+    "id": "t-tech/T-Decision-1-4B",
+    "extends": "t-tech/T-Decision-1-27B",
+    "overrides": {
+      "name": "T-Decision-1 4B"
+    },
+    "creatorId": "t-tech"
+  },
+  "t-tech/T-Decision-1-2B": {
+    "id": "t-tech/T-Decision-1-2B",
+    "extends": "t-tech/T-Decision-1-27B",
+    "overrides": {
+      "name": "T-Decision-1 2B"
+    },
+    "creatorId": "t-tech"
+  },
+  "t-tech/T-Decision-1-0.8B": {
+    "id": "t-tech/T-Decision-1-0.8B",
+    "extends": "t-tech/T-Decision-1-27B",
+    "overrides": {
+      "name": "T-Decision-1 0.8B"
+    },
+    "creatorId": "t-tech"
   },
   "hy-mt3-pro": {
     "id": "hy-mt3-pro",
@@ -7914,6 +8046,27 @@ var models = {
     "releasedAt": "2026-04-23",
     "creatorId": "xiaomi"
   },
+  "glm-5.4": {
+    "id": "glm-5.4",
+    "name": "GLM-5.4",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": 128e3
+    },
+    "creatorId": "zai"
+  },
   "glm-5.3-flashx-legal": {
     "id": "glm-5.3-flashx-legal",
     "extends": "glm-5.3-flashx",
@@ -8083,6 +8236,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/Skill-Venus-Embedding-0.6B",
           "inclusionAI/SingVL_S1_27B",
           "inclusionAI/ZwZ2-27B-Qwen3.8",
           "lingdt-decision-fast-1.0",
@@ -8119,7 +8273,16 @@ var providers = {
     "name": "Amazon Web Services",
     "apiUrl": "https://bedrock-runtime.us-east-1.amazonaws.com",
     "apiDocsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "aws",
+        "include": "all",
+        "idOverrides": {
+          "amazon.ergo-1.0": "us.amazon.ergo-1.0"
+        }
+      }
+    ]
   },
   "azure": {
     "id": "azure",
@@ -8184,6 +8347,15 @@ var providers = {
           "decision-models/baseten-bison-latest",
           "decision-models/baseten-groundhog-latest"
         ]
+      },
+      {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
+        ],
+        "idOverrides": {
+          "glm-5.4": "zai-org/GLM-5.4"
+        }
       }
     ]
   },
@@ -8196,7 +8368,10 @@ var providers = {
     "models": [
       {
         "creator": "aws",
-        "include": "all"
+        "include": "all",
+        "idOverrides": {
+          "amazon.ergo-1.0": "us.amazon.ergo-1.0"
+        }
       },
       {
         "creator": "openai",
@@ -8623,9 +8798,25 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/nemotron-3.5-rerank-1b",
           "nvidia/Nemotron-Labs-Image-30B-A3B",
           "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
           "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16"
+        ]
+      }
+    ]
+  },
+  "nvidia-retrieval": {
+    "id": "nvidia-retrieval",
+    "name": "NVIDIA NIM Retrieval",
+    "apiUrl": "https://ai.api.nvidia.com/v1/retrieval",
+    "apiDocsUrl": "https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b/apireference",
+    "pricing": {},
+    "models": [
+      {
+        "creator": "nvidia",
+        "include": [
+          "nvidia/nemotron-3.5-rerank-1b"
         ]
       }
     ]
@@ -8908,7 +9099,6 @@ var providers = {
         "include": [
           "lingdt-decision-fast-1.0",
           "inclusionAI/LingSante-3.1-air-VL",
-          "Ling-3.2-flash",
           "Ling-3.1-flash",
           "Ling-3.0-flash-VL"
         ],
@@ -8916,8 +9106,7 @@ var providers = {
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
           "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
-          "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl",
-          "Ling-3.2-flash": "inclusionai/ling-3.2-flash"
+          "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl"
         }
       },
       {
@@ -8938,12 +9127,29 @@ var providers = {
       {
         "creator": "zai",
         "include": [
+          "glm-5.4",
           "glm-5.3-flashx",
           "glm-5.3",
           "glm-5.3-flash",
           "glm-5.3-flashx-legal"
         ],
         "idPrefix": "z-ai/"
+      },
+      {
+        "creator": "microsoft",
+        "include": [
+          "azure-llm-speech"
+        ],
+        "idPrefix": "microsoft/"
+      },
+      {
+        "creator": "scaledown",
+        "include": [
+          "toolcall"
+        ],
+        "idOverrides": {
+          "toolcall": "scaledown/toolcall:free"
+        }
       },
       {
         "creator": "tencent",
@@ -9075,9 +9281,11 @@ var providers = {
       {
         "creator": "aws",
         "include": [
+          "amazon.ergo-1.0",
           "amazon.nova-2-lite-v1:0"
         ],
         "idOverrides": {
+          "amazon.ergo-1.0": "amazon/ergo-1.0",
           "amazon.nova-2-lite-v1:0": "amazon/nova-2-lite-v1"
         }
       },
@@ -9249,6 +9457,13 @@ var providers = {
       }
     ]
   },
+  "scaledown": {
+    "id": "scaledown",
+    "name": "ScaleDown",
+    "apiUrl": "https://api.scaledown.ai/v1",
+    "apiDocsUrl": "https://docs.scaledown.ai/api-reference/toolcall",
+    "pricing": {}
+  },
   "stepfun": {
     "id": "stepfun",
     "name": "StepFun",
@@ -9397,6 +9612,29 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "aws",
+        "include": [
+          "amazon.ergo-1.0"
+        ],
+        "idOverrides": {
+          "amazon.ergo-1.0": "amazon/ergo-1.0"
+        }
+      },
+      {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
+        ],
+        "idPrefix": "zai/"
+      },
+      {
+        "creator": "scaledown",
+        "include": [
+          "toolcall"
+        ],
+        "idPrefix": "scaledown/"
+      },
       {
         "creator": "stepfun",
         "include": [
@@ -9730,6 +9968,24 @@ var organizations = {
     "websiteUrl": "https://azure.microsoft.com/en-us/products/ai-services/openai-service",
     "country": "USA",
     "founded": 1975
+  },
+  "microsoft": {
+    "name": "Microsoft",
+    "websiteUrl": "https://www.microsoft.com",
+    "country": "USA",
+    "founded": 1975
+  },
+  "scaledown": {
+    "name": "ScaleDown",
+    "websiteUrl": "https://scaledown.ai",
+    "country": "USA",
+    "founded": 2024
+  },
+  "t-tech": {
+    "name": "T-Tech",
+    "websiteUrl": "https://t-tech.dev",
+    "country": "RUS",
+    "founded": 2006
   },
   "aws": {
     "name": "Amazon Web Services",
