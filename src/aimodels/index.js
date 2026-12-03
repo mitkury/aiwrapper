@@ -883,6 +883,25 @@ var models = {
     },
     "creatorId": "bharatgen"
   },
+  "doubao-seed-audio-1-5-261128": {
+    "id": "doubao-seed-audio-1-5-261128",
+    "name": "Seed Audio 1.5",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "audio-out",
+      "video-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "bytedance"
+  },
   "doubao-seed-tts-3.0": {
     "id": "doubao-seed-tts-3.0",
     "name": "Seed-TTS 3.0",
@@ -1661,6 +1680,97 @@ var models = {
       "deepseek-reasoner-latest"
     ],
     "creatorId": "deepseek"
+  },
+  "s3-pro": {
+    "id": "s3-pro",
+    "name": "Fish Audio S3 Pro",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-02",
+    "aliases": [
+      "s3-pro-free"
+    ],
+    "creatorId": "fish-audio"
+  },
+  "transcribe-2-pro": {
+    "id": "transcribe-2-pro",
+    "name": "Fish Audio Transcribe 2 Pro",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-02",
+    "creatorId": "fish-audio"
+  },
+  "transcribe-stream-2": {
+    "id": "transcribe-stream-2",
+    "name": "Fish Audio Transcribe Stream 2",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-02",
+    "creatorId": "fish-audio"
+  },
+  "gemini-4-live": {
+    "id": "gemini-4-live",
+    "name": "Gemini 4 Live",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "audio-in",
+      "audio-out",
+      "video-in",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 65536
+    },
+    "releasedAt": "2026-12-02",
+    "creatorId": "google"
+  },
+  "gemini-4-live-translate": {
+    "id": "gemini-4-live-translate",
+    "name": "Gemini 4 Live Translate",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "audio-out",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 16384,
+      "maxOutput": 32768
+    },
+    "releasedAt": "2026-12-02",
+    "creatorId": "google"
   },
   "genie-4": {
     "id": "genie-4",
@@ -5737,6 +5847,38 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "qwen-audio-3.1-tts-plus": {
+    "id": "qwen-audio-3.1-tts-plus",
+    "name": "Qwen Audio 3.1 TTS Plus",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-10-21",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-tts-flash": {
+    "id": "qwen-audio-3.1-tts-flash",
+    "name": "Qwen Audio 3.1 TTS Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-10-12",
+    "creatorId": "qwen"
+  },
   "goodwin71/Qwen-Audio-Jev-Base": {
     "id": "goodwin71/Qwen-Audio-Jev-Base",
     "name": "Qwen Audio Jev Base",
@@ -6454,6 +6596,24 @@ var models = {
     },
     "releasedAt": "2026-11-13",
     "creatorId": "recraft"
+  },
+  "RecursiveSI/flint-v1.1": {
+    "id": "RecursiveSI/flint-v1.1",
+    "name": "Flint 1.1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "recursive"
   },
   "salesforce-sovereign-intelligence/SOV-Transcribe-1": {
     "id": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
@@ -8414,12 +8574,23 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-audio-1-5-261128",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
+          "doubao-seed-audio-1-5-261128": "dola-seed-audio-1-5-261128",
           "doubao-seedream-5-5-261028": "dola-seedream-5-5-261028",
           "doubao-seedance-2-5-flash-261115": "dreamina-seedance-2-5-flash-261115"
+        }
+      },
+      {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
+        ],
+        "idOverrides": {
+          "glm-5.4": "glm-5-4-261123"
         }
       }
     ]
@@ -8518,6 +8689,13 @@ var providers = {
         ]
       }
     ]
+  },
+  "fish-audio": {
+    "id": "fish-audio",
+    "name": "Fish Audio",
+    "apiUrl": "https://api.fish.audio/v1",
+    "apiDocsUrl": "https://docs.fish.audio/api-reference/introduction",
+    "pricing": {}
   },
   "google-enterprise": {
     "id": "google-enterprise",
@@ -8908,6 +9086,15 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "recursive",
+        "include": [
+          "RecursiveSI/flint-v1.1"
+        ],
+        "idOverrides": {
+          "RecursiveSI/flint-v1.1": "recursive/flint-v1.1:free"
+        }
+      },
+      {
         "creator": "openai",
         "include": [
           "gpt-6.2-astra",
@@ -9062,6 +9249,8 @@ var providers = {
         "creator": "qwen",
         "include": [
           "qwen4-max",
+          "qwen-audio-3.1-tts-plus",
+          "qwen-audio-3.1-tts-flash",
           "qwen3.8-omni-flash",
           "qwen3.8-max-0902",
           "qwen3.8-flash",
@@ -9266,8 +9455,7 @@ var providers = {
       {
         "creator": "stepfun",
         "include": [
-          "step-5",
-          "step-5-preview"
+          "step-5"
         ],
         "idPrefix": "stepfun/"
       },
@@ -9320,11 +9508,13 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-audio-1-5-261128",
           "doubao-seed-tts-3.0",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
+          "doubao-seed-audio-1-5-261128": "bytedance-seed/seed-audio-1-5",
           "doubao-seed-tts-3.0": "bytedance-seed/seed-tts-3-0",
           "doubao-seedream-5-5-261028": "bytedance-seed/seedream-5-5",
           "doubao-seedance-2-5-flash-261115": "bytedance/seedance-2.5-flash"
@@ -9400,6 +9590,8 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "qwen-audio-3.1-tts-plus",
+          "qwen-audio-3.1-tts-flash",
           "goodwin71/Qwen-Audio-Jev-Base",
           "goodwin71/Qwen-Audio-Jev-Tiny",
           "qwen4-max-preview",
@@ -9408,6 +9600,20 @@ var providers = {
           "Qwen/Qwen3.6-35B-A3B",
           "Qwen/Qwen3.8-Flash-Next",
           "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+        ]
+      }
+    ]
+  },
+  "qwen-speech": {
+    "id": "qwen-speech",
+    "name": "Qwen Model Studio Speech",
+    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/realtime-tts-user-guide",
+    "models": [
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen-audio-3.1-tts-plus",
+          "qwen-audio-3.1-tts-flash"
         ]
       }
     ]
@@ -9613,6 +9819,14 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "fish-audio",
+        "include": [
+          "s3-pro",
+          "transcribe-2-pro"
+        ],
+        "idPrefix": "fish-audio/"
+      },
+      {
         "creator": "aws",
         "include": [
           "amazon.ergo-1.0"
@@ -9692,6 +9906,7 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-audio-1-5-261128",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ]
@@ -9968,6 +10183,18 @@ var organizations = {
     "websiteUrl": "https://azure.microsoft.com/en-us/products/ai-services/openai-service",
     "country": "USA",
     "founded": 1975
+  },
+  "fish-audio": {
+    "name": "Fish Audio",
+    "websiteUrl": "https://fish.audio",
+    "country": "USA",
+    "founded": 2025
+  },
+  "recursive": {
+    "name": "Recursive Superintelligence",
+    "websiteUrl": "https://recursive.com",
+    "country": "USA",
+    "founded": 2025
   },
   "microsoft": {
     "name": "Microsoft",
