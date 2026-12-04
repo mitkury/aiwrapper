@@ -34,6 +34,90 @@ var models = {
     "releasedAt": "2026-11-25",
     "creatorId": "alibaba-cloud"
   },
+  "allenai/Molmo3-4B": {
+    "id": "allenai/Molmo3-4B",
+    "name": "Molmo 3 4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 16384,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/Molmo3-8B": {
+    "id": "allenai/Molmo3-8B",
+    "name": "Molmo 3 8B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 16384,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/molmoweb2_4B": {
+    "id": "allenai/molmoweb2_4B",
+    "name": "MolmoWeb 2 4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/molmoweb2_9B": {
+    "id": "allenai/molmoweb2_9B",
+    "name": "MolmoWeb 2 9B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/molmoweb2_27B": {
+    "id": "allenai/molmoweb2_27B",
+    "name": "MolmoWeb 2 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
+  },
   "AminiTech/Soma-1X-lite": {
     "id": "AminiTech/Soma-1X-lite",
     "name": "Soma-1X Lite",
@@ -606,6 +690,20 @@ var models = {
     },
     "creatorId": "anthropic"
   },
+  "amazon.rerank-v1:0": {
+    "id": "amazon.rerank-v1:0",
+    "name": "Amazon Rerank 1.0",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "aws"
+  },
   "amazon.ergo-1.0": {
     "id": "amazon.ergo-1.0",
     "name": "Amazon Ergo 1.0",
@@ -882,6 +980,30 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "bharatgen"
+  },
+  "flux-3.1-image": {
+    "id": "flux-3.1-image",
+    "name": "FLUX 3.1 Image",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1024x1024",
+        "2048x2048",
+        "4096x4096",
+        "1280x720",
+        "1920x1080",
+        "2560x1440",
+        "3840x2160"
+      ]
+    },
+    "releasedAt": "2026-12-03",
+    "creatorId": "black-forest-labs"
   },
   "doubao-seed-audio-1-5-261128": {
     "id": "doubao-seed-audio-1-5-261128",
@@ -4003,6 +4125,22 @@ var models = {
     ],
     "creatorId": "meta"
   },
+  "MAI-Transcribe-2.5": {
+    "id": "MAI-Transcribe-2.5",
+    "name": "MAI Transcribe 2.5",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-03",
+    "creatorId": "microsoft"
+  },
   "azure-llm-speech": {
     "id": "azure-llm-speech",
     "name": "Azure LLM Speech",
@@ -4017,6 +4155,26 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "microsoft"
+  },
+  "MiniMax-M4": {
+    "id": "MiniMax-M4",
+    "name": "MiniMax M4",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": null
+    },
+    "creatorId": "minimax"
   },
   "MiniMax-H3-Image": {
     "id": "MiniMax-H3-Image",
@@ -5847,6 +6005,28 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "qwen4-35b-a3b": {
+    "id": "qwen4-35b-a3b",
+    "name": "Qwen4 35B A3B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "video-in",
+      "fn-out",
+      "json-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": 262144
+    },
+    "releasedAt": "2026-12-04",
+    "creatorId": "qwen"
+  },
   "qwen-audio-3.1-tts-plus": {
     "id": "qwen-audio-3.1-tts-plus",
     "name": "Qwen Audio 3.1 TTS Plus",
@@ -6566,6 +6746,35 @@ var models = {
     },
     "releasedAt": "2026-11-18",
     "creatorId": "radixark"
+  },
+  "recraftv2": {
+    "id": "recraftv2",
+    "name": "Recraft V2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 6,
+      "sizes": [
+        "1024x1024",
+        "2048x1024",
+        "1024x2048",
+        "1536x1024",
+        "1024x1536",
+        "1365x1024",
+        "1024x1365",
+        "1280x1024",
+        "1024x1280",
+        "1024x1707",
+        "1434x1024",
+        "1024x1434",
+        "1820x1024",
+        "1024x1820"
+      ]
+    },
+    "creatorId": "recraft"
   },
   "recraftv4_1_flash_v2": {
     "id": "recraftv4_1_flash_v2",
@@ -8438,6 +8647,9 @@ var providers = {
       {
         "creator": "aws",
         "include": "all",
+        "exclude": [
+          "amazon.rerank-v1:0"
+        ],
         "idOverrides": {
           "amazon.ergo-1.0": "us.amazon.ergo-1.0"
         }
@@ -8450,6 +8662,19 @@ var providers = {
     "apiUrl": "",
     "apiDocsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/openai/reference",
     "pricing": {}
+  },
+  "azure-speech": {
+    "id": "azure-speech",
+    "name": "Azure Speech",
+    "apiDocsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe",
+    "models": [
+      {
+        "creator": "microsoft",
+        "include": [
+          "MAI-Transcribe-2.5"
+        ]
+      }
+    ]
   },
   "baidu": {
     "id": "baidu",
@@ -8527,8 +8752,22 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "cohere",
+        "include": [
+          "embed-english-v3.0",
+          "embed-multilingual-v3.0"
+        ],
+        "idOverrides": {
+          "embed-english-v3.0": "cohere.embed-english-v3",
+          "embed-multilingual-v3.0": "cohere.embed-multilingual-v3"
+        }
+      },
+      {
         "creator": "aws",
         "include": "all",
+        "exclude": [
+          "amazon.rerank-v1:0"
+        ],
         "idOverrides": {
           "amazon.ergo-1.0": "us.amazon.ergo-1.0"
         }
@@ -8563,6 +8802,26 @@ var providers = {
         }
       }
     ]
+  },
+  "bedrock-rerank": {
+    "id": "bedrock-rerank",
+    "name": "Amazon Bedrock Rerank",
+    "apiUrl": "https://bedrock-agent-runtime.us-west-2.amazonaws.com",
+    "apiDocsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html",
+    "models": [
+      {
+        "creator": "aws",
+        "include": [
+          "amazon.rerank-v1:0"
+        ]
+      }
+    ]
+  },
+  "black-forest-labs": {
+    "id": "black-forest-labs",
+    "name": "Black Forest Labs",
+    "apiUrl": "https://api.bfl.ai/v1",
+    "apiDocsUrl": "https://docs.bfl.ml/api-reference/utility/generate-an-image-with-flux-3-1.md"
   },
   "byteplus-ark": {
     "id": "byteplus-ark",
@@ -8726,6 +8985,7 @@ var providers = {
           "google/embeddinggemma-2",
           "gemini-3-pro-preview",
           "gemini-3.1-flash-lite-preview",
+          "gemini-omni-1.1-flash",
           "gemini-2.5-pro",
           "gemini-2.5-flash",
           "gemini-2.5-pro-preview-06-05",
@@ -8877,9 +9137,13 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4-Pro-0813"
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
         ],
         "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": "deepseek-v4.1-flash-1017-ultrafast",
           "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
         }
       }
@@ -9027,6 +9291,26 @@ var providers = {
     "name": "Ollama",
     "models": [
       {
+        "creator": "allenai",
+        "include": [
+          "allenai/Molmo3-4B",
+          "allenai/Molmo3-8B"
+        ],
+        "idOverrides": {
+          "allenai/Molmo3-4B": "molmo3:4b",
+          "allenai/Molmo3-8B": "molmo3:8b"
+        }
+      },
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen4-35b-a3b"
+        ],
+        "idOverrides": {
+          "qwen4-35b-a3b": "qwen4:35b-a3b"
+        }
+      },
+      {
         "creator": "thinkingmachines",
         "include": [
           "thinkingmachines/Inkling-2-Mini"
@@ -9085,6 +9369,15 @@ var providers = {
     "apiDocsUrl": "https://openrouter.ai/docs/api",
     "pricing": {},
     "models": [
+      {
+        "creator": "black-forest-labs",
+        "include": [
+          "flux-3.1-image"
+        ],
+        "idOverrides": {
+          "flux-3.1-image": "black-forest-labs/flux-3-1-image"
+        }
+      },
       {
         "creator": "recursive",
         "include": [
@@ -9327,9 +9620,13 @@ var providers = {
       {
         "creator": "microsoft",
         "include": [
-          "azure-llm-speech"
+          "azure-llm-speech",
+          "MAI-Transcribe-2.5"
         ],
-        "idPrefix": "microsoft/"
+        "idPrefix": "microsoft/",
+        "idOverrides": {
+          "MAI-Transcribe-2.5": "microsoft/mai-transcribe-2.5"
+        }
       },
       {
         "creator": "scaledown",
@@ -9397,11 +9694,13 @@ var providers = {
       {
         "creator": "minimax",
         "include": [
+          "MiniMax-M4",
           "MiniMax-H3-Image",
           "MiniMax-H3-Image-Highspeed",
           "MiniMax-M3.1-Flash"
         ],
         "idOverrides": {
+          "MiniMax-M4": "minimax/minimax-m4",
           "MiniMax-H3-Image": "minimax/minimax-h3-image",
           "MiniMax-H3-Image-Highspeed": "minimax/minimax-h3-image-highspeed",
           "MiniMax-M3.1-Flash": "minimax/minimax-m3.1-flash"
@@ -9469,10 +9768,12 @@ var providers = {
       {
         "creator": "aws",
         "include": [
+          "amazon.rerank-v1:0",
           "amazon.ergo-1.0",
           "amazon.nova-2-lite-v1:0"
         ],
         "idOverrides": {
+          "amazon.rerank-v1:0": "amazon/rerank-v1",
           "amazon.ergo-1.0": "amazon/ergo-1.0",
           "amazon.nova-2-lite-v1:0": "amazon/nova-2-lite-v1"
         }
@@ -9480,6 +9781,8 @@ var providers = {
       {
         "creator": "cohere",
         "include": [
+          "embed-english-v3.0",
+          "embed-multilingual-v3.0",
           "command-a-plus-05-2026",
           "command-a-03-2025",
           "command-r7b-12-2024",
@@ -9487,6 +9790,8 @@ var providers = {
           "command-r-plus-08-2024"
         ],
         "idOverrides": {
+          "embed-english-v3.0": "cohere/embed-english-v3.0",
+          "embed-multilingual-v3.0": "cohere/embed-multilingual-v3.0",
           "command-a-plus-05-2026": "cohere/command-a-plus",
           "command-a-03-2025": "cohere/command-a",
           "command-r7b-12-2024": "cohere/command-r7b-12-2024",
@@ -9549,9 +9854,11 @@ var providers = {
       {
         "creator": "recraft",
         "include": [
+          "recraftv2",
           "recraftv4_1_flash_v2"
         ],
         "idOverrides": {
+          "recraftv2": "recraft/recraft-v2",
           "recraftv4_1_flash_v2": "recraft/recraft-v4.1-flash-v2"
         }
       }
@@ -9575,6 +9882,20 @@ var providers = {
         "include": [
           "pplx-decider-v1.3",
           "pplx-decider-flash-v1.3"
+        ]
+      }
+    ]
+  },
+  "qwen-cloud": {
+    "id": "qwen-cloud",
+    "name": "QwenCloud",
+    "apiUrl": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
+    "apiDocsUrl": "https://docs.qwencloud.com/models/qwen4-35b-a3b",
+    "models": [
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen4-35b-a3b"
         ]
       }
     ]
@@ -9642,6 +9963,7 @@ var providers = {
       {
         "creator": "recraft",
         "include": [
+          "recraftv2",
           "recraftv4_1_flash_v2"
         ]
       }
@@ -9760,6 +10082,15 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "stepfun",
+        "include": [
+          "step-5"
+        ],
+        "idOverrides": {
+          "step-5": "stepfun-ai/Step-5"
+        }
+      },
+      {
         "creator": "deepseek",
         "include": [
           "deepseek-ai/DeepSeek-V4-Pro-0813",
@@ -9818,6 +10149,31 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "black-forest-labs",
+        "include": [
+          "flux-3.1-image"
+        ],
+        "idPrefix": "bfl/"
+      },
+      {
+        "creator": "minimax",
+        "include": [
+          "MiniMax-M4"
+        ],
+        "idOverrides": {
+          "MiniMax-M4": "minimax/minimax-m4"
+        }
+      },
+      {
+        "creator": "microsoft",
+        "include": [
+          "MAI-Transcribe-2.5"
+        ],
+        "idOverrides": {
+          "MAI-Transcribe-2.5": "microsoft/mai-transcribe-2.5"
+        }
+      },
       {
         "creator": "fish-audio",
         "include": [
@@ -10183,6 +10539,18 @@ var organizations = {
     "websiteUrl": "https://azure.microsoft.com/en-us/products/ai-services/openai-service",
     "country": "USA",
     "founded": 1975
+  },
+  "allenai": {
+    "name": "Allen Institute for AI",
+    "websiteUrl": "https://allenai.org",
+    "country": "USA",
+    "founded": 2014
+  },
+  "black-forest-labs": {
+    "name": "Black Forest Labs",
+    "websiteUrl": "https://bfl.ai",
+    "country": "DEU",
+    "founded": 2024
   },
   "fish-audio": {
     "name": "Fish Audio",
