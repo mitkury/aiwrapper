@@ -5900,6 +5900,25 @@ var models = {
     ],
     "creatorId": "openai"
   },
+  "MiniCPM5-15B-A2.5B": {
+    "id": "MiniCPM5-15B-A2.5B",
+    "name": "MiniCPM5-15B-A2.5B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 524288,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-03",
+    "creatorId": "openbmb"
+  },
   "openbmb/MiniCPM5-2B": {
     "id": "openbmb/MiniCPM5-2B",
     "name": "MiniCPM5-2B",
@@ -6824,6 +6843,25 @@ var models = {
     },
     "creatorId": "recursive"
   },
+  "salesforce-sovereign-intelligence/SOV-Omni-1-Mini": {
+    "id": "salesforce-sovereign-intelligence/SOV-Omni-1-Mini",
+    "name": "SOV-Omni-1-Mini",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "audio-in",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": null
+    },
+    "creatorId": "salesforce"
+  },
   "salesforce-sovereign-intelligence/SOV-Transcribe-1": {
     "id": "salesforce-sovereign-intelligence/SOV-Transcribe-1",
     "name": "SOV-Transcribe-1",
@@ -7495,6 +7533,40 @@ var models = {
     },
     "releasedAt": "2026-04-23",
     "creatorId": "tencent"
+  },
+  "qvac/VisionPsy2-850M": {
+    "id": "qvac/VisionPsy2-850M",
+    "name": "VisionPsy2 850M",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "tether"
+  },
+  "qvac/VisionPsy2-490M": {
+    "id": "qvac/VisionPsy2-490M",
+    "name": "VisionPsy2 490M",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "tether"
   },
   "thinkingmachines/Inkling-2-Mini": {
     "id": "thinkingmachines/Inkling-2-Mini",
@@ -9362,6 +9434,20 @@ var providers = {
       }
     ]
   },
+  "openbmb": {
+    "id": "openbmb",
+    "name": "MiniCPM Open Platform",
+    "apiUrl": "https://api.modelbest.cn/v1",
+    "apiDocsUrl": "https://platform.modelbest.cn/console/docs",
+    "models": [
+      {
+        "creator": "openbmb",
+        "include": [
+          "MiniCPM5-15B-A2.5B"
+        ]
+      }
+    ]
+  },
   "openrouter": {
     "id": "openrouter",
     "name": "OpenRouter",
@@ -9542,6 +9628,7 @@ var providers = {
         "creator": "qwen",
         "include": [
           "qwen4-max",
+          "qwen4-35b-a3b",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
           "qwen3.8-omni-flash",
@@ -10082,6 +10169,17 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "kimi",
+        "include": [
+          "kimi-k3.1-pro",
+          "kimi-k3"
+        ],
+        "idOverrides": {
+          "kimi-k3.1-pro": "moonshotai/Kimi-K3.1-Pro",
+          "kimi-k3": "moonshotai/Kimi-K3"
+        }
+      },
+      {
         "creator": "stepfun",
         "include": [
           "step-5"
@@ -10224,10 +10322,12 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
-          "qwen4-max"
+          "qwen4-max",
+          "qwen4-35b-a3b"
         ],
         "idOverrides": {
-          "qwen4-max": "alibaba/qwen4-max"
+          "qwen4-max": "alibaba/qwen4-max",
+          "qwen4-35b-a3b": "alibaba/qwen4-35b-a3b"
         }
       },
       {
@@ -10539,6 +10639,12 @@ var organizations = {
     "websiteUrl": "https://azure.microsoft.com/en-us/products/ai-services/openai-service",
     "country": "USA",
     "founded": 1975
+  },
+  "tether": {
+    "name": "Tether",
+    "websiteUrl": "https://qvac.tether.io",
+    "country": "SLV",
+    "founded": 2014
   },
   "allenai": {
     "name": "Allen Institute for AI",
