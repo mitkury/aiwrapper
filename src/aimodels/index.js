@@ -4698,6 +4698,24 @@ var models = {
     ],
     "creatorId": "mistral"
   },
+  "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16": {
+    "id": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+    "name": "NVIDIA Nemotron 3.5 Bolt E2B",
+    "license": "openmdw-1.1",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 65536
+    },
+    "creatorId": "nvidia"
+  },
   "nvidia/nemotron-3.5-rerank-1b": {
     "id": "nvidia/nemotron-3.5-rerank-1b",
     "name": "NVIDIA Nemotron 3.5 Rerank 1B",
@@ -8824,6 +8842,15 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
+        ],
+        "idOverrides": {
+          "glm-5.4": "us.zai.glm-5.4"
+        }
+      },
+      {
         "creator": "cohere",
         "include": [
           "embed-english-v3.0",
@@ -9312,6 +9339,7 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
           "nvidia/nemotron-3.5-rerank-1b",
           "nvidia/Nemotron-Labs-Image-30B-A3B",
           "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
