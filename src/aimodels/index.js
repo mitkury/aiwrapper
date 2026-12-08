@@ -135,6 +135,20 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/LemonDecider-4B-preview": {
+    "id": "inclusionAI/LemonDecider-4B-preview",
+    "name": "LemonDecider 4B Preview",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/Skill-Venus-Embedding-0.6B": {
     "id": "inclusionAI/Skill-Venus-Embedding-0.6B",
     "name": "Skill-Venus Embedding 0.6B",
@@ -4125,6 +4139,41 @@ var models = {
     ],
     "creatorId": "meta"
   },
+  "microsoft/Sico-GUI-9B": {
+    "id": "microsoft/Sico-GUI-9B",
+    "name": "Sico-GUI 9B",
+    "license": "mit",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "microsoft"
+  },
+  "microsoft/Sico-GUI-4B": {
+    "id": "microsoft/Sico-GUI-4B",
+    "name": "Sico-GUI 4B",
+    "extends": "microsoft/Sico-GUI-9B",
+    "creatorId": "microsoft"
+  },
+  "microsoft/Sico-GUI-2B": {
+    "id": "microsoft/Sico-GUI-2B",
+    "name": "Sico-GUI 2B",
+    "extends": "microsoft/Sico-GUI-9B",
+    "creatorId": "microsoft"
+  },
+  "microsoft/Sico-GUI-0.8B": {
+    "id": "microsoft/Sico-GUI-0.8B",
+    "name": "Sico-GUI 0.8B",
+    "extends": "microsoft/Sico-GUI-9B",
+    "creatorId": "microsoft"
+  },
   "MAI-Transcribe-2.5": {
     "id": "MAI-Transcribe-2.5",
     "name": "MAI Transcribe 2.5",
@@ -6042,6 +6091,23 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "qwen-image-3.0": {
+    "id": "qwen-image-3.0",
+    "name": "Qwen-Image 3.0",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out",
+      "reason"
+    ],
+    "context": {
+      "maxOutput": 6,
+      "sizes": []
+    },
+    "releasedAt": "2026-08-04",
+    "creatorId": "qwen"
+  },
   "qwen4-35b-a3b": {
     "id": "qwen4-35b-a3b",
     "name": "Qwen4 35B A3B",
@@ -7136,6 +7202,24 @@ var models = {
     },
     "creatorId": "sensetime"
   },
+  "soketlabs/EKA-1": {
+    "id": "soketlabs/EKA-1",
+    "name": "EKA-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": null
+    },
+    "creatorId": "soket"
+  },
   "step-5": {
     "id": "step-5",
     "name": "Step 5",
@@ -7667,6 +7751,17 @@ var models = {
     },
     "releasedAt": "2026-07-15",
     "creatorId": "thinkingmachines"
+  },
+  "solar-mini-4-5": {
+    "id": "solar-mini-4-5",
+    "name": "Solar Mini 4.5",
+    "extends": "solar-mini-4-5-preview",
+    "aliases": [
+      "solar-mini-4-5-261203",
+      "solar-mini-4"
+    ],
+    "releasedAt": "2026-12-03",
+    "creatorId": "upstage"
   },
   "solar-mini-4-5-preview": {
     "id": "solar-mini-4-5-preview",
@@ -8656,8 +8751,16 @@ var providers = {
   "alibaba-model-studio": {
     "id": "alibaba-model-studio",
     "name": "Alibaba Cloud Model Studio",
-    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/deepseek-api",
+    "apiDocsUrl": "https://help.aliyun.com/en/model-studio/models",
     "models": [
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen-image-3.0",
+          "qwen4-max",
+          "qwen3.8-omni-flash"
+        ]
+      },
       {
         "creator": "deepseek",
         "include": [
@@ -8695,6 +8798,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/LemonDecider-4B-preview",
           "inclusionAI/Skill-Venus-Embedding-0.6B",
           "inclusionAI/SingVL_S1_27B",
           "inclusionAI/ZwZ2-27B-Qwen3.8",
@@ -9370,6 +9474,21 @@ var providers = {
     "apiDocsUrl": "https://docs.ollama.com/cloud",
     "models": [
       {
+        "creator": "aws",
+        "include": [
+          "amazon.ergo-1.0"
+        ],
+        "idOverrides": {
+          "amazon.ergo-1.0": "ergo"
+        }
+      },
+      {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
+        ]
+      },
+      {
         "creator": "tencent",
         "include": [
           "hy4"
@@ -9390,6 +9509,15 @@ var providers = {
     "id": "ollama",
     "name": "Ollama",
     "models": [
+      {
+        "creator": "recursive",
+        "include": [
+          "RecursiveSI/flint-v1.1"
+        ],
+        "idOverrides": {
+          "RecursiveSI/flint-v1.1": "flint-1.1"
+        }
+      },
       {
         "creator": "allenai",
         "include": [
@@ -9917,11 +10045,9 @@ var providers = {
       {
         "creator": "baidu",
         "include": [
-          "ernie-5.5-flash-preview",
           "ernie-light-dt-1.0"
         ],
         "idOverrides": {
-          "ernie-5.5-flash-preview": "baidu/ernie-5.5-flash-preview:free",
           "ernie-light-dt-1.0": "baidu/ernie-light-dt-1.0-intl"
         }
       },
@@ -10026,6 +10152,7 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "qwen-image-3.0",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
           "goodwin71/Qwen-Audio-Jev-Base",
@@ -10265,7 +10392,10 @@ var providers = {
     "models": [
       {
         "creator": "upstage",
-        "include": "all"
+        "include": "all",
+        "exclude": [
+          "solar-mini-4-5-preview"
+        ]
       }
     ]
   },
@@ -10607,6 +10737,12 @@ var organizations = {
     "websiteUrl": "https://www.sarvam.ai",
     "country": "IND",
     "founded": 2023
+  },
+  "soket": {
+    "name": "Soket AI",
+    "websiteUrl": "https://soket.ai",
+    "country": "IND",
+    "founded": 2019
   },
   "kimi": {
     "name": "Moonshot AI",
