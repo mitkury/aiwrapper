@@ -1,5 +1,23 @@
 // src/data.js
 var models = {
+  "0gm-2.0": {
+    "id": "0gm-2.0",
+    "name": "0GM-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 65535
+    },
+    "releasedAt": "2026-12-04",
+    "creatorId": "0g"
+  },
   "Aleph-Alpha/Kolibri-1.1": {
     "id": "Aleph-Alpha/Kolibri-1.1",
     "name": "Kolibri 1.1",
@@ -18,6 +36,67 @@ var models = {
     },
     "creatorId": "aleph-alpha"
   },
+  "happywan": {
+    "id": "happywan",
+    "name": "HappyWan",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "480p",
+        "720p",
+        "1080p"
+      ]
+    },
+    "releasedAt": "2026-12-07",
+    "creatorId": "alibaba-cloud"
+  },
+  "happywan-prime": {
+    "id": "happywan-prime",
+    "name": "HappyWan Prime",
+    "extends": "happywan",
+    "aliases": [
+      "happywan-prime-us"
+    ],
+    "releasedAt": "2026-12-07",
+    "creatorId": "alibaba-cloud"
+  },
+  "wan3.0-video": {
+    "id": "wan3.0-video",
+    "name": "Wan 3.0 Video",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "480p",
+        "720p",
+        "1080p"
+      ]
+    },
+    "releasedAt": "2026-08-06",
+    "creatorId": "alibaba-cloud"
+  },
+  "wan3.0-video-prime": {
+    "id": "wan3.0-video-prime",
+    "name": "Wan 3.0 Video Prime",
+    "extends": "wan3.0-video",
+    "releasedAt": "2026-08-20",
+    "creatorId": "alibaba-cloud"
+  },
   "decision-model": {
     "id": "decision-model",
     "name": "Alibaba Cloud Decision Model",
@@ -33,6 +112,23 @@ var models = {
     },
     "releasedAt": "2026-11-25",
     "creatorId": "alibaba-cloud"
+  },
+  "allenai/DR-Tulu2-4B": {
+    "id": "allenai/DR-Tulu2-4B",
+    "name": "DR Tulu 2 4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "allenai"
   },
   "allenai/Molmo3-4B": {
     "id": "allenai/Molmo3-4B",
@@ -298,6 +394,10 @@ var models = {
   "Ling-3.2-flash": {
     "id": "Ling-3.2-flash",
     "name": "Ling 3.2 Flash",
+    "license": "mit",
+    "aliases": [
+      "inclusionAI/Ling-3.2-flash"
+    ],
     "capabilities": [
       "chat",
       "txt-in",
@@ -704,6 +804,21 @@ var models = {
     },
     "creatorId": "anthropic"
   },
+  "assemblyai/assemblyai-tts-1-1": {
+    "id": "assemblyai/assemblyai-tts-1-1",
+    "name": "AssemblyAI TTS 1.1",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "assemblyai"
+  },
   "amazon.rerank-v1:0": {
     "id": "amazon.rerank-v1:0",
     "name": "Amazon Rerank 1.0",
@@ -1107,6 +1222,29 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "bytedance"
+  },
+  "cohere-transcribe-2.0": {
+    "id": "cohere-transcribe-2.0",
+    "name": "Cohere Transcribe 2",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-07",
+    "creatorId": "cohere"
+  },
+  "cohere-transcribe-2.0-nano": {
+    "id": "cohere-transcribe-2.0-nano",
+    "name": "Cohere Transcribe 2 Nano",
+    "extends": "cohere-transcribe-2.0",
+    "releasedAt": "2026-12-07",
+    "creatorId": "cohere"
   },
   "embed-v5.0-pro": {
     "id": "embed-v5.0-pro",
@@ -6091,6 +6229,50 @@ var models = {
     },
     "creatorId": "prismml"
   },
+  "qwen-image-3.0-pro": {
+    "id": "qwen-image-3.0-pro",
+    "name": "Qwen-Image 3.0 Pro",
+    "extends": "qwen-image-3.0",
+    "releasedAt": "2026-08-06",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-asr-flash": {
+    "id": "qwen-audio-3.1-asr-flash",
+    "name": "Qwen Audio 3.1 ASR Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-asr-flash-filetrans": {
+    "id": "qwen-audio-3.1-asr-flash-filetrans",
+    "name": "Qwen Audio 3.1 ASR Flash Filetrans",
+    "extends": "qwen-audio-3.1-asr-flash",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-tts-next": {
+    "id": "qwen-audio-3.1-tts-next",
+    "name": "Qwen Audio 3.1 TTS Next",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "qwen"
+  },
   "qwen-image-3.0": {
     "id": "qwen-image-3.0",
     "name": "Qwen-Image 3.0",
@@ -7343,6 +7525,49 @@ var models = {
     },
     "releasedAt": "2026-05-29",
     "creatorId": "stepfun"
+  },
+  "subq-snap-1.3": {
+    "id": "subq-snap-1.3",
+    "name": "SubQ Snap 1.3",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 393216,
+      "maxOutput": 0
+    },
+    "aliases": [
+      "subq-snap-latest"
+    ],
+    "releasedAt": "2026-12-07",
+    "creatorId": "subq"
+  },
+  "subq-savant-1.4": {
+    "id": "subq-savant-1.4",
+    "name": "SubQ Savant 1.4 Preview",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 4e6,
+      "maxOutput": null
+    },
+    "aliases": [
+      "subq-savant-latest"
+    ],
+    "releasedAt": "2026-12-02",
+    "creatorId": "subq"
   },
   "t-tech/T-Decision-1-27B": {
     "id": "t-tech/T-Decision-1-27B",
@@ -8735,6 +8960,20 @@ var models = {
   }
 };
 var providers = {
+  "0g": {
+    "id": "0g",
+    "name": "0G Private Computer",
+    "apiUrl": "https://router-api.0g.ai/v1",
+    "apiDocsUrl": "https://pc.0g.ai/models/0gm-2.0",
+    "models": [
+      {
+        "creator": "0g",
+        "include": [
+          "0gm-2.0"
+        ]
+      }
+    ]
+  },
   "alibaba-cloud": {
     "id": "alibaba-cloud",
     "name": "Alibaba Cloud Model Studio Decisions",
@@ -8754,11 +8993,29 @@ var providers = {
     "apiDocsUrl": "https://help.aliyun.com/en/model-studio/models",
     "models": [
       {
+        "creator": "alibaba-cloud",
+        "include": [
+          "happywan",
+          "happywan-prime",
+          "wan3.0-video",
+          "wan3.0-video-prime"
+        ]
+      },
+      {
         "creator": "qwen",
         "include": [
           "qwen-image-3.0",
+          "qwen-image-3.0-pro",
           "qwen4-max",
-          "qwen3.8-omni-flash"
+          "qwen3.8-omni-flash",
+          "qwen3.7-plus",
+          "qwen3.8-flash"
+        ]
+      },
+      {
+        "creator": "zai",
+        "include": [
+          "glm-5.4"
         ]
       },
       {
@@ -9122,6 +9379,22 @@ var providers = {
       }
     ]
   },
+  "databricks": {
+    "id": "databricks",
+    "name": "Databricks Unity Gateway",
+    "apiDocsUrl": "https://docs.databricks.com/aws/en/release-notes/product/2026/december#amazon-ergo-10-is-now-available-on-unity-gateway",
+    "models": [
+      {
+        "creator": "aws",
+        "include": [
+          "amazon.ergo-1.0"
+        ],
+        "idOverrides": {
+          "amazon.ergo-1.0": "system.ai.amazon-ergo-1-0"
+        }
+      }
+    ]
+  },
   "deepinfra": {
     "id": "deepinfra",
     "name": "DeepInfra",
@@ -9131,8 +9404,12 @@ var providers = {
       {
         "creator": "antgroup",
         "include": [
-          "inclusionAI/LingSante-3.1-air-VL"
-        ]
+          "inclusionAI/LingSante-3.1-air-VL",
+          "Ling-3.2-flash"
+        ],
+        "idOverrides": {
+          "Ling-3.2-flash": "inclusionAI/Ling-3.2-flash"
+        }
       }
     ]
   },
@@ -9612,6 +9889,20 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "alibaba-cloud",
+        "include": [
+          "happywan",
+          "happywan-prime"
+        ],
+        "idPrefix": "alibaba/"
+      },
+      {
+        "creator": "assemblyai",
+        "include": [
+          "assemblyai/assemblyai-tts-1-1"
+        ]
+      },
+      {
         "creator": "black-forest-labs",
         "include": [
           "flux-3.1-image"
@@ -9787,6 +10078,9 @@ var providers = {
           "qwen4-35b-a3b",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
+          "qwen-audio-3.1-tts-next",
+          "qwen-audio-3.1-asr-flash",
+          "qwen-audio-3.1-asr-flash-filetrans",
           "qwen3.8-omni-flash",
           "qwen3.8-max-0902",
           "qwen3.8-flash",
@@ -9822,12 +10116,14 @@ var providers = {
       {
         "creator": "antgroup",
         "include": [
+          "Ling-3.2-flash",
           "lingdt-decision-fast-1.0",
           "inclusionAI/LingSante-3.1-air-VL",
           "Ling-3.1-flash",
           "Ling-3.0-flash-VL"
         ],
         "idOverrides": {
+          "Ling-3.2-flash": "inclusionai/ling-3.2-flash",
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
           "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
@@ -10024,6 +10320,12 @@ var providers = {
       {
         "creator": "cohere",
         "include": [
+          "cohere-transcribe-2.0",
+          "cohere-transcribe-2.0-nano",
+          "embed-v5.0-pro",
+          "embed-v5.0-fast",
+          "rerank-v5.0-pro",
+          "rerank-v5.0-fast",
           "embed-english-v3.0",
           "embed-multilingual-v3.0",
           "command-a-plus-05-2026",
@@ -10033,6 +10335,12 @@ var providers = {
           "command-r-plus-08-2024"
         ],
         "idOverrides": {
+          "cohere-transcribe-2.0": "cohere/transcribe-2",
+          "cohere-transcribe-2.0-nano": "cohere/transcribe-2-nano",
+          "embed-v5.0-pro": "cohere/embed-5-pro",
+          "embed-v5.0-fast": "cohere/embed-5-fast",
+          "rerank-v5.0-pro": "cohere/rerank-5-pro",
+          "rerank-v5.0-fast": "cohere/rerank-5-fast",
           "embed-english-v3.0": "cohere/embed-english-v3.0",
           "embed-multilingual-v3.0": "cohere/embed-multilingual-v3.0",
           "command-a-plus-05-2026": "cohere/command-a-plus",
@@ -10152,6 +10460,10 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "qwen-image-3.0-pro",
+          "qwen-audio-3.1-asr-flash",
+          "qwen-audio-3.1-asr-flash-filetrans",
+          "qwen-audio-3.1-tts-next",
           "qwen-image-3.0",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
@@ -10170,13 +10482,16 @@ var providers = {
   "qwen-speech": {
     "id": "qwen-speech",
     "name": "Qwen Model Studio Speech",
-    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/realtime-tts-user-guide",
+    "apiDocsUrl": "https://www.alibabacloud.com/help/en/model-studio/models",
     "models": [
       {
         "creator": "qwen",
         "include": [
           "qwen-audio-3.1-tts-plus",
-          "qwen-audio-3.1-tts-flash"
+          "qwen-audio-3.1-tts-flash",
+          "qwen-audio-3.1-tts-next",
+          "qwen-audio-3.1-asr-flash",
+          "qwen-audio-3.1-asr-flash-filetrans"
         ]
       }
     ]
@@ -10240,6 +10555,21 @@ var providers = {
     "apiUrl": "https://api.stepfun.ai/v1",
     "apiDocsUrl": "https://platform.stepfun.com/docs/zh/api-reference/chat/chat-completion-create",
     "pricing": {}
+  },
+  "subq": {
+    "id": "subq",
+    "name": "SubQ API",
+    "apiUrl": "https://api.subq.ai/v1",
+    "apiDocsUrl": "https://docs.subq.ai/using-the-api/models/",
+    "models": [
+      {
+        "creator": "subq",
+        "include": [
+          "subq-snap-1.3",
+          "subq-savant-1.4"
+        ]
+      }
+    ]
   },
   "tencent": {
     "id": "tencent",
@@ -10606,6 +10936,30 @@ var providers = {
   }
 };
 var organizations = {
+  "0g": {
+    "name": "0G Foundation",
+    "websiteUrl": "https://0g.ai",
+    "country": "CYM",
+    "founded": 2023
+  },
+  "assemblyai": {
+    "name": "AssemblyAI",
+    "websiteUrl": "https://www.assemblyai.com",
+    "country": "USA",
+    "founded": 2017
+  },
+  "databricks": {
+    "name": "Databricks",
+    "websiteUrl": "https://www.databricks.com",
+    "country": "USA",
+    "founded": 2013
+  },
+  "subq": {
+    "name": "Subquadratic",
+    "websiteUrl": "https://subq.ai",
+    "country": "USA",
+    "founded": 2026
+  },
   "bharatgen": {
     "name": "BharatGen",
     "websiteUrl": "https://bharatgen.com",
