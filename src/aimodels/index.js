@@ -1175,6 +1175,29 @@ var models = {
     },
     "creatorId": "bharatgen"
   },
+  "flux-3.1-video": {
+    "id": "flux-3.1-video",
+    "name": "FLUX 3.1 Video",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "hd",
+        "fhd",
+        "qhd",
+        "uhd"
+      ]
+    },
+    "releasedAt": "2026-12-09",
+    "creatorId": "black-forest-labs"
+  },
   "flux-3.1-image": {
     "id": "flux-3.1-image",
     "name": "FLUX 3.1 Image",
@@ -4971,6 +4994,20 @@ var models = {
     ],
     "creatorId": "mistral"
   },
+  "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B": {
+    "id": "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B",
+    "name": "Nemotron Labs Agent Context-Aware Rerank 4B",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": 0
+    },
+    "creatorId": "nvidia"
+  },
   "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16": {
     "id": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
     "name": "NVIDIA Nemotron 3.5 Bolt E2B",
@@ -7736,6 +7773,86 @@ var models = {
     },
     "creatorId": "t-tech"
   },
+  "tencent/WeMM-Embedding-Omni-0.9B": {
+    "id": "tencent/WeMM-Embedding-Omni-0.9B",
+    "name": "WeMM-Embedding-Omni 0.9B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": null,
+      "dimensions": 1024,
+      "embeddingType": "multimodal",
+      "normalized": true
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Embedding-Omni-3B": {
+    "id": "tencent/WeMM-Embedding-Omni-3B",
+    "name": "WeMM-Embedding-Omni 3B",
+    "extends": "tencent/WeMM-Embedding-Omni-0.9B",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": null,
+        "dimensions": 2048,
+        "embeddingType": "multimodal",
+        "normalized": true
+      }
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Embedding-Omni-5B": {
+    "id": "tencent/WeMM-Embedding-Omni-5B",
+    "name": "WeMM-Embedding-Omni 5B",
+    "extends": "tencent/WeMM-Embedding-Omni-0.9B",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": null,
+        "dimensions": 2560,
+        "embeddingType": "multimodal",
+        "normalized": true
+      }
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Embedding-Omni-9B": {
+    "id": "tencent/WeMM-Embedding-Omni-9B",
+    "name": "WeMM-Embedding-Omni 9B",
+    "extends": "tencent/WeMM-Embedding-Omni-0.9B",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": null,
+        "dimensions": 4096,
+        "embeddingType": "multimodal",
+        "normalized": true
+      }
+    },
+    "creatorId": "tencent"
+  },
+  "tencent/WeMM-Embedding-Omni-35B-A3B": {
+    "id": "tencent/WeMM-Embedding-Omni-35B-A3B",
+    "name": "WeMM-Embedding-Omni 35B A3B",
+    "extends": "tencent/WeMM-Embedding-Omni-0.9B",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": null,
+        "dimensions": 2048,
+        "embeddingType": "multimodal",
+        "normalized": true
+      }
+    },
+    "creatorId": "tencent"
+  },
   "hy-mt3-pro": {
     "id": "hy-mt3-pro",
     "name": "Hy-MT3 Pro",
@@ -9410,7 +9527,7 @@ var providers = {
     "id": "black-forest-labs",
     "name": "Black Forest Labs",
     "apiUrl": "https://api.bfl.ai/v1",
-    "apiDocsUrl": "https://docs.bfl.ml/api-reference/utility/generate-an-image-with-flux-3-1.md"
+    "apiDocsUrl": "https://docs.bfl.ml/quick_start/introduction"
   },
   "byteplus-ark": {
     "id": "byteplus-ark",
@@ -9864,6 +9981,7 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B",
           "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
           "nvidia/nemotron-3.5-rerank-1b",
           "nvidia/Nemotron-Labs-Image-30B-A3B",
@@ -10049,10 +10167,12 @@ var providers = {
       {
         "creator": "black-forest-labs",
         "include": [
-          "flux-3.1-image"
+          "flux-3.1-image",
+          "flux-3.1-video"
         ],
         "idOverrides": {
-          "flux-3.1-image": "black-forest-labs/flux-3-1-image"
+          "flux-3.1-image": "black-forest-labs/flux-3-1-image",
+          "flux-3.1-video": "black-forest-labs/flux-3-1-video"
         }
       },
       {
@@ -10731,6 +10851,11 @@ var providers = {
         "creator": "tencent",
         "include": "all",
         "exclude": [
+          "tencent/WeMM-Embedding-Omni-0.9B",
+          "tencent/WeMM-Embedding-Omni-3B",
+          "tencent/WeMM-Embedding-Omni-5B",
+          "tencent/WeMM-Embedding-Omni-9B",
+          "tencent/WeMM-Embedding-Omni-35B-A3B",
           "tencent/WeMM-Ecom-35B-A3B",
           "tencent/WeMM-Ecom-9B",
           "tencent/WeMM-Ecom-4B",
@@ -10825,7 +10950,6 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
         ]
@@ -10853,12 +10977,8 @@ var providers = {
       {
         "creator": "thinkingmachines",
         "include": [
-          "thinkingmachines/Inkling-2-Small",
-          "thinkingmachines/Inkling"
-        ],
-        "idOverrides": {
-          "thinkingmachines/Inkling": "thinkingmachines/inkling"
-        }
+          "thinkingmachines/Inkling-2-Small"
+        ]
       }
     ]
   },
@@ -10885,6 +11005,14 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "alibaba-cloud",
+        "include": [
+          "happywan",
+          "happywan-prime"
+        ],
+        "idPrefix": "alibaba/"
+      },
+      {
         "creator": "google",
         "include": [
           "gemini-nano-banana-3"
@@ -10901,7 +11029,8 @@ var providers = {
       {
         "creator": "black-forest-labs",
         "include": [
-          "flux-3.1-image"
+          "flux-3.1-image",
+          "flux-3.1-video"
         ],
         "idPrefix": "bfl/"
       },
