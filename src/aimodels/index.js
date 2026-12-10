@@ -113,6 +113,71 @@ var models = {
     "releasedAt": "2026-11-25",
     "creatorId": "alibaba-cloud"
   },
+  "allenai/specter3-small": {
+    "id": "allenai/specter3-small",
+    "name": "SPECTER3 Small",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": 32768,
+      "unit": "token",
+      "dimensions": 640,
+      "normalized": true
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/specter3-base": {
+    "id": "allenai/specter3-base",
+    "name": "SPECTER3 Base",
+    "extends": "allenai/specter3-small",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": 32768,
+        "unit": "token",
+        "dimensions": 1024,
+        "normalized": true
+      }
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/specter3-large": {
+    "id": "allenai/specter3-large",
+    "name": "SPECTER3 Large",
+    "extends": "allenai/specter3-small",
+    "overrides": {
+      "context": {
+        "type": "embedding",
+        "total": 32768,
+        "unit": "token",
+        "dimensions": 2560,
+        "normalized": true
+      }
+    },
+    "creatorId": "allenai"
+  },
+  "allenai/specter3-late": {
+    "id": "allenai/specter3-late",
+    "name": "SPECTER3 Late",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": 8192,
+      "unit": "token",
+      "dimensions": 128,
+      "embeddingType": "late-interaction",
+      "normalized": true
+    },
+    "creatorId": "allenai"
+  },
   "allenai/DR-Tulu2-4B": {
     "id": "allenai/DR-Tulu2-4B",
     "name": "DR Tulu 2 4B",
@@ -2005,6 +2070,20 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "gemini-nano-banana-3": {
+    "id": "gemini-nano-banana-3",
+    "name": "Gemini Nano Banana 3",
+    "extends": "gemini-nano-banana-2.1",
+    "overrides": {
+      "context": {
+        "type": "token",
+        "total": 131072,
+        "maxOutput": 65536
+      }
+    },
+    "releasedAt": "2026-12-08",
+    "creatorId": "google"
   },
   "gemini-4-live": {
     "id": "gemini-4-live",
@@ -3908,6 +3987,13 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "muse-ember-1.1": {
+    "id": "muse-ember-1.1",
+    "name": "Muse Ember 1.1",
+    "extends": "muse-ember-1.0",
+    "releasedAt": "2026-12-07",
+    "creatorId": "meta"
   },
   "muse-ember-1.0": {
     "id": "muse-ember-1.0",
@@ -6228,6 +6314,41 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "prismml"
+  },
+  "qwen3.7-text-embedding": {
+    "id": "qwen3.7-text-embedding",
+    "name": "Qwen3.7 Text Embedding",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": 128e3,
+      "unit": "token",
+      "dimensions": 1024,
+      "embeddingType": "text"
+    },
+    "releasedAt": "2026-07-31",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-3.1-understanding": {
+    "id": "qwen-audio-3.1-understanding",
+    "name": "Qwen Audio 3.1 Understanding",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 65536
+    },
+    "releasedAt": "2026-12-08",
+    "creatorId": "qwen"
   },
   "qwen-image-3.0-pro": {
     "id": "qwen-image-3.0-pro",
@@ -9009,7 +9130,15 @@ var providers = {
           "qwen4-max",
           "qwen3.8-omni-flash",
           "qwen3.7-plus",
-          "qwen3.8-flash"
+          "qwen3.8-flash",
+          "qwen3.7-text-embedding",
+          "qwen-audio-3.1-understanding"
+        ]
+      },
+      {
+        "creator": "kimi",
+        "include": [
+          "kimi-k3.1-pro"
         ]
       },
       {
@@ -9320,6 +9449,13 @@ var providers = {
     "apiDocsUrl": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
     "models": [
       {
+        "creator": "meta",
+        "include": [
+          "muse-ember-1.1"
+        ],
+        "idPrefix": "meta/"
+      },
+      {
         "creator": "thinkingmachines",
         "include": [
           "thinkingmachines/Inkling-2-Small"
@@ -9446,7 +9582,14 @@ var providers = {
       {
         "creator": "google",
         "include": [
-          "gemini-4-neon-cyber-permissive"
+          "gemini-4-neon-cyber-permissive",
+          "gemini-nano-banana-3"
+        ]
+      },
+      {
+        "creator": "meta",
+        "include": [
+          "muse-ember-1.1"
         ]
       }
     ]
@@ -9654,6 +9797,7 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-ember-1.1",
           "muse-ember-1.0",
           "muse-wonder-1.0",
           "muse-spark-1.3",
@@ -10000,6 +10144,7 @@ var providers = {
           "gemini-4-hydrogen",
           "gemini-omni-1.2-flash",
           "gemini-omni-1.1-flash",
+          "gemini-nano-banana-3",
           "gemini-nano-banana-2.1",
           "gemini-4-argon",
           "gemini-3.8-flash",
@@ -10038,6 +10183,7 @@ var providers = {
         "creator": "meta",
         "include": [
           "meta-models/Muse-Spark-Open-816B-A42B",
+          "muse-ember-1.1",
           "muse-ember-1.0",
           "muse-wonder-1.0",
           "muse-spark-1.1",
@@ -10049,6 +10195,7 @@ var providers = {
         "idPrefix": "meta/",
         "idOverrides": {
           "meta-models/Muse-Glimmer-30B": "meta/muse-glimmer-30b",
+          "muse-ember-1.1": "meta/muse-ember-1.1:free",
           "muse-ember-1.0": "meta/muse-ember",
           "muse-wonder-1.0": "meta/muse-wonder",
           "meta-models/Muse-Spark-Open-816B-A42B": "meta/muse-spark-open",
@@ -10181,7 +10328,6 @@ var providers = {
         "include": [
           "hy-world2-panorama",
           "hy4-flash",
-          "hy4-preview",
           "hy4"
         ],
         "idPrefix": "tencent/",
@@ -10444,7 +10590,8 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
-          "qwen4-35b-a3b"
+          "qwen4-35b-a3b",
+          "qwen3.7-text-embedding"
         ]
       }
     ]
@@ -10460,6 +10607,8 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "qwen3.7-text-embedding",
+          "qwen-audio-3.1-understanding",
           "qwen-image-3.0-pro",
           "qwen-audio-3.1-asr-flash",
           "qwen-audio-3.1-asr-flash-filetrans",
@@ -10735,6 +10884,20 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "google",
+        "include": [
+          "gemini-nano-banana-3"
+        ],
+        "idPrefix": "google/"
+      },
+      {
+        "creator": "meta",
+        "include": [
+          "muse-ember-1.1"
+        ],
+        "idPrefix": "meta/"
+      },
       {
         "creator": "black-forest-labs",
         "include": [
