@@ -407,6 +407,29 @@ impl LiveTransport for SocketFixture {
         })
     }
 }
+
+#[cfg(feature = "catalog")]
+#[tokio::test]
+async fn gemini_4_live_uses_the_embedded_google_model_for_audio() {
+    let model = models().id("gemini-4-live").unwrap();
+    assert!(model.can(&[
+        aimodels::Capability::AudioIn,
+        aimodels::Capability::AudioOut
+    ]));
+    let fixture = SocketFixture::new(vec![json!({"setupComplete":{}})]);
+    let session = LiveConfig::new(LiveProvider::Google, model.id_for("google").unwrap(), "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let setup = fixture.sent.lock().unwrap()[0]["setup"].clone();
+    assert_eq!(setup["model"], "models/gemini-4-live");
+    assert_eq!(
+        setup["generationConfig"]["responseModalities"],
+        json!(["AUDIO"])
+    );
+    session.sender.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn google_waits_for_setup_then_sends_pcm_context_and_manual_results() {
     let fixture = SocketFixture::new(vec![
