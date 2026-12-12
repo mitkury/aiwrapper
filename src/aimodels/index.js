@@ -1918,6 +1918,27 @@ var models = {
     },
     "creatorId": "deepseek"
   },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1017 Spot",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "json-out",
+        "fn-out",
+        "reason"
+      ],
+      "context": {
+        "type": "token",
+        "total": 1e6,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "extends": "deepseek-flash",
@@ -2093,6 +2114,38 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "gemini-transcribe-1": {
+    "id": "gemini-transcribe-1",
+    "name": "Gemini Transcribe 1",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 28800,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-10",
+    "creatorId": "google"
+  },
+  "gemini-transcribe-live-1": {
+    "id": "gemini-transcribe-live-1",
+    "name": "Gemini Transcribe Live 1",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 600,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-10",
+    "creatorId": "google"
   },
   "gemini-nano-banana-3": {
     "id": "gemini-nano-banana-3",
@@ -3565,6 +3618,25 @@ var models = {
     },
     "creatorId": "ibm"
   },
+  "ideogram-ai/Ideogram-4.6-dev": {
+    "id": "ideogram-ai/Ideogram-4.6-dev",
+    "name": "Ideogram 4.6 Dev",
+    "license": "ideogram-4-6-non-commercial",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1k",
+        "2k",
+        "4k"
+      ]
+    },
+    "creatorId": "ideogram"
+  },
   "illuin/IVE-4B": {
     "id": "illuin/IVE-4B",
     "name": "IVE 4B",
@@ -3638,6 +3710,28 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "jetbrains"
+  },
+  "Nanbeige/Nanbeige4.3-3B": {
+    "id": "Nanbeige/Nanbeige4.3-3B",
+    "name": "Nanbeige4.3-3B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 524288,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "creatorId": "kanzhun"
   },
   "kimi-k3.1-pro": {
     "id": "kimi-k3.1-pro",
@@ -6265,6 +6359,69 @@ var models = {
     },
     "creatorId": "openbmb"
   },
+  "Parakeet-Inc/kanaria": {
+    "id": "Parakeet-Inc/kanaria",
+    "name": "Kanaria v1.0",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "ja"
+    ],
+    "creatorId": "parakeet"
+  },
+  "odesa-1-pro": {
+    "id": "odesa-1-pro",
+    "name": "Odesa-1 Pro",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 3600,
+      "maxOutput": null
+    },
+    "creatorId": "patientdesk"
+  },
+  "odesa-1-fast": {
+    "id": "odesa-1-fast",
+    "name": "Odesa-1 Fast",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 3600,
+      "maxOutput": null
+    },
+    "creatorId": "patientdesk"
+  },
+  "odesa-1-mini": {
+    "id": "odesa-1-mini",
+    "name": "Odesa-1 Mini",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 3600,
+      "maxOutput": null
+    },
+    "creatorId": "patientdesk"
+  },
   "pplx-decider-v1.3": {
     "id": "pplx-decider-v1.3",
     "name": "Perplexity Decider v1.3",
@@ -7506,6 +7663,26 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "scaledown"
+  },
+  "sensenova/SenseNova-Realita-V1.0": {
+    "id": "sensenova/SenseNova-Realita-V1.0",
+    "name": "SenseNova Realita V1.0",
+    "license": "minimax-h3-community-license-agreement",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "544p",
+        "768p"
+      ]
+    },
+    "creatorId": "sensetime"
   },
   "sensenova/SenseNova-RoboRSI-27B": {
     "id": "sensenova/SenseNova-RoboRSI-27B",
@@ -9195,6 +9372,27 @@ var models = {
     },
     "releasedAt": "2026-04-01",
     "creatorId": "zai"
+  },
+  "Zyphra/ZAYA1.5-8B-Diffusion": {
+    "id": "Zyphra/ZAYA1.5-8B-Diffusion",
+    "name": "ZAYA1.5 8B Diffusion",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "languages": [
+      "en"
+    ],
+    "creatorId": "zyphra"
   }
 };
 var providers = {
@@ -9700,7 +9898,9 @@ var providers = {
         "creator": "google",
         "include": [
           "gemini-4-neon-cyber-permissive",
-          "gemini-nano-banana-3"
+          "gemini-nano-banana-3",
+          "gemini-transcribe-1",
+          "gemini-transcribe-live-1"
         ]
       },
       {
@@ -10206,7 +10406,6 @@ var providers = {
           "gpt-5.1",
           "gpt-5.2",
           "gpt-5.2-pro",
-          "gpt-5-pro",
           "gpt-5.4",
           "gpt-5.4-pro",
           "gpt-5.4-mini",
@@ -10401,15 +10600,13 @@ var providers = {
         "creator": "liquid",
         "include": [
           "d1.3-ultra",
-          "d1.2-ultra",
           "d1.2",
           "lfm3-1.7b"
         ],
         "idOverrides": {
           "lfm3-1.7b": "liquid/lfm-3-1.7b",
           "d1.3-ultra": "liquid/d1.3-ultra",
-          "d1.2": "liquid/d1.2",
-          "d1.2-ultra": "liquid/d1.2-ultra"
+          "d1.2": "liquid/d1.2"
         }
       },
       {
@@ -10818,6 +11015,22 @@ var providers = {
     "apiDocsUrl": "https://docs.scaledown.ai/api-reference/toolcall",
     "pricing": {}
   },
+  "spero": {
+    "id": "spero",
+    "name": "Spero",
+    "apiUrl": "https://api.spero.audio/v1",
+    "apiDocsUrl": "https://spero.audio/docs",
+    "models": [
+      {
+        "creator": "patientdesk",
+        "include": [
+          "odesa-1-pro",
+          "odesa-1-fast",
+          "odesa-1-mini"
+        ]
+      }
+    ]
+  },
   "stepfun": {
     "id": "stepfun",
     "name": "StepFun",
@@ -10925,7 +11138,14 @@ var providers = {
     "name": "Together AI",
     "apiUrl": "https://api.together.xyz/v1",
     "apiDocsUrl": "https://docs.together.ai/docs/inference/chat/overview",
-    "pricing": {},
+    "pricing": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot": {
+        "type": "token",
+        "input": 0.2,
+        "output": 0.8,
+        "input_cached": 4e-3
+      }
+    },
     "models": [
       {
         "creator": "kimi",
@@ -10951,7 +11171,8 @@ var providers = {
         "creator": "deepseek",
         "include": [
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot"
         ]
       },
       {
@@ -11015,7 +11236,9 @@ var providers = {
       {
         "creator": "google",
         "include": [
-          "gemini-nano-banana-3"
+          "gemini-nano-banana-3",
+          "gemini-transcribe-1",
+          "gemini-transcribe-live-1"
         ],
         "idPrefix": "google/"
       },
@@ -11228,6 +11451,36 @@ var providers = {
   }
 };
 var organizations = {
+  "patientdesk": {
+    "name": "PatientDesk AI (Spero)",
+    "websiteUrl": "https://spero.audio",
+    "country": "USA",
+    "founded": 2025
+  },
+  "parakeet": {
+    "name": "Parakeet Inc.",
+    "websiteUrl": "https://parakeet-inc.com",
+    "country": "JPN",
+    "founded": 2022
+  },
+  "kanzhun": {
+    "name": "Kanzhun (Nanbeige LLM Lab)",
+    "websiteUrl": "https://ir.zhipin.com/",
+    "country": "CHN",
+    "founded": 2014
+  },
+  "ideogram": {
+    "name": "Ideogram",
+    "websiteUrl": "https://ideogram.ai",
+    "country": "CAN",
+    "founded": 2023
+  },
+  "zyphra": {
+    "name": "Zyphra",
+    "websiteUrl": "https://zyphra.com",
+    "country": "USA",
+    "founded": 2021
+  },
   "0g": {
     "name": "0G Foundation",
     "websiteUrl": "https://0g.ai",
