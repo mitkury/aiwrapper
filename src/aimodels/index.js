@@ -1311,6 +1311,22 @@ var models = {
     },
     "creatorId": "bytedance"
   },
+  "@cf/cloudflare/clef-2": {
+    "id": "@cf/cloudflare/clef-2",
+    "name": "Clef 2",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "cloudflare"
+  },
   "cohere-transcribe-2.0": {
     "id": "cohere-transcribe-2.0",
     "name": "Cohere Transcribe 2",
@@ -3711,6 +3727,29 @@ var models = {
     },
     "creatorId": "jetbrains"
   },
+  "kakaocorp/kanana-2-o-1.3b": {
+    "id": "kakaocorp/kanana-2-o-1.3b",
+    "name": "Kanana 2 O 1.3B",
+    "license": "kanana-open-license",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": null
+    },
+    "languages": [
+      "ko",
+      "en"
+    ],
+    "creatorId": "kakao"
+  },
   "Nanbeige/Nanbeige4.3-3B": {
     "id": "Nanbeige/Nanbeige4.3-3B",
     "name": "Nanbeige4.3-3B",
@@ -5291,6 +5330,77 @@ var models = {
     },
     "releasedAt": "2026-04-28",
     "creatorId": "nvidia"
+  },
+  "gpt-6.3-astra": {
+    "id": "gpt-6.3-astra",
+    "extends": "gpt-6.2-astra",
+    "overrides": {
+      "name": "GPT-6.3 Astra",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "img-in",
+        "audio-in",
+        "json-out",
+        "fn-out",
+        "reason"
+      ]
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "openai"
+  },
+  "gpt-6.3-astra:batch": {
+    "id": "gpt-6.3-astra:batch",
+    "extends": "gpt-6.3-astra",
+    "overrides": {
+      "name": "GPT-6.3 Astra Batch"
+    },
+    "creatorId": "openai"
+  },
+  "gpt-6.3-astra-fast": {
+    "id": "gpt-6.3-astra-fast",
+    "extends": "gpt-6.3-astra",
+    "overrides": {
+      "name": "GPT-6.3 Astra Fast",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "img-in",
+        "json-out",
+        "fn-out",
+        "reason"
+      ]
+    },
+    "creatorId": "openai"
+  },
+  "gpt-6.3-astra-healthcare": {
+    "id": "gpt-6.3-astra-healthcare",
+    "extends": "gpt-6.3-astra",
+    "overrides": {
+      "name": "GPT-6.3 Astra Healthcare"
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "openai"
+  },
+  "gpt-6.1-terra-healthcare": {
+    "id": "gpt-6.1-terra-healthcare",
+    "extends": "gpt-6.1-terra",
+    "overrides": {
+      "name": "GPT-6.1 Terra Healthcare"
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "openai"
+  },
+  "gpt-6-luna-healthcare": {
+    "id": "gpt-6-luna-healthcare",
+    "extends": "gpt-6-luna",
+    "overrides": {
+      "name": "GPT-6 Luna Healthcare"
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "openai"
   },
   "gpt-6.2-astra-healthcare": {
     "id": "gpt-6.2-astra-healthcare",
@@ -8310,6 +8420,32 @@ var models = {
     },
     "creatorId": "tether"
   },
+  "thinkingmachines/Inkling-2-Mini-Base": {
+    "id": "thinkingmachines/Inkling-2-Mini-Base",
+    "name": "Inkling 2 Mini Base",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 524288,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "thinkingmachines"
+  },
+  "thinkingmachines/Inkling-2-Mini-Base:peft:262144": {
+    "id": "thinkingmachines/Inkling-2-Mini-Base:peft:262144",
+    "extends": "thinkingmachines/Inkling-2-Mini-Base",
+    "overrides": {
+      "name": "Inkling 2 Mini Base (256K training)"
+    },
+    "releasedAt": "2026-12-11",
+    "creatorId": "thinkingmachines"
+  },
   "thinkingmachines/Inkling-2-Mini": {
     "id": "thinkingmachines/Inkling-2-Mini",
     "name": "Inkling 2 Mini",
@@ -8391,6 +8527,22 @@ var models = {
     },
     "releasedAt": "2026-07-15",
     "creatorId": "thinkingmachines"
+  },
+  "ACE-Music/ACE-Music-V1-Flash": {
+    "id": "ACE-Music/ACE-Music-V1-Flash",
+    "name": "ACE Music V1 Flash",
+    "license": "ace-music-v1-flash-community-license",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": 600
+    },
+    "creatorId": "timedomain"
   },
   "solar-mini-4-5": {
     "id": "solar-mini-4-5",
@@ -9679,6 +9831,7 @@ var providers = {
       {
         "creator": "openai",
         "include": [
+          "gpt-6.3-astra",
           "gpt-6.2-astra",
           "gpt-6.2-sol"
         ],
@@ -9758,11 +9911,34 @@ var providers = {
       }
     ]
   },
+  "cerebras": {
+    "id": "cerebras",
+    "name": "Cerebras",
+    "apiUrl": "https://api.cerebras.ai/v1",
+    "apiDocsUrl": "https://inference-docs.cerebras.ai/models/overview",
+    "models": [
+      {
+        "creator": "thinkingmachines",
+        "include": [
+          "thinkingmachines/Inkling-2-Small"
+        ],
+        "idOverrides": {
+          "thinkingmachines/Inkling-2-Small": "inkling-2-small"
+        }
+      }
+    ]
+  },
   "cloudflare-workers-ai": {
     "id": "cloudflare-workers-ai",
     "name": "Cloudflare Workers AI",
     "apiDocsUrl": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
     "models": [
+      {
+        "creator": "cloudflare",
+        "include": [
+          "@cf/cloudflare/clef-2"
+        ]
+      },
       {
         "creator": "meta",
         "include": [
@@ -9894,6 +10070,12 @@ var providers = {
     "apiDocsUrl": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/overview",
     "pricing": {},
     "models": [
+      {
+        "creator": "openai",
+        "include": [
+          "gpt-6.3-astra"
+        ]
+      },
       {
         "creator": "google",
         "include": [
@@ -10317,6 +10499,8 @@ var providers = {
         "creator": "openai",
         "include": "all",
         "exclude": [
+          "gpt-6.3-astra:batch",
+          "gpt-6.3-astra-fast",
           "gpt-oss-120b",
           "gpt-oss-20b",
           "o4-mini",
@@ -10350,6 +10534,15 @@ var providers = {
     "apiDocsUrl": "https://openrouter.ai/docs/api",
     "pricing": {},
     "models": [
+      {
+        "creator": "cloudflare",
+        "include": [
+          "@cf/cloudflare/clef-2"
+        ],
+        "idOverrides": {
+          "@cf/cloudflare/clef-2": "cloudflare/clef-2"
+        }
+      },
       {
         "creator": "alibaba-cloud",
         "include": [
@@ -10387,6 +10580,8 @@ var providers = {
       {
         "creator": "openai",
         "include": [
+          "gpt-6.3-astra",
+          "gpt-6.3-astra:batch",
           "gpt-6.2-astra",
           "gpt-6.2-sol",
           "gpt-image-2.6-sunburst",
@@ -11226,6 +11421,14 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "openai",
+        "include": [
+          "gpt-6.3-astra",
+          "gpt-6.3-astra-fast"
+        ],
+        "idPrefix": "openai/"
+      },
+      {
         "creator": "alibaba-cloud",
         "include": [
           "happywan",
@@ -11451,6 +11654,24 @@ var providers = {
   }
 };
 var organizations = {
+  "cloudflare": {
+    "name": "Cloudflare",
+    "websiteUrl": "https://www.cloudflare.com",
+    "country": "USA",
+    "founded": 2009
+  },
+  "kakao": {
+    "name": "Kakao",
+    "websiteUrl": "https://www.kakaocorp.com",
+    "country": "KOR",
+    "founded": 1995
+  },
+  "timedomain": {
+    "name": "TimeDomain (ACE Music)",
+    "websiteUrl": "https://acemusic.ai",
+    "country": "USA",
+    "founded": 2024
+  },
   "patientdesk": {
     "name": "PatientDesk AI (Spero)",
     "websiteUrl": "https://spero.audio",
