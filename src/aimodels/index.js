@@ -18,6 +18,46 @@ var models = {
     "releasedAt": "2026-12-04",
     "creatorId": "0g"
   },
+  "Aleph-Alpha/Bienenelfe-Mini-Base": {
+    "id": "Aleph-Alpha/Bienenelfe-Mini-Base",
+    "name": "Bienenelfe Mini Base",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "languages": [
+      "de",
+      "en"
+    ],
+    "creatorId": "aleph-alpha"
+  },
+  "Aleph-Alpha/Bienenelfe-Mini": {
+    "id": "Aleph-Alpha/Bienenelfe-Mini",
+    "name": "Bienenelfe Mini",
+    "extends": "Aleph-Alpha/Bienenelfe-Mini-Base",
+    "overrides": {
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "reason",
+        "fn-out"
+      ]
+    },
+    "creatorId": "aleph-alpha"
+  },
+  "Aleph-Alpha/Bienenelfe-Mini-SFT": {
+    "id": "Aleph-Alpha/Bienenelfe-Mini-SFT",
+    "name": "Bienenelfe Mini SFT",
+    "extends": "Aleph-Alpha/Bienenelfe-Mini",
+    "creatorId": "aleph-alpha"
+  },
   "Aleph-Alpha/Kolibri-1.1": {
     "id": "Aleph-Alpha/Kolibri-1.1",
     "name": "Kolibri 1.1",
@@ -7829,6 +7869,24 @@ var models = {
     },
     "creatorId": "sensetime"
   },
+  "OpenMOSS-Team/ETA0-27B": {
+    "id": "OpenMOSS-Team/ETA0-27B",
+    "name": "ETA0 27B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "shanghai-innovation-institute"
+  },
   "soketlabs/EKA-1": {
     "id": "soketlabs/EKA-1",
     "name": "EKA-1",
@@ -8543,6 +8601,64 @@ var models = {
       "maxOutput": 600
     },
     "creatorId": "timedomain"
+  },
+  "BILGEM-AI/Bilge-9B-base": {
+    "id": "BILGEM-AI/Bilge-9B-base",
+    "name": "Bilge 9B Base",
+    "license": "bilge-community-1.0",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "tr",
+      "en"
+    ],
+    "creatorId": "tubitak"
+  },
+  "BILGEM-AI/Bilge-gemma3-27b-translate": {
+    "id": "BILGEM-AI/Bilge-gemma3-27b-translate",
+    "name": "Bilge Gemma 3 27B Translate",
+    "license": "gemma",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "tr",
+      "en"
+    ],
+    "creatorId": "tubitak"
+  },
+  "BILGEM-AI/Bilge-embedding-1B": {
+    "id": "BILGEM-AI/Bilge-embedding-1B",
+    "name": "Bilge Embedding 1B",
+    "license": "bilge-community-1.0",
+    "capabilities": [
+      "txt-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": null,
+      "dimensions": 2048,
+      "embeddingType": "text",
+      "normalized": true
+    },
+    "languages": [
+      "tr"
+    ],
+    "creatorId": "tubitak"
   },
   "solar-mini-4-5": {
     "id": "solar-mini-4-5",
@@ -11654,6 +11770,18 @@ var providers = {
   }
 };
 var organizations = {
+  "shanghai-innovation-institute": {
+    "name": "Shanghai Innovation Institute (OpenMOSS)",
+    "websiteUrl": "https://openmoss.ai",
+    "country": "CHN",
+    "founded": 2024
+  },
+  "tubitak": {
+    "name": "T\xDCB\u0130TAK B\u0130LGEM",
+    "websiteUrl": "https://bilge.gov.tr",
+    "country": "TUR",
+    "founded": 1963
+  },
   "cloudflare": {
     "name": "Cloudflare",
     "websiteUrl": "https://www.cloudflare.com",
