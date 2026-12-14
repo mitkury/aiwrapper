@@ -2004,6 +2004,15 @@ var models = {
     "releasedAt": "2026-10-17",
     "creatorId": "deepseek"
   },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "extends": "deepseek-flash",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214"
+    },
+    "releasedAt": "2026-12-14",
+    "creatorId": "deepseek"
+  },
   "deepseek-flash": {
     "id": "deepseek-flash",
     "name": "DeepSeek V4.1 Flash",
@@ -2119,6 +2128,22 @@ var models = {
       "deepseek-reasoner-latest"
     ],
     "creatorId": "deepseek"
+  },
+  "eleven_voice_changer_v2": {
+    "id": "eleven_voice_changer_v2",
+    "name": "ElevenLabs Voice Changer v2",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 300,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-10",
+    "creatorId": "elevenlabs"
   },
   "s3-pro": {
     "id": "s3-pro",
@@ -2286,6 +2311,14 @@ var models = {
       "name": "Gemini 4 Neon"
     },
     "releasedAt": "2026-11-18",
+    "creatorId": "google"
+  },
+  "gemini-4-neon:batch": {
+    "id": "gemini-4-neon:batch",
+    "extends": "gemini-4-neon",
+    "overrides": {
+      "name": "Gemini 4 Neon Batch"
+    },
     "creatorId": "google"
   },
   "gemini-4-neon-cyber-permissive": {
@@ -10172,6 +10205,20 @@ var providers = {
       }
     ]
   },
+  "elevenlabs": {
+    "id": "elevenlabs",
+    "name": "ElevenLabs",
+    "apiUrl": "https://api.elevenlabs.io/v1",
+    "apiDocsUrl": "https://elevenlabs.io/docs/api-reference/speech-to-speech/convert",
+    "models": [
+      {
+        "creator": "elevenlabs",
+        "include": [
+          "eleven_voice_changer_v2"
+        ]
+      }
+    ]
+  },
   "fish-audio": {
     "id": "fish-audio",
     "name": "Fish Audio",
@@ -10246,6 +10293,7 @@ var providers = {
           "veo-3.1-fast-generate-preview",
           "veo-3.1-lite-generate-preview",
           "gemini-omni-flash-preview",
+          "gemini-4-neon:batch",
           "gemini-4-neon-cyber-permissive"
         ]
       }
@@ -10511,6 +10559,15 @@ var providers = {
     "apiDocsUrl": "https://docs.ollama.com/cloud",
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:1017"
+        }
+      },
+      {
         "creator": "aws",
         "include": [
           "amazon.ergo-1.0"
@@ -10546,6 +10603,15 @@ var providers = {
     "id": "ollama",
     "name": "Ollama",
     "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:763b-a16b-1017-mxfp8"
+        }
+      },
       {
         "creator": "recursive",
         "include": [
@@ -10769,6 +10835,7 @@ var providers = {
         "creator": "google",
         "include": [
           "gemini-4-neon",
+          "gemini-4-neon:batch",
           "gemini-decision-1",
           "gemini-4-carbon",
           "gemini-4-hydrogen",
@@ -10879,6 +10946,7 @@ var providers = {
         "include": [
           "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214",
           "deepseek-v4-pro",
           "deepseek-flash",
           "deepseek-v4-flash-vision-exp"
@@ -10887,6 +10955,7 @@ var providers = {
         "idOverrides": {
           "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek/deepseek-v4-pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek/deepseek-v4.1-flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214",
           "deepseek-flash": "deepseek/deepseek-v4.1-flash"
         }
       },
@@ -12075,6 +12144,12 @@ var organizations = {
     "websiteUrl": "https://fish.audio",
     "country": "USA",
     "founded": 2025
+  },
+  "elevenlabs": {
+    "name": "ElevenLabs",
+    "websiteUrl": "https://elevenlabs.io",
+    "country": "USA",
+    "founded": 2022
   },
   "recursive": {
     "name": "Recursive Superintelligence",
