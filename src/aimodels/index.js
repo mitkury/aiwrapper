@@ -1952,6 +1952,14 @@ var models = {
     },
     "creatorId": "decagon"
   },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Batch"
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-ai/DeepSeek-V4-Pro-0813": {
     "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
     "extends": "deepseek-v4-pro",
@@ -2144,6 +2152,55 @@ var models = {
     },
     "releasedAt": "2026-12-10",
     "creatorId": "elevenlabs"
+  },
+  "fishaudio/realtime1-mini-thinker": {
+    "id": "fishaudio/realtime1-mini-thinker",
+    "name": "Fish Audio Realtime1-Mini Thinker",
+    "license": "fish-audio-community-license-v1.1",
+    "capabilities": [
+      "chat",
+      "audio-in",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "creatorId": "fish-audio"
+  },
+  "fishaudio/realtime1-mini-atd": {
+    "id": "fishaudio/realtime1-mini-atd",
+    "name": "Fish Audio Realtime1-Mini ATD",
+    "license": "fish-audio-community-license-v1.1",
+    "capabilities": [
+      "audio-in"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "zh",
+      "fr",
+      "de",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "es"
+    ],
+    "creatorId": "fish-audio"
   },
   "s3-pro": {
     "id": "s3-pro",
@@ -4079,6 +4136,25 @@ var models = {
     },
     "creatorId": "krafton"
   },
+  "kling-4.5-preview": {
+    "id": "kling-4.5-preview",
+    "name": "Kling 4.5 Preview",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "480p",
+        "1080p"
+      ]
+    },
+    "creatorId": "kuaishou"
+  },
   "k-exaone_v2.5": {
     "id": "k-exaone_v2.5",
     "name": "K-EXAONE 2.5",
@@ -4658,6 +4734,15 @@ var models = {
     },
     "creatorId": "microsoft"
   },
+  "MiniMax-M4-Highspeed": {
+    "id": "MiniMax-M4-Highspeed",
+    "extends": "MiniMax-M4",
+    "overrides": {
+      "name": "MiniMax M4 Highspeed"
+    },
+    "releasedAt": "2026-12-14",
+    "creatorId": "minimax"
+  },
   "MiniMax-M4": {
     "id": "MiniMax-M4",
     "name": "MiniMax M4",
@@ -5199,6 +5284,25 @@ var models = {
       "mistral-medium-2025"
     ],
     "creatorId": "mistral"
+  },
+  "drex-max-v2": {
+    "id": "drex-max-v2",
+    "name": "Drex Max v2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-12-11",
+    "aliases": [
+      "drex-latest"
+    ],
+    "creatorId": "nace-ai"
   },
   "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B": {
     "id": "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B",
@@ -7847,6 +7951,26 @@ var models = {
     },
     "creatorId": "scaledown"
   },
+  "sensenova-6.9-flash": {
+    "id": "sensenova-6.9-flash",
+    "name": "SenseNova 6.9 Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": 393216
+    },
+    "creatorId": "sensetime"
+  },
   "sensenova/SenseNova-Realita-V1.0": {
     "id": "sensenova/SenseNova-Realita-V1.0",
     "name": "SenseNova Realita V1.0",
@@ -7937,6 +8061,36 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "soket"
+  },
+  "stepaudio-3-tts": {
+    "id": "stepaudio-3-tts",
+    "name": "StepAudio 3 TTS",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "character",
+      "total": 1e3,
+      "maxOutput": null
+    },
+    "creatorId": "stepfun"
+  },
+  "stepaudio-3-asr-max": {
+    "id": "stepaudio-3-asr-max",
+    "name": "StepAudio 3 ASR Max",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "stepfun"
   },
   "step-5": {
     "id": "step-5",
@@ -9766,10 +9920,14 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4-Pro-0813"
+          "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
-          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
+          "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4.1-flash-1214"
         }
       }
     ]
@@ -10083,6 +10241,15 @@ var providers = {
     "apiDocsUrl": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "@cf/deepseek-ai/deepseek-v4.1-flash-1214"
+        }
+      },
+      {
         "creator": "cloudflare",
         "include": [
           "@cf/cloudflare/clef-2"
@@ -10178,6 +10345,12 @@ var providers = {
     "apiDocsUrl": "https://deepinfra.com/inclusionAI/LingSante-3.1-air-VL/api",
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ]
+      },
+      {
         "creator": "antgroup",
         "include": [
           "inclusionAI/LingSante-3.1-air-VL",
@@ -10219,12 +10392,39 @@ var providers = {
       }
     ]
   },
+  "fireworks-ai": {
+    "id": "fireworks-ai",
+    "name": "Fireworks AI",
+    "apiUrl": "https://api.fireworks.ai/inference/v1",
+    "apiDocsUrl": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1214",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+        }
+      }
+    ]
+  },
   "fish-audio": {
     "id": "fish-audio",
     "name": "Fish Audio",
     "apiUrl": "https://api.fish.audio/v1",
     "apiDocsUrl": "https://docs.fish.audio/api-reference/introduction",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "fish-audio",
+        "include": [
+          "s3-pro",
+          "transcribe-2-pro",
+          "transcribe-stream-2"
+        ]
+      }
+    ]
   },
   "google-enterprise": {
     "id": "google-enterprise",
@@ -10269,6 +10469,7 @@ var providers = {
         "exclude": [
           "google/embeddinggemma-2",
           "gemini-3-pro-preview",
+          "gemini-4-argon",
           "gemini-3.1-flash-lite-preview",
           "gemini-omni-1.1-flash",
           "gemini-2.5-pro",
@@ -10334,6 +10535,12 @@ var providers = {
     "apiDocsUrl": "https://huggingface.co/docs/inference-providers/routing",
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ]
+      },
+      {
         "creator": "qwen",
         "include": [
           "Qwen/Qwen3.8-27B"
@@ -10355,6 +10562,20 @@ var providers = {
           "kimi-k3",
           "kimi-k2.7-code",
           "kimi-k2.6"
+        ]
+      }
+    ]
+  },
+  "kling-ai": {
+    "id": "kling-ai",
+    "name": "Kling AI",
+    "apiUrl": "https://api-singapore.klingai.com",
+    "apiDocsUrl": "https://docs.qingque.cn/d/home/eZQBGBxcjuYxcvVEF5y4g768H?identityId=2W41rGHryho",
+    "models": [
+      {
+        "creator": "kuaishou",
+        "include": [
+          "kling-4.5-preview"
         ]
       }
     ]
@@ -10425,10 +10646,12 @@ var providers = {
         "include": [
           "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
           "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4.1-flash-1214",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": "deepseek-v4.1-flash-1017-ultrafast",
           "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek-v4-pro-0813"
         }
@@ -10477,7 +10700,22 @@ var providers = {
     "name": "MiniMax",
     "apiUrl": "https://api.minimax.io/v1",
     "apiDocsUrl": "https://platform.minimax.io/docs/api-reference/api-overview",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "minimax",
+        "include": "all"
+      },
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "DeepSeek-Flash"
+        }
+      }
+    ]
   },
   "mistral": {
     "id": "mistral",
@@ -10512,6 +10750,37 @@ var providers = {
         "idOverrides": {
           "glm-5.3": "zai-glm-5-3",
           "glm-5.3-flash": "zai-glm-5-3-flash"
+        }
+      }
+    ]
+  },
+  "nace-ai": {
+    "id": "nace-ai",
+    "name": "Nace.AI Drex",
+    "apiUrl": "https://console.nace.ai/v1",
+    "apiDocsUrl": "https://console.nace.ai/docs/drex/reference/models",
+    "models": [
+      {
+        "creator": "nace-ai",
+        "include": [
+          "drex-max-v2"
+        ]
+      }
+    ]
+  },
+  "novita": {
+    "id": "novita",
+    "name": "Novita AI",
+    "apiUrl": "https://api.novita.ai/openai",
+    "apiDocsUrl": "https://blogs.novita.ai/deepseek-v4-1-flash-1214-on-novita-ai/",
+    "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214"
         }
       }
     ]
@@ -10561,10 +10830,12 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:1017"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4.1-flash:1214"
         }
       },
       {
@@ -10606,10 +10877,12 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:763b-a16b-1017-mxfp8"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek-v4.1-flash:763b-a16b-1017-mxfp8",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4.1-flash:763b-a16b-1214-mxfp8"
         }
       },
       {
@@ -10716,6 +10989,15 @@ var providers = {
     "apiDocsUrl": "https://openrouter.ai/docs/api",
     "pricing": {},
     "models": [
+      {
+        "creator": "nace-ai",
+        "include": [
+          "drex-max-v2"
+        ],
+        "idOverrides": {
+          "drex-max-v2": "nace-ai/drex-max-v2"
+        }
+      },
       {
         "creator": "cloudflare",
         "include": [
@@ -10947,6 +11229,7 @@ var providers = {
           "deepseek-ai/DeepSeek-V4-Pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch",
           "deepseek-v4-pro",
           "deepseek-flash",
           "deepseek-v4-flash-vision-exp"
@@ -10956,6 +11239,7 @@ var providers = {
           "deepseek-ai/DeepSeek-V4-Pro-0813": "deepseek/deepseek-v4-pro-0813",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek/deepseek-v4.1-flash-1017",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch": "deepseek/deepseek-v4.1-flash-1214:batch",
           "deepseek-flash": "deepseek/deepseek-v4.1-flash"
         }
       },
@@ -10965,15 +11249,13 @@ var providers = {
           "Ling-3.2-flash",
           "lingdt-decision-fast-1.0",
           "inclusionAI/LingSante-3.1-air-VL",
-          "Ling-3.1-flash",
-          "Ling-3.0-flash-VL"
+          "Ling-3.1-flash"
         ],
         "idOverrides": {
           "Ling-3.2-flash": "inclusionai/ling-3.2-flash",
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
-          "Ling-3.1-flash": "inclusionai/ling-3.1-flash",
-          "Ling-3.0-flash-VL": "inclusionai/ling-3.0-flash-vl"
+          "Ling-3.1-flash": "inclusionai/ling-3.1-flash"
         }
       },
       {
@@ -11136,7 +11418,9 @@ var providers = {
       {
         "creator": "stepfun",
         "include": [
-          "step-5"
+          "step-5",
+          "stepaudio-3-asr-max",
+          "stepaudio-3-tts"
         ],
         "idPrefix": "stepfun/"
       },
@@ -11278,6 +11562,21 @@ var providers = {
       }
     ]
   },
+  "qiniu": {
+    "id": "qiniu",
+    "name": "Qiniu AI",
+    "apiUrl": "https://api.qnaigc.com/v1",
+    "apiDocsUrl": "https://www.qiniu.com/ai/model/sensenova/sensenova-6.9-flash",
+    "models": [
+      {
+        "creator": "sensetime",
+        "include": [
+          "sensenova-6.9-flash"
+        ],
+        "idPrefix": "sensenova/"
+      }
+    ]
+  },
   "qwen-cloud": {
     "id": "qwen-cloud",
     "name": "QwenCloud",
@@ -11394,6 +11693,20 @@ var providers = {
     "apiUrl": "https://api.scaledown.ai/v1",
     "apiDocsUrl": "https://docs.scaledown.ai/api-reference/toolcall",
     "pricing": {}
+  },
+  "sensetime": {
+    "id": "sensetime",
+    "name": "SenseTime Token Plan",
+    "apiUrl": "https://token.sensetime.com/api/v1",
+    "apiDocsUrl": "https://token.sensetime.com/docs/guides/llm/overview",
+    "models": [
+      {
+        "creator": "sensetime",
+        "include": [
+          "sensenova-6.9-flash"
+        ]
+      }
+    ]
   },
   "spero": {
     "id": "spero",
@@ -11605,6 +11918,15 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214"
+        }
+      },
       {
         "creator": "openai",
         "include": [
@@ -12300,6 +12622,18 @@ var organizations = {
     "websiteUrl": "https://www.shlab.org.cn",
     "country": "CHN",
     "founded": 2020
+  },
+  "nace-ai": {
+    "name": "Nace.AI",
+    "websiteUrl": "https://www.nace.ai",
+    "country": "USA",
+    "founded": 2024
+  },
+  "kuaishou": {
+    "name": "Kuaishou Technology",
+    "websiteUrl": "https://www.kuaishou.com",
+    "country": "CHN",
+    "founded": 2011
   }
 };
 
