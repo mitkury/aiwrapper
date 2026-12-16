@@ -2253,6 +2253,33 @@ var models = {
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
   },
+  "lyria-4": {
+    "id": "lyria-4",
+    "name": "Lyria 4",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "txt-out",
+      "audio-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 65536
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "google"
+  },
+  "gemini-decision-2": {
+    "id": "gemini-decision-2",
+    "extends": "gemini-decision-1",
+    "overrides": {
+      "name": "Gemini Decision 2"
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "google"
+  },
   "gemini-transcribe-1": {
     "id": "gemini-transcribe-1",
     "name": "Gemini Transcribe 1",
@@ -4174,6 +4201,21 @@ var models = {
     "releasedAt": "2026-11-09",
     "creatorId": "lgai"
   },
+  "d1.3": {
+    "id": "d1.3",
+    "name": "d1.3",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 0
+    },
+    "creatorId": "liquid"
+  },
   "d1.3-ultra": {
     "id": "d1.3-ultra",
     "extends": "d1.2-ultra",
@@ -4235,6 +4277,25 @@ var models = {
     },
     "releasedAt": "2026-10-27",
     "creatorId": "liquid"
+  },
+  "juice-1": {
+    "id": "juice-1",
+    "name": "Juice 1",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32e3,
+      "maxOutput": 28800
+    },
+    "aliases": [
+      "juice-latest"
+    ],
+    "creatorId": "magicpath"
   },
   "meituan-longcat/LongCat-Video-Avatar-1.6": {
     "id": "meituan-longcat/LongCat-Video-Avatar-1.6",
@@ -5303,6 +5364,45 @@ var models = {
       "drex-latest"
     ],
     "creatorId": "nace-ai"
+  },
+  "nvidia/nemotron-3.5-decision-8b": {
+    "id": "nvidia/nemotron-3.5-decision-8b",
+    "name": "NVIDIA Nemotron 3.5 Decision 8B",
+    "license": "openmdw-1.1",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "nvidia"
+  },
+  "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16": {
+    "id": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+    "extends": "nvidia/nemotron-3.5-decision-8b",
+    "overrides": {
+      "name": "NVIDIA Nemotron 3.5 Decision 8B BF16"
+    },
+    "creatorId": "nvidia"
+  },
+  "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4": {
+    "id": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4",
+    "extends": "nvidia/nemotron-3.5-decision-8b",
+    "overrides": {
+      "name": "NVIDIA Nemotron 3.5 Decision 8B NVFP4"
+    },
+    "creatorId": "nvidia"
+  },
+  "nvidia/nemotron-3.5-decision-8b:free": {
+    "id": "nvidia/nemotron-3.5-decision-8b:free",
+    "extends": "nvidia/nemotron-3.5-decision-8b",
+    "overrides": {
+      "name": "NVIDIA Nemotron 3.5 Decision 8B Free"
+    },
+    "creatorId": "nvidia"
   },
   "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B": {
     "id": "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B",
@@ -7711,6 +7811,25 @@ var models = {
     },
     "creatorId": "recursive"
   },
+  "fugu-max-v2.0": {
+    "id": "fugu-max-v2.0",
+    "name": "Fugu Max v2",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "sakana"
+  },
   "salesforce-sovereign-intelligence/SOV-Omni-1-Mini": {
     "id": "salesforce-sovereign-intelligence/SOV-Omni-1-Mini",
     "name": "SOV-Omni-1-Mini",
@@ -7931,6 +8050,23 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "sber"
+  },
+  "toolcall-fast": {
+    "id": "toolcall-fast",
+    "extends": "toolcall",
+    "overrides": {
+      "name": "ScaleDown Toolcall Fast",
+      "capabilities": [
+        "txt-in",
+        "fn-out"
+      ],
+      "context": {
+        "type": "token",
+        "total": 1e5,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "scaledown"
   },
   "toolcall": {
     "id": "toolcall",
@@ -10088,6 +10224,12 @@ var providers = {
         ]
       },
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ]
+      },
+      {
         "creator": "zai",
         "include": [
           "glm-5.4"
@@ -10338,6 +10480,20 @@ var providers = {
       }
     ]
   },
+  "deepinfra-decisions": {
+    "id": "deepinfra-decisions",
+    "name": "DeepInfra Decisions",
+    "apiUrl": "https://api.deepinfra.com/v1",
+    "apiDocsUrl": "https://deepinfra.com/blog/nvidia-nemotron-3-5-decision-release",
+    "models": [
+      {
+        "creator": "nvidia",
+        "include": [
+          "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"
+        ]
+      }
+    ]
+  },
   "deepinfra": {
     "id": "deepinfra",
     "name": "DeepInfra",
@@ -10445,7 +10601,8 @@ var providers = {
           "gemini-4-neon-cyber-permissive",
           "gemini-nano-banana-3",
           "gemini-transcribe-1",
-          "gemini-transcribe-live-1"
+          "gemini-transcribe-live-1",
+          "gemini-decision-2"
         ]
       },
       {
@@ -10548,6 +10705,20 @@ var providers = {
       }
     ]
   },
+  "juice": {
+    "id": "juice",
+    "name": "Juice",
+    "apiUrl": "https://api.tryjuice.ai/v1",
+    "apiDocsUrl": "https://tryjuice.ai/platform/docs/generations",
+    "models": [
+      {
+        "creator": "magicpath",
+        "include": [
+          "juice-1"
+        ]
+      }
+    ]
+  },
   "kimi": {
     "id": "kimi",
     "name": "Moonshot AI",
@@ -10629,6 +10800,7 @@ var providers = {
         "include": "all",
         "exclude": [
           "d1.3-ultra",
+          "d1.3",
           "d1.2",
           "d1.2-ultra"
         ]
@@ -10796,6 +10968,9 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+          "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4",
+          "nvidia/nemotron-3.5-decision-8b:free",
           "nvidia/Nemotron-Labs-Agent-Context-Aware-Rerank-4B",
           "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
           "nvidia/nemotron-3.5-rerank-1b",
@@ -10990,6 +11165,15 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "magicpath",
+        "include": [
+          "juice-1"
+        ],
+        "idOverrides": {
+          "juice-1": "juice/juice-1"
+        }
+      },
+      {
         "creator": "nace-ai",
         "include": [
           "drex-max-v2"
@@ -11119,6 +11303,8 @@ var providers = {
           "gemini-4-neon",
           "gemini-4-neon:batch",
           "gemini-decision-1",
+          "gemini-decision-2",
+          "lyria-4",
           "gemini-4-carbon",
           "gemini-4-hydrogen",
           "gemini-omni-1.2-flash",
@@ -11174,7 +11360,6 @@ var providers = {
         "idPrefix": "meta/",
         "idOverrides": {
           "meta-models/Muse-Glimmer-30B": "meta/muse-glimmer-30b",
-          "muse-ember-1.1": "meta/muse-ember-1.1:free",
           "muse-ember-1.0": "meta/muse-ember",
           "muse-wonder-1.0": "meta/muse-wonder",
           "meta-models/Muse-Spark-Open-816B-A42B": "meta/muse-spark-open",
@@ -11184,6 +11369,8 @@ var providers = {
       {
         "creator": "nvidia",
         "include": [
+          "nvidia/nemotron-3.5-decision-8b",
+          "nvidia/nemotron-3.5-decision-8b:free",
           "nvidia/nemotron-3.5-super-vl-120b-a12b",
           "nvidia/nemotron-3.5-lightning-30b-a3b",
           "nvidia/nemotron-3-ultra-550b-a55b",
@@ -11202,6 +11389,7 @@ var providers = {
         "include": [
           "qwen4-max",
           "qwen4-35b-a3b",
+          "Qwen/Qwen3.8-Flash-Next",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
           "qwen-audio-3.1-tts-next",
@@ -11220,6 +11408,7 @@ var providers = {
           "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice": "qwen/qwen3-tts-1.7b",
           "Qwen/Qwen3.6-35B-A3B": "qwen/qwen3.6-35b-a3b",
           "Qwen/Qwen3.8-27B": "qwen/qwen3.8-27b",
+          "Qwen/Qwen3.8-Flash-Next": "qwen/qwen3.8-flash-next",
           "Qwen/Qwen3.8-2.4T-A95B": "qwen/qwen3.8-2.4t-a95b"
         }
       },
@@ -11262,12 +11451,14 @@ var providers = {
         "creator": "liquid",
         "include": [
           "d1.3-ultra",
+          "d1.3",
           "d1.2",
           "lfm3-1.7b"
         ],
         "idOverrides": {
           "lfm3-1.7b": "liquid/lfm-3-1.7b",
           "d1.3-ultra": "liquid/d1.3-ultra",
+          "d1.3": "liquid/d1.3",
           "d1.2": "liquid/d1.2"
         }
       },
@@ -11296,10 +11487,12 @@ var providers = {
       {
         "creator": "scaledown",
         "include": [
-          "toolcall"
+          "toolcall",
+          "toolcall-fast"
         ],
         "idOverrides": {
-          "toolcall": "scaledown/toolcall:free"
+          "toolcall": "scaledown/toolcall:free",
+          "toolcall-fast": "scaledown/toolcall-fast:free"
         }
       },
       {
@@ -11671,6 +11864,20 @@ var providers = {
       }
     ]
   },
+  "sakana": {
+    "id": "sakana",
+    "name": "Sakana AI",
+    "apiUrl": "https://api.sakana.ai/v1",
+    "apiDocsUrl": "https://console.sakana.ai/get-started",
+    "models": [
+      {
+        "creator": "sakana",
+        "include": [
+          "fugu-max-v2.0"
+        ]
+      }
+    ]
+  },
   "sarvam": {
     "id": "sarvam",
     "name": "Sarvam AI",
@@ -11692,7 +11899,15 @@ var providers = {
     "name": "ScaleDown",
     "apiUrl": "https://api.scaledown.ai/v1",
     "apiDocsUrl": "https://docs.scaledown.ai/api-reference/toolcall",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "scaledown",
+        "include": [
+          "toolcall"
+        ]
+      }
+    ]
   },
   "sensetime": {
     "id": "sensetime",
@@ -11865,7 +12080,8 @@ var providers = {
         "include": [
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ]
       },
       {
@@ -12634,6 +12850,18 @@ var organizations = {
     "websiteUrl": "https://www.kuaishou.com",
     "country": "CHN",
     "founded": 2011
+  },
+  "sakana": {
+    "name": "Sakana AI",
+    "websiteUrl": "https://sakana.ai",
+    "country": "JPN",
+    "founded": 2023
+  },
+  "magicpath": {
+    "name": "MagicPath",
+    "websiteUrl": "https://www.magicpath.ai",
+    "country": "USA",
+    "founded": 2025
   }
 };
 
