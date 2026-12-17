@@ -1262,6 +1262,36 @@ var models = {
     "releasedAt": "2026-12-03",
     "creatorId": "black-forest-labs"
   },
+  "doubao-seed-2-2-turbo-261215": {
+    "id": "doubao-seed-2-2-turbo-261215",
+    "name": "Seed 2.2 Turbo",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "txt-out",
+      "json-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 262144
+    },
+    "creatorId": "bytedance"
+  },
+  "coze-2-2-turbo-261215": {
+    "id": "coze-2-2-turbo-261215",
+    "extends": "doubao-seed-2-2-turbo-261215",
+    "overrides": {
+      "name": "Coze 2.2 Turbo"
+    },
+    "creatorId": "bytedance"
+  },
   "doubao-seed-audio-1-5-261128": {
     "id": "doubao-seed-audio-1-5-261128",
     "name": "Seed Audio 1.5",
@@ -1366,6 +1396,15 @@ var models = {
     },
     "releasedAt": "2026-12-11",
     "creatorId": "cloudflare"
+  },
+  "parse-v5.1": {
+    "id": "parse-v5.1",
+    "extends": "parse-v5.0",
+    "overrides": {
+      "name": "Cohere Parse 5.1"
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "cohere"
   },
   "cohere-transcribe-2.0": {
     "id": "cohere-transcribe-2.0",
@@ -2252,6 +2291,49 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "gemini-live-1": {
+    "id": "gemini-live-1",
+    "name": "Gemini Live 1",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "audio-out",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": 65536
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "google"
+  },
+  "gemini-live-duplex-1": {
+    "id": "gemini-live-duplex-1",
+    "name": "Gemini Live Duplex 1",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "video-in",
+      "audio-out",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "google"
   },
   "lyria-4": {
     "id": "lyria-4",
@@ -4182,6 +4264,35 @@ var models = {
     },
     "creatorId": "kuaishou"
   },
+  "raven-1": {
+    "id": "raven-1",
+    "name": "Raven 1",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 5e6,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "langchain"
+  },
+  "levanto/sage2": {
+    "id": "levanto/sage2",
+    "name": "Sage 2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": 0
+    },
+    "creatorId": "levanto"
+  },
   "k-exaone_v2.5": {
     "id": "k-exaone_v2.5",
     "name": "K-EXAONE 2.5",
@@ -4354,6 +4465,41 @@ var models = {
     },
     "creatorId": "meituan"
   },
+  "muse-image-2.0": {
+    "id": "muse-image-2.0",
+    "name": "Muse Image 2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 10,
+      "sizes": []
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "meta"
+  },
+  "muse-video-2.0": {
+    "id": "muse-video-2.0",
+    "name": "Muse Video 2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "meta"
+  },
   "muse-ember-1.1": {
     "id": "muse-ember-1.1",
     "name": "Muse Ember 1.1",
@@ -4445,9 +4591,6 @@ var models = {
       "total": 1048576,
       "maxOutput": null
     },
-    "aliases": [
-      "muse-spark-1.3-contributor"
-    ],
     "releasedAt": "2026-09-02",
     "creatorId": "meta"
   },
@@ -4509,10 +4652,7 @@ var models = {
     "id": "muse-spark-1.2",
     "extends": "muse-spark-1.1",
     "overrides": {
-      "name": "Muse Spark 1.2",
-      "aliases": [
-        "muse-spark-1.2-contributor"
-      ]
+      "name": "Muse Spark 1.2"
     },
     "creatorId": "meta"
   },
@@ -6809,6 +6949,44 @@ var models = {
     },
     "creatorId": "patientdesk"
   },
+  "guardian-1-decider": {
+    "id": "guardian-1-decider",
+    "name": "Guardian 1 Decider",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "aliases": [
+      "guardian-decider-latest",
+      "perplexity/guardian-1-decider",
+      "perplexity/guardian-decider-latest"
+    ],
+    "releasedAt": "2026-12-16",
+    "creatorId": "perplexity"
+  },
+  "perplexity/hydra-1-flash": {
+    "id": "perplexity/hydra-1-flash",
+    "name": "Perplexity Hydra 1 Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 32768
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "perplexity"
+  },
   "pplx-decider-v1.3": {
     "id": "pplx-decider-v1.3",
     "name": "Perplexity Decider v1.3",
@@ -7865,6 +8043,57 @@ var models = {
     },
     "creatorId": "salesforce"
   },
+  "Sandflow/dust-research-v1-9b": {
+    "id": "Sandflow/dust-research-v1-9b",
+    "name": "Dust 9B",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "sandflow"
+  },
+  "Sandflow/dust-research-v1-4b": {
+    "id": "Sandflow/dust-research-v1-4b",
+    "name": "Dust 4B",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "sandflow"
+  },
+  "Sandflow/dust-research-v1-2b": {
+    "id": "Sandflow/dust-research-v1-2b",
+    "name": "Dust 2B",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-15",
+    "creatorId": "sandflow"
+  },
   "sarvam-105b": {
     "id": "sarvam-105b",
     "name": "Sarvam 105B",
@@ -8441,6 +8670,21 @@ var models = {
     },
     "creatorId": "t-tech"
   },
+  "hy-image-v3.5": {
+    "id": "hy-image-v3.5",
+    "name": "Hy Image 3.5",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 60,
+      "sizes": []
+    },
+    "creatorId": "tencent"
+  },
   "tencent/WeMM-Embedding-Omni-0.9B": {
     "id": "tencent/WeMM-Embedding-Omni-0.9B",
     "name": "WeMM-Embedding-Omni 0.9B",
@@ -8982,6 +9226,25 @@ var models = {
       "tr"
     ],
     "creatorId": "tubitak"
+  },
+  "jev-1.16.0": {
+    "id": "jev-1.16.0",
+    "name": "Jev 1.16",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "aliases": [
+      "jev-preview"
+    ],
+    "releasedAt": "2026-12-16",
+    "creatorId": "typesafe"
   },
   "solar-mini-4-5": {
     "id": "solar-mini-4-5",
@@ -10855,6 +11118,8 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-image-2.0",
+          "muse-video-2.0",
           "muse-ember-1.1",
           "muse-ember-1.0",
           "muse-wonder-1.0",
@@ -10936,6 +11201,20 @@ var providers = {
         "creator": "nace-ai",
         "include": [
           "drex-max-v2"
+        ]
+      }
+    ]
+  },
+  "near-ai": {
+    "id": "near-ai",
+    "name": "NEAR AI Cloud",
+    "apiUrl": "https://cloud-api.near.ai/v1",
+    "apiDocsUrl": "https://near.ai/models/levanto/sage2",
+    "models": [
+      {
+        "creator": "levanto",
+        "include": [
+          "levanto/sage2"
         ]
       }
     ]
@@ -11165,6 +11444,30 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "levanto",
+        "include": [
+          "levanto/sage2"
+        ]
+      },
+      {
+        "creator": "typesafe",
+        "include": [
+          "jev-1.16.0"
+        ],
+        "idOverrides": {
+          "jev-1.16.0": "typesafe/jev-1.16"
+        }
+      },
+      {
+        "creator": "langchain",
+        "include": [
+          "raven-1"
+        ],
+        "idOverrides": {
+          "raven-1": "langchain/raven-1:free"
+        }
+      },
+      {
         "creator": "magicpath",
         "include": [
           "juice-1"
@@ -11347,6 +11650,8 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-image-2.0",
+          "muse-video-2.0",
           "meta-models/Muse-Spark-Open-816B-A42B",
           "muse-ember-1.1",
           "muse-ember-1.0",
@@ -11360,6 +11665,8 @@ var providers = {
         "idPrefix": "meta/",
         "idOverrides": {
           "meta-models/Muse-Glimmer-30B": "meta/muse-glimmer-30b",
+          "muse-image-2.0": "meta/muse-image-2",
+          "muse-video-2.0": "meta/muse-video-2",
           "muse-ember-1.0": "meta/muse-ember",
           "muse-wonder-1.0": "meta/muse-wonder",
           "meta-models/Muse-Spark-Open-816B-A42B": "meta/muse-spark-open",
@@ -11389,7 +11696,6 @@ var providers = {
         "include": [
           "qwen4-max",
           "qwen4-35b-a3b",
-          "Qwen/Qwen3.8-Flash-Next",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
           "qwen-audio-3.1-tts-next",
@@ -11408,7 +11714,6 @@ var providers = {
           "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice": "qwen/qwen3-tts-1.7b",
           "Qwen/Qwen3.6-35B-A3B": "qwen/qwen3.6-35b-a3b",
           "Qwen/Qwen3.8-27B": "qwen/qwen3.8-27b",
-          "Qwen/Qwen3.8-Flash-Next": "qwen/qwen3.8-flash-next",
           "Qwen/Qwen3.8-2.4T-A95B": "qwen/qwen3.8-2.4t-a95b"
         }
       },
@@ -11697,12 +12002,14 @@ var providers = {
       {
         "creator": "perplexity",
         "include": [
+          "guardian-1-decider",
           "pplx-decider-v1.3",
           "pplx-decider-flash-v1.3",
           "perplexity-ai/pplx-embed-v2-context-9b",
           "perplexity-ai/pplx-embed-v2-context-0.6b"
         ],
         "idOverrides": {
+          "guardian-1-decider": "perplexity/guardian-1-decider",
           "pplx-decider-v1.3": "perplexity/pplx-decider-v1.3:free",
           "pplx-decider-flash-v1.3": "perplexity/pplx-decider-flash-v1.3:free",
           "perplexity-ai/pplx-embed-v2-context-9b": "perplexity/pplx-embed-v2-context-9b",
@@ -11740,6 +12047,29 @@ var providers = {
     "apiDocsUrl": "https://docs.oracle.com/en-us/iaas/Content/generative-ai/overview.htm",
     "pricing": {}
   },
+  "perplexity-orchestrator": {
+    "id": "perplexity-orchestrator",
+    "name": "Perplexity Orchestrator",
+    "apiUrl": "https://api.perplexity.ai/orchestrator/v1",
+    "apiDocsUrl": "https://docs.perplexity.ai/docs/orchestrator/models",
+    "models": [
+      {
+        "creator": "perplexity",
+        "include": [
+          "perplexity/hydra-1-flash"
+        ]
+      },
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "perplexity/deepseek-v4.1-flash-1214"
+        }
+      }
+    ]
+  },
   "perplexity": {
     "id": "perplexity",
     "name": "Perplexity",
@@ -11749,6 +12079,8 @@ var providers = {
       {
         "creator": "perplexity",
         "include": [
+          "guardian-1-decider",
+          "perplexity/hydra-1-flash",
           "pplx-decider-v1.3",
           "pplx-decider-flash-v1.3"
         ]
@@ -12112,6 +12444,20 @@ var providers = {
       }
     ]
   },
+  "typesafe": {
+    "id": "typesafe",
+    "name": "TypeSafe AI",
+    "apiUrl": "https://api.typesafe.ai/v1",
+    "apiDocsUrl": "https://docs.typesafe.ai/models",
+    "models": [
+      {
+        "creator": "typesafe",
+        "include": [
+          "jev-1.16.0"
+        ]
+      }
+    ]
+  },
   "upstage": {
     "id": "upstage",
     "name": "Upstage",
@@ -12134,6 +12480,13 @@ var providers = {
     "apiUrl": "https://ai-gateway.vercel.sh/v1",
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
+      {
+        "creator": "typesafe",
+        "include": [
+          "jev-1.16.0"
+        ],
+        "idPrefix": "typesafe-ai/"
+      },
       {
         "creator": "deepseek",
         "include": [
@@ -12171,6 +12524,8 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-image-2.0",
+          "muse-video-2.0",
           "muse-ember-1.1"
         ],
         "idPrefix": "meta/"
@@ -12291,6 +12646,8 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-2-2-turbo-261215",
+          "coze-2-2-turbo-261215",
           "doubao-seed-audio-1-5-261128",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
@@ -12377,6 +12734,30 @@ var providers = {
   }
 };
 var organizations = {
+  "levanto": {
+    "name": "Levanto Labs",
+    "websiteUrl": "https://levanto.ai",
+    "country": "USA",
+    "founded": 2026
+  },
+  "typesafe": {
+    "name": "TypeSafe AI",
+    "websiteUrl": "https://typesafe.ai",
+    "country": "USA",
+    "founded": 2024
+  },
+  "langchain": {
+    "name": "LangChain",
+    "websiteUrl": "https://www.langchain.com",
+    "country": "USA",
+    "founded": 2023
+  },
+  "sandflow": {
+    "name": "Sandflow",
+    "websiteUrl": "https://sandflow.ai",
+    "country": "FRA",
+    "founded": 2023
+  },
   "shanghai-innovation-institute": {
     "name": "Shanghai Innovation Institute (OpenMOSS)",
     "websiteUrl": "https://openmoss.ai",
