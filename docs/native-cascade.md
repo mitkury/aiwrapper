@@ -93,10 +93,10 @@ waiting for a playback acknowledgement or tool result. The next turn can still u
 the earlier input and completed tool results.
 The microphone button mutes or unmutes capture. Muting also asks Flux to finish the active turn.
 **Finish speaking manually** in Session events requests a provider turn boundary. **End session** stops
-capture, playback, and the native process. Camera input is opt-in: a JPEG up to
-640 pixels wide is sampled once per second. Choose latest-frame-only or bounded
-recent history (up to 12 frames per turn). The library defaults to latest-only;
-the playground defaults to recent history. Select a vision-capable language model.
+capture, playback, and the native process. On the Cascade page, enable video to capture 640-pixel-wide JPEGs.
+Choose 0.5, 1 or 2 fps and either the latest frame or recent history (2–12 frames
+per request). The library defaults to latest-only. The playground defaults to
+1 fps and up to 12 recent frames. Select a vision-capable language model.
 See [camera context and the 3D simulator](native-vision.md) for selection, retention
 and exact request-frame inspection.
 

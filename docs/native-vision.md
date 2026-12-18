@@ -25,7 +25,10 @@ independent test. The suggested questions fill the message field for editing.
 1. Open **Session settings** to choose a vision-capable model and speech
    output. **Recent history** is selected by default; choose **Latest frame
    only** for comparison. Keys stay in the server's `.env`.
-2. Press **Start session**. The simulator sends the rendered view once per second.
+2. Click the frame settings shortcut above the room to change capture rate
+   (0.5, 1 or 2 fps), selection and the maximum frames per request. These
+   settings apply when you start a session and reset on reload.
+   Press **Start session**. The simulator captures one frame per second by default.
    Capture continues during assistant speech. Nothing is sent before connecting.
 3. Use W/A/S/D to move, hold Shift to run and drag to look. Focus the view
    to use the arrow keys. Tap or hold the movement buttons on touchscreens.
@@ -35,7 +38,11 @@ independent test. The suggested questions fill the message field for editing.
    **Mic on** off before starting if you want typed input only. The simulated
    camera needs no webcam permission. Speech input uses
    Deepgram; typed input does not need a transcription key.
-5. Expand **Turn timeline** below the conversation to review response timing
+5. Check the **Model input** strip above the room for the latest request.
+   It shows the selected frames in order, session timestamps and the size of
+   their base64 data, excluding text and JSON. Click a frame to enlarge it.
+   **Offline preview** shows the selection without contacting a provider.
+6. Expand **Turn timeline** below the conversation to review response timing
    alongside the selected frames. **Frames sent to the model** provides the
    dedicated image inspector. It displays the exact images attached to each Rust request, with IDs, capture times, selection counts and evictions.
    **End session** stops capture but retains the review. Starting again clears it.
@@ -69,13 +76,17 @@ Cascade requests.
 
 The library defaults to `CameraContext::Latest` for compatibility. The playground
 selects `Recent` by default. Capture frequency and selected-image count are
-separate settings: the current browser captures one 640-pixel-wide JPEG per second.
+separate settings. The browser captures 640-pixel-wide JPEGs, including an
+immediate capture on a space change. Set `CascadeConfig::camera_frame_limit`
+to 1–12 in Rust (default 12). The playground offers 2–12 for recent history
+and a separate latest-only option.
 
 At each committed turn, `Recent` considers frames received since the previous
 turn, within the retention window:
 
-- With at most 12 candidates, include all, subject to the byte budget.
-- Otherwise, reserve up to six frames from the last six seconds. Include the
+- Include all candidates up to the configured limit, subject to the byte budget.
+- Otherwise, reserve up to half the slots (rounded down) for frames from
+  the last six seconds. At the default limit this means six frames. Include the
   latest available frame even if capture has paused.
 - Fill remaining slots with frames nearest evenly spaced timestamps across the
   remaining interval. Selection uses timestamps, not array positions. Return
@@ -87,7 +98,7 @@ turn, within the retention window:
 | --- | --- |
 | Five minutes, 300 frames, 32 MiB encoded image data | Evict oldest buffered frames when any limit is reached |
 | 2 MiB encoded data per image | Reject oversized input |
-| 12 selected images, 4 MiB encoded image data per request | Prefer newer selected frames when the byte budget is exhausted |
+| Up to 12 selected images, 4 MiB encoded image data per request | Prefer newer selected frames when the byte budget is exhausted |
 | 8 inspected requests, 16 MiB image data in the browser | Remove oldest inspected requests and display a removed-request count |
 
 These budgets are starting points for experiments, not measured optima. Large

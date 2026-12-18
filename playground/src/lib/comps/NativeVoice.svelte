@@ -22,6 +22,7 @@
 	import { spaces } from '$lib/simulator/spaces';
 
 	import RoomSimulator from './RoomSimulator.svelte';
+	import FrameStrip from './FrameStrip.svelte';
 	import FrameReview from './FrameReview.svelte';
 	import TurnTimelineView from './TurnTimeline.svelte';
 	import {
@@ -107,6 +108,17 @@
 	});
 	const camera = $derived(cameraSource !== 'off');
 	let cameraContext = $state('recent');
+	let frameLimit = $state(12);
+	let fps = $state(1);
+	let frameSettings: HTMLDivElement;
+	let sessionOffline = $state(false);
+	const captureRate = $derived(live ? 1 : fps);
+	async function showFrameSettings() {
+		settingsOpen = true;
+		await tick();
+		frameSettings.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		frameSettings.focus({ preventScroll: true });
+	}
 	let roomCanvas = $state<HTMLCanvasElement>();
 	let frameId = $state(0),
 		capturing = false;
@@ -339,6 +351,7 @@
 	async function connect() {
 		if (!ready || phase !== 'Disconnected') return;
 		const sessionInstructions = instructions;
+		sessionOffline = offline;
 		error = undefined;
 		micStatus = 'Waiting for microphone';
 		micLevel = 0;
@@ -381,6 +394,7 @@
 					microphone: mic,
 					instructions: sessionInstructions,
 					cameraContext,
+					cameraFrameLimit: frameLimit,
 					provider,
 					model: live ? model : getModelIdForProvider(languageProvider, model),
 					sttModel,
@@ -530,7 +544,7 @@
 	}
 	function startSampling() {
 		clearInterval(cameraTimer);
-		cameraTimer = setInterval(() => void snapshot(), 1000);
+		cameraTimer = setInterval(() => void snapshot(), 1000 / captureRate);
 		return snapshot();
 	}
 	async function snapshot() {
@@ -823,6 +837,17 @@
 			</div>
 		</div>{/if}
 
+	{#if !live && camera}
+		<FrameStrip
+			latest={frameRequests.at(-1)}
+			offline={connected || frameRequests.length ? sessionOffline : offline}
+			{fps}
+			limit={cameraContext === 'latest' ? 1 : frameLimit}
+			active={phase !== 'Disconnected'}
+			dropped={droppedRequests > 0}
+			settings={showFrameSettings}
+		/>
+	{/if}
 	<div class="workspace" class:no-visual={!camera}>
 		{#if cameraSource === 'room'}<RoomSimulator
 				bind:canvas={roomCanvas}
@@ -831,6 +856,7 @@
 					if (cameraTimer && !live) void startSampling();
 				}}
 				active={connected && frameId > 0}
+				fps={captureRate}
 				onfailure={(message) => {
 					if (connection) fail(message);
 				}}
@@ -839,7 +865,9 @@
 			<section class="camera-card" aria-label="Camera preview">
 				<div class="card-heading">
 					<h2>Agent view</h2>
-					<span class="small-label">{connected ? 'Webcam · 1 frame / s' : 'Webcam preview'}</span>
+					<span class="small-label"
+						>{connected ? `Webcam · ${captureRate} fps` : 'Webcam preview'}</span
+					>
 				</div>
 				<div class="camera-preview">
 					<video
@@ -1090,34 +1118,65 @@
 						</div>
 					</div>
 				{/if}
-				<div class="grid gap-4 md:grid-cols-2">
-					<label
-						>Visual input<select
-							aria-label="Visual input"
-							bind:value={cameraSource}
-							disabled={live && provider !== 'google'}
-						>
-							<option value="off">Off</option><option value="webcam">Webcam</option><option
-								value="room">3D simulator</option
+				<div class="frame-settings" tabindex="-1" bind:this={frameSettings}>
+					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+						<label
+							>Visual input<select
+								aria-label="Visual input"
+								bind:value={cameraSource}
+								disabled={live && provider !== 'google'}
 							>
-						</select></label
-					>
-					{#if !live}<label
-							>Frame selection<select aria-label="Frame selection" bind:value={cameraContext}>
-								<option value="recent">Recent history · up to 12 frames</option><option
-									value="latest">Latest frame only</option
+								<option value="off">Off</option><option value="webcam">Webcam</option><option
+									value="room">3D simulator</option
 								>
 							</select></label
-						>{/if}
+						>
+						{#if !live && camera}
+							<label
+								>Capture rate<select aria-label="Capture rate" bind:value={fps}>
+									<option value={0.5}>Every 2 seconds</option>
+									<option value={1}>Every second</option>
+									<option value={2}>Twice a second</option>
+								</select></label
+							>
+							<label
+								>Frame selection<select aria-label="Frame selection" bind:value={cameraContext}>
+									<option value="recent">Recent history</option><option value="latest"
+										>Latest frame only</option
+									>
+								</select></label
+							>
+							{#if cameraContext === 'recent'}
+								<label
+									>Max frames per request<select
+										aria-label="Max frames per request"
+										bind:value={frameLimit}
+									>
+										{#each [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as n}<option value={n}>{n}</option
+											>{/each}
+									</select></label
+								>
+							{/if}
+						{/if}
+					</div>
+					{#if camera}
+						<p class="mt-3 text-sm text-slate-600">
+							{#if live}Frames stream directly to the live provider at 1 fps.
+							{:else}
+								{#if cameraContext === 'latest'}Each request uses only the newest frame.
+								{:else}Use up to {frameLimit} frames since your last turn. If there are more, keep up
+									to {Math.floor(frameLimit / 2)} from the last 6 seconds and sample the rest evenly over
+									time.
+								{/if}
+								Reuse the latest if nothing is new. Frames expire after 5 minutes. Each request allows
+								4 MiB of encoded images.
+							{/if}
+						</p>
+					{/if}
 				</div>
-				{#if camera}<p class="text-xs text-neutral-500">
-						Capture once per second.{!live
-							? ' Recent history keeps up to five minutes, prioritizes the last six seconds and spreads remaining frames across the earlier interval since your last turn.'
-							: ' Frames stream directly to the live provider.'}
-					</p>{/if}
 			</fieldset>
 			{#if connected}<p class="panel-note">
-					End the session to change providers or visual input.
+					End the session to change providers, capture rate or frame selection.
 				</p>{/if}
 		</details>
 		{#if !live && (camera || frameCount)}
@@ -1731,6 +1790,11 @@
 		color: #75838b;
 		font-size: 12px;
 		margin-top: 7px;
+	}
+	.frame-settings:focus {
+		outline: 2px solid #82bfb1;
+		outline-offset: 8px;
+		border-radius: 5px;
 	}
 	.settings-fields {
 		padding: 20px;

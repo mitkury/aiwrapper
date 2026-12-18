@@ -1,6 +1,6 @@
 <script lang="ts">
 	import RequestImage from './RequestImage.svelte';
-	import type { cameraRequest } from '$lib/realtime/request-snapshot';
+	import { frameSummary, type cameraRequest } from '$lib/realtime/request-snapshot';
 	let {
 		requests,
 		dropped = 0,
@@ -46,23 +46,16 @@
 			>
 		{/if}
 		{#if request}
-			{#if compact}<p class="text-xs text-neutral-500">
-					{request.frames.length} of {request.camera.candidateCount} frames selected{request.camera
-						.omittedCount
-						? ` · ${request.camera.omittedCount} omitted`
-						: ''}{request.camera.evictedSincePreviousTurn
-						? ` · ${request.camera.evictedSincePreviousTurn} evicted from input buffer`
-						: ''}{request.camera.reusedLatest ? ' · latest frame reused' : ''}.
-				</p>
-			{:else}<p class="text-sm text-neutral-600">
-					Request #{request.itemId} · {request.time}s · {request.frames.length} selected from {request
-						.camera.candidateCount} candidates. {request.camera.omittedCount} omitted by selection or
-					size limits. {request.camera.evictedSincePreviousTurn} frames evicted from the input buffer
-					since the previous turn.{request.camera.reusedLatest
-						? ' Reused the latest frame because no new frames arrived.'
-						: ''}
-				</p>
-			{/if}
+			<p class="text-sm text-neutral-600">
+				{#if !compact}Request #{request.itemId} · {request.time}s ·
+				{/if}
+				{frameSummary(request.camera)} · {request.camera.policy === 'latest'
+					? 'Latest only'
+					: `Up to ${request.camera.frameLimit} per request`}.
+				{#if request.camera.omittedCount}{request.camera.omittedCount} omitted by sampling or size limits.{/if}
+				{#if request.camera.evictedSincePreviousTurn}{request.camera.evictedSincePreviousTurn} evicted
+					from the buffer since the previous turn.{/if}
+			</p>
 			<div class:filmstrip={compact} class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
 				{#each request.frames as frame (frame.id)}<div>
 						<RequestImage

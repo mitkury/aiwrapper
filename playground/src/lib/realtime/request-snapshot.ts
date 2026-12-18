@@ -15,6 +15,8 @@ export type RequestPayload = {
 	maxTokens?: number;
 	camera?: {
 		candidateCount: number;
+		encodedBytes: number;
+		frameLimit: number;
 		omittedCount: number;
 		evictedSincePreviousTurn: number;
 		reusedLatest: boolean;
@@ -62,6 +64,21 @@ export function cameraRequest(request: RequestSnapshot) {
 			mime: images[i]?.mimeType ?? 'image/jpeg'
 		}))
 	};
+}
+
+export function frameSummary(camera: NonNullable<RequestPayload['camera']>) {
+	const { frames, candidateCount, encodedBytes, reusedLatest } = camera;
+	const count =
+		frames.length === candidateCount
+			? `${frames.length} ${frames.length === 1 ? 'frame' : 'frames'}`
+			: `${frames.length} of ${candidateCount} frames`;
+	const size =
+		encodedBytes >= 1024 * 1024
+			? `${(encodedBytes / (1024 * 1024)).toFixed(2)} MiB`
+			: encodedBytes >= 1024
+				? `${(encodedBytes / 1024).toFixed(1)} KiB`
+				: `${encodedBytes} B`;
+	return `${count}${reusedLatest ? ' reused' : ''} · ${size} encoded`;
 }
 
 /** Keep JSON readable; the exact image bytes remain in the snapshot and visual previews. */

@@ -1,5 +1,5 @@
 //! A bounded STT → language provider → speech pipeline. LiveAgent executes tools.
-use super::camera::{CameraBuffer, CameraInput, prune};
+use super::camera::{CameraBuffer, CameraInput, MAX_FRAMES, prune};
 use super::*;
 use crate::ProviderStage;
 use crate::speech_stream::{
@@ -25,6 +25,8 @@ pub struct CascadeConfig {
     pub tools: Vec<ToolDefinition>,
     pub cancellation: CancellationToken,
     pub camera_context: CameraContext,
+    /// Maximum frames per recent-history request (1–12). Latest always sends at most one.
+    pub camera_frame_limit: usize,
     /// Emit request, provider-request, history and tts-input snapshots for inspection.
     /// These can include full conversations, tool results and camera images. Defaults to false.
     pub capture_requests: bool,
@@ -36,6 +38,7 @@ impl CascadeConfig {
             speech,
             transcription: None,
             camera_context: CameraContext::Latest,
+            camera_frame_limit: MAX_FRAMES,
             capture_requests: false,
             conversation: Conversation::default(),
             tools: vec![],
@@ -43,6 +46,7 @@ impl CascadeConfig {
         }
     }
     pub fn connect(self) -> Result<LiveSession> {
+        let camera = CameraBuffer::new(self.camera_context, self.camera_frame_limit)?;
         let seen_calls = self
             .conversation
             .validated_tool_call_ids()?
@@ -69,7 +73,14 @@ impl CascadeConfig {
         };
         let offered = self.tools.iter().map(|tool| tool.name.clone()).collect();
         tokio::spawn(async move {
-            let mut actor = Actor::new(self, events, cancellation.clone(), generation, seen_calls);
+            let mut actor = Actor::new(
+                self,
+                events,
+                cancellation.clone(),
+                generation,
+                seen_calls,
+                camera,
+            );
             let result = actor.run(rx).await;
             actor.cancel_work();
             if let Err(error) = result {
@@ -478,10 +489,11 @@ impl Actor {
         cancel: CancellationToken,
         generation: Arc<AtomicU64>,
         seen_calls: HashSet<String>,
+        camera: CameraBuffer,
     ) -> Self {
         let (work_tx, work_rx) = mpsc::channel(128);
         Self {
-            camera: CameraBuffer::new(config.camera_context),
+            camera,
             started: tokio::time::Instant::now(),
             config,
             output,

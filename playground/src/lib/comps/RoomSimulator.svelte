@@ -22,12 +22,14 @@
 		canvas = $bindable(),
 		space = $bindable(spaces[0]),
 		active = false,
+		fps = 1,
 		onfailure,
 		onchange
 	}: {
 		canvas?: HTMLCanvasElement;
 		space?: (typeof spaces)[number];
 		active?: boolean;
+		fps?: number;
 		onfailure: (message: string) => void;
 		onchange: () => void;
 	} = $props();
@@ -220,7 +222,7 @@
 			{#if failure}<p role="alert">{failure}</p>
 			{:else}
 				<div class="badge">
-					<Scan size={16} />{space.name}{#if active}<span>1 fps</span>{/if}
+					<Scan size={16} />{space.name}{#if active}<span>{fps} fps</span>{/if}
 				</div>
 				<div class="tools">
 					<button

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};
 
+pub(super) const MAX_FRAMES: usize = 12;
 const WINDOW_MS: u64 = 300_000;
 const BUFFER_BYTES: usize = 32 * 1024 * 1024;
 const REQUEST_BYTES: usize = 4 * 1024 * 1024;
@@ -47,6 +48,7 @@ struct Received {
 }
 pub(super) struct CameraBuffer {
     mode: CameraContext,
+    limit: usize,
     frames: VecDeque<Received>,
     bytes: usize,
     last: Option<(u64, u64, &'static str)>,
@@ -54,15 +56,25 @@ pub(super) struct CameraBuffer {
     evicted: usize,
 }
 impl CameraBuffer {
-    pub fn new(mode: CameraContext) -> Self {
-        Self {
+    pub fn new(mode: CameraContext, limit: usize) -> Result<Self> {
+        if !(1..=MAX_FRAMES).contains(&limit) {
+            return Err(Error::Invalid(format!(
+                "camera frame limit must be between 1 and {MAX_FRAMES}"
+            )));
+        }
+        Ok(Self {
             mode,
+            limit: if mode == CameraContext::Latest {
+                1
+            } else {
+                limit
+            },
             frames: VecDeque::new(),
             bytes: 0,
             last: None,
             committed: None,
             evicted: 0,
-        }
+        })
     }
     pub fn push(&mut self, input: CameraInput, now: u64) -> Result<Value> {
         let (frame, clock) = match input {
@@ -131,9 +143,9 @@ impl CameraBuffer {
                 .frame
                 .captured_at_ms
                 .saturating_add(now.saturating_sub(latest.received_ms));
-            if self.mode == CameraContext::Latest {
+            if self.limit == 1 {
                 chosen.insert(candidates.len() - 1);
-            } else if candidates.len() <= 12 {
+            } else if candidates.len() <= self.limit {
                 chosen.extend(0..candidates.len());
             } else {
                 chosen.extend(
@@ -144,7 +156,7 @@ impl CameraBuffer {
                         .filter(|(_, f)| {
                             current_capture_time.saturating_sub(f.frame.captured_at_ms) < 6000
                         })
-                        .take(6)
+                        .take(self.limit / 2)
                         .map(|(i, _)| i),
                 );
                 // Always include the newest available observation, even after capture pauses.
@@ -152,7 +164,7 @@ impl CameraBuffer {
                 let earlier: Vec<_> = (0..candidates.len())
                     .filter(|i| !chosen.contains(i))
                     .collect();
-                let slots = (12 - chosen.len()).min(earlier.len());
+                let slots = (self.limit - chosen.len()).min(earlier.len());
                 let first = candidates[*earlier.first().unwrap()].frame.captured_at_ms;
                 let last = candidates[*earlier.last().unwrap()].frame.captured_at_ms;
                 for n in 0..slots {
@@ -203,7 +215,13 @@ impl CameraBuffer {
             selected
                 .push(json!({"id":f.id,"capturedAtMs":f.captured_at_ms,"clock":received.clock}));
         }
-        let meta = json!({"itemStart":start,"frames":selected,"policy":self.mode,"candidateCount":candidates.len(),"omittedCount":candidates.len()-selected.len(),"evictedSincePreviousTurn":self.evicted,"reusedLatest":reused,"encodedBytes":bytes,"windowMs":WINDOW_MS});
+        let meta = json!({
+            "itemStart": start, "frames": selected, "policy": self.mode,
+            "frameLimit": self.limit, "candidateCount": candidates.len(),
+            "omittedCount": candidates.len() - selected.len(),
+            "evictedSincePreviousTurn": self.evicted, "reusedLatest": reused,
+            "encodedBytes": bytes, "windowMs": WINDOW_MS,
+        });
         message.meta.get_or_insert_with(|| json!({}))["cascadeCamera"] = meta;
         self.committed = self.last.map(|(id, _, _)| id);
         self.evicted = 0;
@@ -243,7 +261,7 @@ mod tests {
     }
     #[test]
     fn short_interval_includes_every_frame_then_only_new_frames() {
-        let mut buffer = CameraBuffer::new(CameraContext::Recent);
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
         for id in 1..=10 {
             buffer
                 .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
@@ -265,7 +283,7 @@ mod tests {
     }
     #[test]
     fn long_interval_keeps_recent_six_and_spreads_earlier_frames_by_time() {
-        let mut buffer = CameraBuffer::new(CameraContext::Recent);
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
         for id in 1..=60 {
             buffer
                 .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
@@ -282,8 +300,35 @@ mod tests {
         assert_eq!(selection["omittedCount"], 48);
     }
     #[test]
+    fn custom_limits_keep_the_newest_and_report_the_encoded_payload() {
+        for limit in 1..=MAX_FRAMES {
+            let mut buffer = CameraBuffer::new(CameraContext::Recent, limit).unwrap();
+            for id in 1..=20 {
+                buffer
+                    .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
+                    .unwrap();
+            }
+            let meta = selected(&mut buffer, 20_000);
+            let frames = meta["frames"].as_array().unwrap();
+            assert_eq!(frames.len(), limit);
+            assert_eq!(meta["frameLimit"], limit);
+            assert_eq!(meta["encodedBytes"], limit * 4);
+            assert_eq!(meta["omittedCount"], 20 - limit);
+            assert_eq!(frames.last().unwrap()["id"], 20);
+            if limit > 1 {
+                assert_eq!(frames[0]["id"], 1);
+            }
+            if limit == 4 {
+                assert_eq!(frames[1]["id"], 18);
+                assert_eq!(frames[2]["id"], 19);
+            }
+        }
+        assert!(CameraBuffer::new(CameraContext::Recent, 0).is_err());
+        assert!(CameraBuffer::new(CameraContext::Recent, MAX_FRAMES + 1).is_err());
+    }
+    #[test]
     fn irregular_capture_is_spaced_by_timestamp_not_frame_index() {
-        let mut buffer = CameraBuffer::new(CameraContext::Recent);
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
         for (i, time) in [
             0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30_000, 60_000, 90_000, 120_000, 150_000, 180_000,
         ]
@@ -308,7 +353,7 @@ mod tests {
     }
     #[test]
     fn bounds_age_count_and_rejects_reordered_input() {
-        let mut buffer = CameraBuffer::new(CameraContext::Recent);
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
         for id in 1..=400 {
             buffer
                 .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
@@ -331,7 +376,7 @@ mod tests {
     }
     #[test]
     fn byte_limits_keep_latest_and_pruning_preserves_original_images() {
-        let mut buffer = CameraBuffer::new(CameraContext::Recent);
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
         for id in 1..=20 {
             let mut f = frame(id, id * 1000);
             f.image.data = "YWJj".repeat(512 * 1024);
@@ -354,7 +399,7 @@ mod tests {
     }
     #[test]
     fn latest_policy_and_legacy_receipt_clock_remain_explicit() {
-        let mut buffer = CameraBuffer::new(CameraContext::Latest);
+        let mut buffer = CameraBuffer::new(CameraContext::Latest, MAX_FRAMES).unwrap();
         for time in 0..20 {
             buffer
                 .push(CameraInput::Image(frame(0, 0).image), time)

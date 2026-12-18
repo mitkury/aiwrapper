@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attachProviderRequest,
+	frameSummary,
 	cameraRequest,
 	readableRequest,
 	retainRequest,
@@ -26,6 +27,8 @@ function payload(itemId = 'one'): RequestPayload {
 		},
 		camera: {
 			candidateCount: 2,
+			encodedBytes: 1536,
+			frameLimit: 12,
 			omittedCount: 1,
 			evictedSincePreviousTurn: 0,
 			reusedLatest: false,
@@ -154,4 +157,15 @@ it('shortens all supported provider image encodings without changing their text 
 	expect(shown.contents[0].parts[1].inlineData.data).toContain('see image preview');
 	expect(shown.input[0].image_url).toContain('data:image/jpeg;base64,[');
 	expect(body.contents[0].parts[1].inlineData?.data).toBe('google-bytes');
+});
+
+it('summarizes only the selected image data and distinguishes reuse from new frames', () => {
+	const camera = payload().camera!;
+	expect(frameSummary(camera)).toBe('1 of 2 frames · 1.5 KiB encoded');
+	expect(
+		frameSummary({ ...camera, candidateCount: 1, reusedLatest: true, encodedBytes: 1048576 })
+	).toBe('1 frame reused · 1.00 MiB encoded');
+	expect(frameSummary({ ...camera, candidateCount: 0, frames: [], encodedBytes: 0 })).toBe(
+		'0 frames · 0 B encoded'
+	);
 });

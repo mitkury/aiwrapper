@@ -7,6 +7,7 @@
 		inspectLabel = `Inspect ${label}`,
 		fullLabel = `Full-size ${label}`,
 		oninspect,
+		onclose,
 		dialogLabel = 'Image preview'
 	}: {
 		data: string;
@@ -17,6 +18,7 @@
 		fullLabel?: string;
 		dialogLabel?: string;
 		oninspect?: () => void;
+		onclose?: () => void;
 	} = $props();
 	let dialog: HTMLDialogElement;
 	let open = $state(false);
@@ -45,7 +47,10 @@
 <dialog
 	aria-label={dialogLabel}
 	bind:this={dialog}
-	onclose={() => (open = false)}
+	onclose={() => {
+		open = false;
+		onclose?.();
+	}}
 	class="frame-dialog"
 >
 	{#if open}<div class="preview-heading">

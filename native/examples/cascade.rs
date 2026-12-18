@@ -17,6 +17,7 @@ struct Config {
     offline: bool,
     #[serde(default)]
     camera_context: CameraContext,
+    camera_frame_limit: Option<usize>,
     #[serde(default)]
     live: bool,
     #[serde(default)]
@@ -322,6 +323,9 @@ async fn connect(
     };
     cascade.cancellation = cancel.clone();
     cascade.camera_context = config.camera_context;
+    if let Some(limit) = config.camera_frame_limit {
+        cascade.camera_frame_limit = limit;
+    }
     cascade.capture_requests = true;
     cascade.conversation.instructions = instructions;
     cascade.tools = tools;
