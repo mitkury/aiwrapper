@@ -101,10 +101,27 @@ async fn line(reader: &mut BufReader<tokio::io::Stdin>) -> Result<Option<String>
 #[tokio::main]
 async fn main() {
     if let Err(error) = run().await {
-        let _ = write(json!({"type":"error","message":error.to_string()})).await;
+        let _ = write(error_packet(&error)).await;
         std::process::exit(1);
     }
 }
+fn error_packet(error: &Error) -> Value {
+    let (stage, cause) = match error {
+        Error::Provider { stage, source } => (Some(stage), source.as_ref()),
+        other => (None, other),
+    };
+    match cause {
+        Error::Http { status, body } => json!({
+            "type": "error",
+            "stage": stage,
+            "message": format!("HTTP {status}"),
+            "status": status,
+            "body": serde_json::from_str::<Value>(body).unwrap_or_else(|_| json!(body)),
+        }),
+        _ => json!({"type":"error", "stage":stage, "message":cause.to_string()}),
+    }
+}
+
 async fn run() -> Result<()> {
     let mut reader = BufReader::new(tokio::io::stdin());
     let config: Config = serde_json::from_str(
@@ -204,7 +221,7 @@ async fn run() -> Result<()> {
             let events = tokio::select! {
                 biased;
                 result = &mut input => return result.map_err(|_| Error::Protocol("host input task failed".into()))?,
-                events = agent.next_events() => events?,
+                events = agent.next_events() => events.map_err(|e| if live { e.at_stage(ProviderStage::Live) } else { e })?,
                 _ = tokio::time::sleep(Duration::from_secs(1800)) => return Err(Error::Protocol("session idle timeout".into())),
             };
             let Some(events) = events else { return Ok(()) };
@@ -263,7 +280,10 @@ async fn connect(
         if let Ok(endpoint) = std::env::var("AIWRAPPER_LIVE_ENDPOINT") {
             live.endpoint = endpoint;
         }
-        return live.connect().await;
+        return live
+            .connect()
+            .await
+            .map_err(|e| e.at_stage(ProviderStage::Live));
     }
     let mut cascade = if config.offline {
         CascadeConfig::new(
@@ -271,8 +291,13 @@ async fn connect(
             Arc::new(MockSpeechOutput),
         )
     } else {
-        let language = Lang::new(language_config(config.provider, config.model)?)?;
-        let client = config.tts.client()?;
+        let language = language_config(config.provider, config.model)
+            .and_then(Lang::new)
+            .map_err(|e| e.at_stage(ProviderStage::Language))?;
+        let client = config
+            .tts
+            .client()
+            .map_err(|e| e.at_stage(ProviderStage::Speech))?;
         let speech: Arc<dyn SpeechOutput> = match config.tts {
             SpeechProvider::Deepgram => Arc::new(DeepgramAura {
                 speech: client,
@@ -308,7 +333,8 @@ async fn connect(
                 sample_rate: 24000,
             }
             .connect(cancel.clone())
-            .await?,
+            .await
+            .map_err(|e| e.at_stage(ProviderStage::Transcription))?,
         );
     }
     cascade.connect()

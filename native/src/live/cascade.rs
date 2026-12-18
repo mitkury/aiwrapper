@@ -1,6 +1,7 @@
 //! A bounded STT → language provider → speech pipeline. LiveAgent executes tools.
 use super::camera::{CameraBuffer, CameraInput, prune};
 use super::*;
+use crate::ProviderStage;
 use crate::speech_stream::{
     SpeechEvent, SpeechOutput, SpeechTiming, TranscriptionEvent, TranscriptionSession,
 };
@@ -126,14 +127,14 @@ impl CascadeSender {
             .input
             .as_ref()
             .ok_or_else(|| Error::Invalid("this session has no transcription provider".into()))?;
-        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.append(frame) => result }
+        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.append(frame) => result.map_err(|e| e.at_stage(ProviderStage::Transcription)) }
     }
     pub async fn end_audio(&self) -> Result<()> {
         let input = self
             .input
             .as_ref()
             .ok_or_else(|| Error::Invalid("this session has no transcription provider".into()))?;
-        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.end_turn() => result }
+        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.end_turn() => result.map_err(|e| e.at_stage(ProviderStage::Transcription)) }
     }
     pub async fn send_text(&self, text: &str, role: Role, complete: bool) -> Result<()> {
         if text.trim().is_empty() || text.len() > 32768 || role == Role::ToolResults {
@@ -538,7 +539,8 @@ impl Actor {
                     let _ = reply.send(result);
                 }
                 event = transcription.next() => {
-                    let event = event.ok_or_else(|| Error::Protocol("transcription stream ended".into()))??;
+                    let event = event.unwrap_or_else(|| Err(Error::Protocol("transcription stream ended".into())))
+                        .map_err(|e| e.at_stage(ProviderStage::Transcription))?;
                     self.transcription(event)?;
                 }
                 Some((generation,work)) = self.work_rx.recv() => {
@@ -1019,7 +1021,7 @@ impl Actor {
                 )
             }
             Work::Done(result) => {
-                let message = result?;
+                let message = result.map_err(|e| e.at_stage(ProviderStage::Language))?;
                 let calls = message.validated_calls(&mut self.seen_calls)?;
                 round.update_text(&message.answer(), SegmentTrigger::Finished)?;
                 round.generation = GenerationPhase::DrainingSpeech;
@@ -1048,8 +1050,8 @@ impl Actor {
                 match &mut segment.audio {
                     SegmentAudio::Pending => segment.audio = SegmentAudio::Streaming { samples: count, rate: frame.sample_rate },
                     SegmentAudio::Streaming { samples, rate } if *rate == frame.sample_rate => *samples += count,
-                    SegmentAudio::Streaming { .. } => return Err(Error::Protocol("speech sample rate changed within a segment".into())),
-                    SegmentAudio::Finished { .. } => return Err(Error::Protocol("audio after segment completion".into())),
+                    SegmentAudio::Streaming { .. } => return Err(Error::Protocol("speech sample rate changed within a segment".into()).at_stage(ProviderStage::Speech)),
+                    SegmentAudio::Finished { .. } => return Err(Error::Protocol("audio after segment completion".into()).at_stage(ProviderStage::Speech)),
                 }
                 self.emit(
                     Some(id),
@@ -1069,7 +1071,7 @@ impl Actor {
                         || !round.text.is_char_boundary(segment.start + point.text_end)
                         || previous.is_some_and(|p| point.text_end <= p.text_end || point.end_ms < p.end_ms)
                         || segment.timing.len() >= 65536 {
-                        return Err(Error::Protocol("invalid speech alignment".into()));
+                        return Err(Error::Protocol("invalid speech alignment".into()).at_stage(ProviderStage::Speech));
                     }
                     segment.timing.push(point);
                 }
@@ -1078,7 +1080,7 @@ impl Actor {
             Work::SegmentDone(index) => {
                 let segment = &mut round.segments[index];
                 if !matches!(segment.audio, SegmentAudio::Streaming { .. }) {
-                    return Err(Error::Protocol("speech provider returned no audio".into()));
+                    return Err(Error::Protocol("speech provider returned no audio".into()).at_stage(ProviderStage::Speech));
                 }
                 let duration_ms = segment.duration_ms();
                 segment.audio = SegmentAudio::Finished { duration_ms };
@@ -1090,7 +1092,7 @@ impl Actor {
                 self.diagnostic(json!({"kind":"synthesis-complete","itemId":id.to_string()}))?;
                 self.advance()
             }
-            Work::Failed(error) => Err(error),
+            Work::Failed(error) => Err(error.at_stage(ProviderStage::Speech)),
         }
     }
 }

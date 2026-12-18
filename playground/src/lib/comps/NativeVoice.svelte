@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { sessionError, type SessionError, type FailurePacket } from '$lib/realtime/session-error';
 	import {
 		Play,
 		Square,
@@ -82,7 +83,7 @@
 				? 'Connecting'
 				: session.kind
 	);
-	let error = $state(''),
+	let error = $state<SessionError>(),
 		text = $state(''),
 		mic = $state(true);
 	let space = $state.raw(spaces[0]);
@@ -161,14 +162,24 @@
 			selected = selected >= dropped ? selected - dropped : null;
 		}
 	}
+	function report(packet: FailurePacket) {
+		error = sessionError(packet, {
+			transcription: live ? languageProvider.label : 'Deepgram',
+			language: offline ? 'Offline test' : languageProvider.label,
+			speech: offline ? 'Offline test' : speechDefaults[tts].label,
+			live: languageProvider.label
+		});
+		log('error', { ...packet, service: error.title, message: packet.message });
+	}
 	function fail(e: unknown) {
-		error =
-			e instanceof Error && e.name === 'NotAllowedError'
-				? 'Device access was denied. Allow microphone or camera access in your browser’s site settings, then start the session again.'
-				: e instanceof Error
-					? e.message
-					: String(e);
-		log('error', { message: error });
+		report({
+			message:
+				e instanceof Error && e.name === 'NotAllowedError'
+					? 'Device access was denied. Allow microphone or camera access in your browser’s site settings, then start the session again.'
+					: e instanceof Error
+						? e.message
+						: String(e)
+		});
 		void disconnect();
 	}
 	async function command(value: unknown) {
@@ -202,7 +213,13 @@
 	function event(packet: Record<string, any>) {
 		if (!id) return;
 		if (packet.type === 'error') {
-			fail(packet.message);
+			report({
+				stage: packet.stage,
+				status: packet.status,
+				body: packet.body,
+				message: packet.message
+			});
+			void disconnect();
 			return;
 		}
 		if (packet.type !== 'model') {
@@ -241,16 +258,22 @@
 		}
 		if (live && e.type === 'response-ended' && reply === 'responding') reply = 'draining';
 		if (e.type === 'closed') {
-			fail(e.reason || 'Provider closed the live session');
+			report({
+				stage: live ? 'live' : undefined,
+				message: e.reason || 'Provider closed the live session'
+			});
+			void disconnect();
 			return;
 		}
 		if (e.type === 'transcription-failed') {
-			error =
-				'Transcription failed. ' +
-				(e.error?.message ||
+			report({
+				stage: 'transcription',
+				body: e.error,
+				message:
+					e.error?.message ||
 					(typeof e.error === 'string' && e.error) ||
-					'Try speaking again or type a message.');
-			log('error', e.error);
+					'Try speaking again or type a message.'
+			});
 		}
 		if (
 			live &&
@@ -319,7 +342,7 @@
 	async function connect() {
 		if (!ready || phase !== 'Disconnected') return;
 		const sessionInstructions = instructions;
-		error = '';
+		error = undefined;
 		micStatus = 'Waiting for microphone';
 		micLevel = 0;
 		entries = [];
@@ -789,7 +812,19 @@
 			</div>{/if}
 	</section>
 	{#if error}<div role="alert" class="error-banner">
-			<AlertCircle size={18} /><span>{error}</span>
+			<AlertCircle size={18} />
+			<div class="error-content">
+				<strong>{error.title}</strong>
+				<p>{error.message}</p>
+				{#if error.details}
+					{#key error}
+						<details>
+							<summary>Technical details</summary>
+							<pre>{error.details}</pre>
+						</details>
+					{/key}
+				{/if}
+			</div>
 		</div>{/if}
 
 	<div class="workspace" class:no-visual={!camera}>
@@ -1305,6 +1340,39 @@
 		text-decoration: underline;
 		font-size: 12px;
 		flex-shrink: 0;
+	}
+	.error-content {
+		min-width: 0;
+		flex: 1;
+		overflow-wrap: anywhere;
+	}
+	.error-content strong {
+		display: block;
+		margin-bottom: 3px;
+	}
+	.error-content summary {
+		display: list-item;
+		list-style: disclosure-closed;
+		font-size: 12px;
+		color: inherit;
+		padding: 7px 0 0;
+		font-weight: 550;
+	}
+	.error-content details[open] > summary {
+		list-style: disclosure-open;
+		border: 0;
+	}
+	.error-content summary::-webkit-details-marker {
+		display: inline;
+	}
+	.error-content pre {
+		margin-top: 8px;
+		background: #ffffffbf;
+		color: #672620;
+		padding: 12px;
+		font-size: 12px;
+		max-height: 220px;
+		overflow: auto;
 	}
 	.error-banner {
 		display: flex;

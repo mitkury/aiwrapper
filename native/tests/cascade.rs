@@ -567,6 +567,13 @@ async fn asynchronous_speech_failure_reaches_receiver() {
             match s.receiver.next_events().await {
                 Err(e) => {
                     assert!(e.to_string().contains("speech failed"));
+                    assert!(matches!(
+                        e,
+                        Error::Provider {
+                            stage: ProviderStage::Speech,
+                            ..
+                        }
+                    ));
                     break;
                 }
                 Ok(Some(_)) => {}
