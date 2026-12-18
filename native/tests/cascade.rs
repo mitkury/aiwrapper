@@ -1175,6 +1175,8 @@ async fn final_playback_ack_updates_history_before_next_request_and_matches_cut_
         "do not snapshot stale history"
     );
     session.sender.truncate_audio(&id, 0, 400).await.unwrap();
+    // A delayed report must not discard words already acknowledged.
+    session.sender.truncate_audio(&id, 0, 50).await.unwrap();
     session.sender.playback_stopped(&id).await.unwrap();
     let mut cut = None;
     loop {

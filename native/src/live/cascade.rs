@@ -304,6 +304,15 @@ impl Segment {
             SegmentAudio::Finished { duration_ms } => duration_ms,
         }
     }
+    fn record_playback(&mut self, ms: u64) -> Result<()> {
+        if ms > self.duration_ms() {
+            return Err(Error::Invalid(
+                "playback cursor exceeds generated audio".into(),
+            ));
+        }
+        self.played_ms = self.played_ms.max(ms);
+        Ok(())
+    }
     fn played_in_full(&self) -> bool {
         matches!(self.audio, SegmentAudio::Finished { duration_ms } if self.played_ms >= duration_ms)
     }
@@ -598,12 +607,7 @@ impl Actor {
                     .segments
                     .get_mut(index)
                     .ok_or_else(|| Error::Invalid("unknown audio segment".into()))?;
-                if ms > segment.duration_ms() {
-                    return Err(Error::Invalid(
-                        "playback cursor exceeds generated audio".into(),
-                    ));
-                }
-                segment.played_ms = segment.played_ms.max(ms);
+                segment.record_playback(ms)?;
                 self.advance()
             }
             Command::Results(results) => {
@@ -1258,5 +1262,51 @@ mod tests {
         assert_eq!(segment_end("It's thought-provok", SegmentTrigger::Timer), 0);
         let text = "界".repeat(300);
         assert_eq!(segment_end(&text, SegmentTrigger::Finished), text.len());
+    }
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    fn segment(audio: SegmentAudio, played_ms: u64) -> Segment {
+        Segment {
+            start: 0,
+            end: 0,
+            timing: vec![],
+            audio,
+            played_ms,
+        }
+    }
+
+    #[kani::proof]
+    fn cumulative_playback_is_bounded_and_monotonic() {
+        let duration_ms = kani::any();
+        let previous: u64 = kani::any();
+        kani::assume(previous <= duration_ms);
+        let mut finished = segment(SegmentAudio::Finished { duration_ms }, previous);
+        let report: u64 = kani::any();
+        let accepted = finished.record_playback(report).is_ok();
+
+        assert_eq!(accepted, report <= duration_ms);
+        if accepted && report > previous {
+            assert_eq!(finished.played_ms, report);
+        } else {
+            assert_eq!(finished.played_ms, previous);
+        }
+        assert_eq!(finished.played_in_full(), finished.played_ms == duration_ms);
+    }
+
+    #[kani::proof]
+    fn unfinished_audio_cannot_be_fully_played() {
+        let audio = if kani::any() {
+            SegmentAudio::Pending
+        } else {
+            SegmentAudio::Streaming {
+                samples: kani::any(),
+                rate: kani::any(),
+            }
+        };
+        assert!(!segment(audio, kani::any()).played_in_full());
     }
 }
