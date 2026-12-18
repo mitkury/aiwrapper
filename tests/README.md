@@ -32,7 +32,7 @@ Use `MODEL=<model-id>@<provider> npm run test:model` to check a catalog entry;
 the provider suffix is optional. See [AIModels](../docs/dev/aimodels.md) for
 local catalog edits. Generated images under `tests/img-out` are ignored.
 
-## Verify cascade playback with Kani
+## Verify Cascade playback and reply scheduling with Kani
 
 From the repository root with Rust installed through rustup and the `aimodels`
 submodule initialized, run the first two commands once and the last after edits.
@@ -40,7 +40,7 @@ submodule initialized, run the first two commands once and the last after edits.
 ```sh
 cargo install --locked kani-verifier --version 0.68.0
 cargo kani setup
-cargo kani -p aiwrapper --lib
+cargo kani -p aiwrapper --lib --output-format terse
 ```
 
 For a finished segment, Kani checks every `u64` duration, valid previous cursor
@@ -48,8 +48,15 @@ and incoming report. A delayed report cannot rewind playback. A report past the
 end must fail without changing the cursor. A second proof checks that pending
 and streaming audio cannot count as fully played.
 
-The proofs cover the segment logic. Run `npm run native:check` and
-`npm run native:test:cascade` for the actor, history updates and offline host.
+The reply proof checks every queued state and combination of tool and playback
+completion. A reply can start only once, after both finish. A cancelled reply
+stays cancelled, and repeated reports cannot extend the playback deadline.
+
+These proofs check synchronous Rust transitions. They assume the host reports
+playback accurately. Run `npm run native:check` and `npm run native:test:cascade`
+for the async actor, interruption history and offline host. The Cascade proofs
+workflow runs on pull requests that touch the verified code or its build inputs.
+You can also run it manually.
 
 ## Speech checks
 

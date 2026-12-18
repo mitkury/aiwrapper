@@ -264,16 +264,33 @@ enum GenerationPhase {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PlaybackPhase {
     Open,
-    AwaitingStop(tokio::time::Instant),
+    AwaitingStop { since: Duration },
     Stopped,
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum NextReply {
     None,
     UserTurn,
     AwaitingToolResults,
-    ToolContinuation(tokio::time::Instant),
+    AwaitingPlayback { since: Duration },
 }
+
+impl NextReply {
+    fn take_ready(&mut self, tools_done: bool, playback_done: bool, now: Duration) -> bool {
+        if *self == Self::None || !tools_done {
+            return false;
+        }
+        if !playback_done {
+            if *self == Self::AwaitingToolResults {
+                *self = Self::AwaitingPlayback { since: now };
+            }
+            return false;
+        }
+        *self = Self::None;
+        true
+    }
+}
+
 struct Round {
     id: u64,
     message: usize,
@@ -503,7 +520,12 @@ impl Actor {
         &mut self,
         mut commands: mpsc::Receiver<(Command, oneshot::Sender<Result<()>>)>,
     ) -> Result<()> {
-        let mut transcription = self.config.transcription.take().map(|s| s.events);
+        let mut transcription = self
+            .config
+            .transcription
+            .take()
+            .map(|session| session.events)
+            .unwrap_or_else(|| futures_util::stream::pending().boxed());
         let mut flush = tokio::time::interval(Duration::from_millis(200));
         self.diagnostic(json!({"kind":"connected","runtime":"rust"}))?;
         loop {
@@ -515,23 +537,37 @@ impl Actor {
                     let result = self.command(command);
                     let _ = reply.send(result);
                 }
-                event = async { match &mut transcription { Some(stream)=>stream.next().await, None=>std::future::pending().await } } => {
-                    let event = event.ok_or_else(||Error::Protocol("transcription stream ended".into()))??;
+                event = transcription.next() => {
+                    let event = event.ok_or_else(|| Error::Protocol("transcription stream ended".into()))??;
                     self.transcription(event)?;
                 }
                 Some((generation,work)) = self.work_rx.recv() => {
                     if generation == self.generation.load(Ordering::SeqCst) { self.work(work)?; }
                 }
-                _ = flush.tick() => {
-                    if matches!(self.next_reply, NextReply::ToolContinuation(t) if t.elapsed() > Duration::from_secs(30)) { return Err(Error::Protocol("playback acknowledgement timed out before tool continuation".into())); }
-                    if matches!(self.playback(), PlaybackPhase::AwaitingStop(at) if at.elapsed() >= Duration::from_millis(500)) { self.finish_cut(false)?; }
-                    if let Some(round) = &mut self.round {
-                        round.segment(SegmentTrigger::Timer)?;
-                    }
-                },
+                _ = flush.tick() => self.tick()?,
             }
         }
     }
+    fn tick(&mut self) -> Result<()> {
+        let now = self.started.elapsed();
+        if let NextReply::AwaitingPlayback { since } = self.next_reply
+            && now.saturating_sub(since) > Duration::from_secs(30)
+        {
+            return Err(Error::Protocol(
+                "playback acknowledgement timed out before tool continuation".into(),
+            ));
+        }
+        if let PlaybackPhase::AwaitingStop { since } = self.playback()
+            && now.saturating_sub(since) >= Duration::from_millis(500)
+        {
+            self.finish_cut(false)?;
+        }
+        if let Some(round) = &mut self.round {
+            round.segment(SegmentTrigger::Timer)?;
+        }
+        Ok(())
+    }
+
     fn transcription(&mut self, event: TranscriptionEvent) -> Result<()> {
         let is_committed = |turn: u64| self.last_committed_turn.is_some_and(|last| turn <= last);
         match event {
@@ -616,7 +652,7 @@ impl Actor {
             }
             Command::Interrupt => self.interrupt(),
             Command::PlaybackStopped(id) => {
-                if matches!(self.playback(), PlaybackPhase::AwaitingStop(_))
+                if matches!(self.playback(), PlaybackPhase::AwaitingStop { .. })
                     && self.round.as_ref().is_some_and(|r| r.id.to_string() == id)
                 {
                     self.finish_cut(true)?;
@@ -684,17 +720,9 @@ impl Actor {
                     .messages
                     .push(Message::new(Role::ToolResults, items));
                 if self.pending.is_empty() {
-                    if !self.queued.is_empty() {
-                        // Keep queued input in history even when Stop cancelled its reply.
-                        self.config.conversation.messages.append(&mut self.queued);
-                        self.rounds = 0;
-                        if self.next_reply == NextReply::UserTurn {
-                            self.start()?;
-                        }
-                    } else if self.next_reply == NextReply::AwaitingToolResults {
-                        self.next_reply = NextReply::ToolContinuation(tokio::time::Instant::now());
-                        self.advance()?;
-                    }
+                    // Stop cancels the reply, but queued user input still belongs in history.
+                    self.config.conversation.messages.append(&mut self.queued);
+                    self.advance()?;
                     self.report_history()?;
                 }
                 Ok(())
@@ -708,16 +736,16 @@ impl Actor {
             ));
         }
         self.interrupt()?;
+        self.rounds = 0;
+        self.next_reply = NextReply::UserTurn;
         self.camera
             .attach(&mut message, self.started.elapsed().as_millis() as u64);
         if !self.pending.is_empty() {
             self.queued.push(message);
-            self.next_reply = NextReply::UserTurn;
             return self.diagnostic(json!({"kind":"waiting-for-tools"}));
         }
         self.config.conversation.messages.push(message);
-        self.rounds = 0;
-        self.start()
+        self.advance()
     }
     fn interrupt(&mut self) -> Result<()> {
         self.next_reply = NextReply::None;
@@ -734,7 +762,9 @@ impl Actor {
             if !matches!(round.generation, GenerationPhase::Synthesized) {
                 round.generation = GenerationPhase::Cancelled;
             }
-            round.playback = PlaybackPhase::AwaitingStop(tokio::time::Instant::now());
+            round.playback = PlaybackPhase::AwaitingStop {
+                since: self.started.elapsed(),
+            };
             let id = round.id.to_string();
             self.emit(None, vec![LiveEvent::Interrupted])?;
             self.diagnostic(json!({"kind":"playback-stop-requested","itemId":id}))?;
@@ -762,25 +792,27 @@ impl Actor {
             }
             self.report_history()?;
         }
-        if self.next_reply == NextReply::UserTurn && self.pending.is_empty() {
-            self.start()?;
-        }
-        Ok(())
+        self.advance()
     }
     fn advance(&mut self) -> Result<()> {
-        if matches!(self.next_reply, NextReply::ToolContinuation(_))
-            && self.round.as_ref().is_some_and(Round::playback_complete)
-        {
-            self.start()?;
-        }
-        Ok(())
-    }
-    fn start(&mut self) -> Result<()> {
-        if matches!(self.playback(), PlaybackPhase::AwaitingStop(_)) {
-            self.next_reply = NextReply::UserTurn;
+        if self.next_reply == NextReply::None {
             return Ok(());
         }
-        self.next_reply = NextReply::None;
+        let playback_ready = self
+            .round
+            .as_ref()
+            .is_none_or(|round| match round.playback {
+                PlaybackPhase::Stopped => true,
+                PlaybackPhase::AwaitingStop { .. } => false,
+                PlaybackPhase::Open => round.playback_complete(),
+            });
+        if !self.next_reply.take_ready(
+            self.pending.is_empty(),
+            playback_ready,
+            self.started.elapsed(),
+        ) {
+            return Ok(());
+        }
         self.cancel_work();
         self.rounds += 1;
         if self.rounds > 12 || self.config.conversation.messages.len() > 256 {
@@ -1243,6 +1275,39 @@ mod proofs {
             audio,
             played_ms,
         }
+    }
+
+    #[kani::proof]
+    fn reply_waits_for_both_and_starts_once() {
+        let since = Duration::from_secs(kani::any());
+        let now = Duration::from_secs(kani::any());
+        let initial = match kani::any::<u8>() {
+            0 => NextReply::None,
+            1 => NextReply::UserTurn,
+            2 => NextReply::AwaitingToolResults,
+            _ => NextReply::AwaitingPlayback { since },
+        };
+        let mut next = initial;
+        let tools_done = kani::any();
+        let playback_done = kani::any();
+        let started = next.take_ready(tools_done, playback_done, now);
+        let queued = initial != NextReply::None;
+        assert_eq!(started, queued && tools_done && playback_done);
+        if started {
+            assert_eq!(next, NextReply::None);
+        } else if initial == NextReply::AwaitingToolResults && tools_done {
+            assert_eq!(next, NextReply::AwaitingPlayback { since: now });
+        } else {
+            assert_eq!(next, initial);
+        }
+        // Duplicates must neither start a second reply nor extend the deadline.
+        let after_first = next;
+        assert!(!next.take_ready(tools_done, playback_done, Duration::MAX));
+        assert_eq!(next, after_first);
+        assert_eq!(
+            next.take_ready(true, true, Duration::MAX),
+            queued && !started
+        );
     }
 
     #[kani::proof]

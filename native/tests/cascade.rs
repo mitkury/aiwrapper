@@ -648,60 +648,68 @@ async fn completed_transcription_turn_ignores_late_speech_and_transcripts() {
     s.sender.close().await.unwrap();
 }
 #[tokio::test]
-async fn a_cut_waits_for_actual_tool_results_before_requesting_the_next_turn() {
-    let mut first = Message::assistant("Let me check.");
-    first.items.push(Item::Tool {
-        call_id: "call-1".into(),
-        name: "lookup".into(),
-        arguments: json!({}),
-        thought_signature: None,
-    });
-    let requests = Arc::new(Mutex::new(vec![]));
-    let seen = requests.clone();
-    let language = MockLang::from_fn(move |c, _| {
-        let mut requests = seen.lock().unwrap();
-        requests.push(c.clone());
-        Ok(if requests.len() == 1 {
-            first.clone()
-        } else {
-            Message::assistant("Next answer.")
-        })
-    });
-    let mut s = CascadeConfig::new(Arc::new(language), Arc::new(MockSpeechOutput))
-        .connect()
-        .unwrap();
-    s.sender.send_realtime_text("first").await.unwrap();
-    let completed = next_state(&mut s, "synthesis-complete").await;
-    let id = completed["itemId"].as_str().unwrap();
-    s.sender.send_realtime_text("new question").await.unwrap();
-    s.sender.truncate_audio(id, 0, 100).await.unwrap();
-    s.sender.playback_stopped(id).await.unwrap();
-    let cut = next_state(&mut s, "playback-cut").await;
-    assert_eq!(cut["cut"]["retainedText"], "Let me");
-    assert_eq!(requests.lock().unwrap().len(), 1);
-    s.sender
-        .send_tool_results(&[LiveToolResult {
+async fn a_cut_waits_for_both_playback_and_tool_results_in_either_order() {
+    for playback_first in [true, false] {
+        let mut first = Message::assistant("Let me check.");
+        first.items.push(Item::Tool {
+            call_id: "call-1".into(),
+            name: "lookup".into(),
+            arguments: json!({}),
+            thought_signature: None,
+        });
+        let mut config = CascadeConfig::new(
+            Arc::new(MockLang::new([first, Message::assistant("Next answer.")])),
+            Arc::new(MockSpeechOutput),
+        );
+        config.capture_requests = true;
+        let mut s = config.connect().unwrap();
+        s.sender.send_realtime_text("first").await.unwrap();
+        let completed = next_state(&mut s, "synthesis-complete").await;
+        let id = completed["itemId"].as_str().unwrap();
+        s.sender.send_realtime_text("new question").await.unwrap();
+        s.sender.truncate_audio(id, 0, 100).await.unwrap();
+        let results = [LiveToolResult {
             call_id: "call-1".into(),
             name: "lookup".into(),
             result: json!("actual result"),
             images: vec![],
-        }])
-        .await
-        .unwrap();
-    synthesized(&mut s).await;
-    {
-        let requests = requests.lock().unwrap();
-        assert_eq!(requests.len(), 2);
-        let messages = &requests[1].messages;
+        }];
+        if playback_first {
+            s.sender.playback_stopped(id).await.unwrap();
+        } else {
+            s.sender.send_tool_results(&results).await.unwrap();
+        }
+        // Both paths emit history after processing the command. Treat it as a fence.
+        'history: loop {
+            for event in next(&mut s).await {
+                if let LiveEvent::ProviderState { state } = event {
+                    assert_ne!(state["kind"], "request");
+                    if state["kind"] == "history" {
+                        break 'history;
+                    }
+                }
+            }
+        }
+        if playback_first {
+            s.sender.send_tool_results(&results).await.unwrap();
+        } else {
+            s.sender.playback_stopped(id).await.unwrap();
+        }
+        let request = next_state(&mut s, "request").await;
+        let conversation: Conversation =
+            serde_json::from_value(request["conversation"].clone()).unwrap();
+        conversation.validate().unwrap();
+        let messages = &conversation.messages;
         assert_eq!(messages[1].answer(), "Let me");
         assert!(messages[1].has_tools());
         assert!(
-            matches!(&messages[2].items[..], [Item::ToolResult { call_id, result, .. }] if call_id == "call-1" && result == "actual result")
+            matches!(&messages[2].items[..], [Item::ToolResult { call_id, result, .. }]
+            if call_id == "call-1" && result == "actual result")
         );
         assert_eq!(messages[3].answer(), "new question");
-        requests[1].validate().unwrap();
+        synthesized(&mut s).await;
+        s.sender.close().await.unwrap();
     }
-    s.sender.close().await.unwrap();
 }
 #[tokio::test]
 async fn stop_cancels_a_deferred_reply_but_preserves_history() {
