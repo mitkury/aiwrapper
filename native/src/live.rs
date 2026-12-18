@@ -5,6 +5,7 @@ use crate::{speech::PcmFrame, *};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 
 #[path = "live-agent.rs"]
 mod agent;
@@ -23,7 +24,7 @@ use socket::{SocketReceiver, SocketSender};
 pub struct LiveSession {
     pub sender: LiveSender,
     pub receiver: LiveReceiver,
-    tools: Vec<ToolDefinition>,
+    offered: HashSet<String>,
 }
 impl LiveSession {
     fn from_socket(
@@ -38,7 +39,7 @@ impl LiveSession {
             receiver: LiveReceiver {
                 backend: ReceiverBackend::Socket(receiver),
             },
-            tools,
+            offered: tools.into_iter().map(|tool| tool.name).collect(),
         }
     }
 }

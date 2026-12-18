@@ -205,7 +205,9 @@ conversation, tools and parent cancellation token. Keep polling the receiver.
 PCM for one text segment. Hosts can inject deterministic providers through these
 contracts. `DeepgramFlux` supplies the initial persistent STT adapter;
 `HttpSpeechOutput` wraps the existing speech clients. `MockSpeechOutput` emits a
-tone for offline tests.
+tone for offline tests. Transcription turns use increasing numeric IDs. After a
+final transcript, Cascade ignores later events for that turn, including delayed
+speech starts.
 
 For a request inspector, set `config.capture_requests = true` before calling
 `connect()`. The playground host enables this option. It emits the normalized
@@ -234,6 +236,15 @@ restore that outcome as silent context before the next user turn. To retry an
 unanswered turn, restore the preceding conversation and submit the unanswered
 input once. The host owns the decision to retry.
 
+`ResponseEnded` marks the end of model generation. Speech can still be arriving.
+Wait for `synthesis-complete` and the playback queue to drain before marking the
+agent as finished speaking. If a tool silences the current reply, clear queued
+audio and suppress later audio for that reply until synthesis ends or the user
+interrupts. A silent reply can finish without producing audio.
+
+Cascade transcript updates replace the previous text for the same speaker and
+turn ID.
+
 Audio events identify a response and segment. Hosts report cumulative **played**
 milliseconds for each segment through `truncate_audio`; queued audio does not
 count. On interruption, stop playback immediately. Rust emits `Interrupted`
@@ -242,7 +253,8 @@ Send the final cursors, then `LiveSender::playback_stopped(item_id)`, in order.
 The next model request waits for that acknowledgement, or up to 500 ms (checked
 on the 200 ms runtime tick). Hosts without this acknowledgement still work, but
 use the last known cursor; the event reports `playbackConfirmed: false`.
-Late acknowledgements after finalization cannot change a request already sent.
+Stop during this wait cancels the queued reply. The user message stays in
+history. Late acknowledgements cannot restart a cancelled reply.
 
 A `ProviderState` with `kind: "playback-cut"` contains a public `live::PlaybackCut`
 under `cut`: response ID, played/generated milliseconds, retained text, generated

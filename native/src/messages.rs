@@ -87,6 +87,37 @@ impl Message {
     pub fn has_tools(&self) -> bool {
         self.items.iter().any(|i| matches!(i, Item::Tool { .. }))
     }
+
+    /// Check the entire response before any tool can have side effects.
+    pub(crate) fn validated_calls(
+        &self,
+        seen: &mut HashSet<String>,
+    ) -> Result<Vec<(String, String, Value)>> {
+        if self.role != Role::Assistant {
+            return Err(Error::Protocol(
+                "provider returned a non-assistant message".into(),
+            ));
+        }
+        let mut calls = Vec::new();
+        for item in &self.items {
+            if let Item::Tool {
+                call_id,
+                name,
+                arguments,
+                ..
+            } = item
+            {
+                if call_id.is_empty() || name.is_empty() || !arguments.is_object() {
+                    return Err(Error::Protocol("invalid or duplicate tool call".into()));
+                }
+                if !seen.insert(call_id.clone()) {
+                    return Err(Error::Protocol("model reused a tool call ID".into()));
+                }
+                calls.push((call_id.clone(), name.clone(), arguments.clone()));
+            }
+        }
+        Ok(calls)
+    }
 }
 
 /// Persist this value; handlers and credentials are deliberately not serializable.

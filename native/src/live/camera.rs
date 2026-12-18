@@ -35,6 +35,11 @@ impl CameraFrame {
     }
 }
 
+pub(super) enum CameraInput {
+    Frame(CameraFrame),
+    Image(LiveImage),
+}
+
 struct Received {
     frame: CameraFrame,
     received_ms: u64,
@@ -59,23 +64,18 @@ impl CameraBuffer {
             evicted: 0,
         }
     }
-    pub fn push(
-        &mut self,
-        frame: Option<CameraFrame>,
-        image: Option<LiveImage>,
-        now: u64,
-    ) -> Result<Value> {
-        let clock = if frame.is_some() {
-            "capture"
-        } else {
-            "receipt"
+    pub fn push(&mut self, input: CameraInput, now: u64) -> Result<Value> {
+        let (frame, clock) = match input {
+            CameraInput::Frame(frame) => (frame, "capture"),
+            CameraInput::Image(image) => (
+                CameraFrame {
+                    id: self.last.map_or(1, |(id, _, _)| id.saturating_add(1)),
+                    captured_at_ms: now,
+                    image,
+                },
+                "receipt",
+            ),
         };
-        let frame = frame.unwrap_or_else(|| CameraFrame {
-            id: self.last.map_or(1, |(id, _, _)| id.saturating_add(1)),
-            captured_at_ms: now,
-            image: image.expect("legacy image"),
-        });
-        frame.validate()?;
         if self.last.is_some_and(|(id, time, prior_clock)| {
             frame.id <= id || frame.captured_at_ms < time || prior_clock != clock
         }) {
@@ -246,12 +246,14 @@ mod tests {
         let mut buffer = CameraBuffer::new(CameraContext::Recent);
         for id in 1..=10 {
             buffer
-                .push(Some(frame(id, id * 1000)), None, id * 1000)
+                .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
                 .unwrap();
         }
         let selection = selected(&mut buffer, 10_000);
         assert_eq!(selection["frames"].as_array().unwrap().len(), 10);
-        buffer.push(Some(frame(11, 11_000)), None, 11_000).unwrap();
+        buffer
+            .push(CameraInput::Frame(frame(11, 11_000)), 11_000)
+            .unwrap();
         assert_eq!(
             selected(&mut buffer, 11_000)["frames"]
                 .as_array()
@@ -266,7 +268,7 @@ mod tests {
         let mut buffer = CameraBuffer::new(CameraContext::Recent);
         for id in 1..=60 {
             buffer
-                .push(Some(frame(id, id * 1000)), None, id * 1000)
+                .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
                 .unwrap();
         }
         let selection = selected(&mut buffer, 60_000);
@@ -289,7 +291,7 @@ mod tests {
         .enumerate()
         {
             buffer
-                .push(Some(frame(i as u64 + 1, *time)), None, *time)
+                .push(CameraInput::Frame(frame(i as u64 + 1, *time)), *time)
                 .unwrap();
         }
         let selection = selected(&mut buffer, 180_000);
@@ -309,16 +311,20 @@ mod tests {
         let mut buffer = CameraBuffer::new(CameraContext::Recent);
         for id in 1..=400 {
             buffer
-                .push(Some(frame(id, id * 1000)), None, id * 1000)
+                .push(CameraInput::Frame(frame(id, id * 1000)), id * 1000)
                 .unwrap();
         }
         assert_eq!(buffer.frames.len(), 300);
         assert!(
             buffer
-                .push(Some(frame(400, 400_000)), None, 400_000)
+                .push(CameraInput::Frame(frame(400, 400_000)), 400_000)
                 .is_err()
         );
-        assert!(buffer.push(Some(frame(401, 1)), None, 400_000).is_err());
+        assert!(
+            buffer
+                .push(CameraInput::Frame(frame(401, 1)), 400_000)
+                .is_err()
+        );
         let selection = selected(&mut buffer, 701_000);
         assert!(selection["frames"].as_array().unwrap().is_empty());
         assert_eq!(selection["evictedSincePreviousTurn"], 400);
@@ -329,7 +335,7 @@ mod tests {
         for id in 1..=20 {
             let mut f = frame(id, id * 1000);
             f.image.data = "YWJj".repeat(512 * 1024);
-            buffer.push(Some(f), None, id * 1000).unwrap();
+            buffer.push(CameraInput::Frame(f), id * 1000).unwrap();
         }
         assert_eq!(buffer.frames.len(), 16);
         let mut message = Message::user("original");
@@ -350,11 +356,13 @@ mod tests {
     fn latest_policy_and_legacy_receipt_clock_remain_explicit() {
         let mut buffer = CameraBuffer::new(CameraContext::Latest);
         for time in 0..20 {
-            buffer.push(None, Some(frame(0, 0).image), time).unwrap();
+            buffer
+                .push(CameraInput::Image(frame(0, 0).image), time)
+                .unwrap();
         }
         let selection = selected(&mut buffer, 20);
         assert_eq!(selection["frames"].as_array().unwrap().len(), 1);
         assert_eq!(selection["frames"][0]["clock"], "receipt");
-        assert!(buffer.push(Some(frame(30, 30)), None, 30).is_err());
+        assert!(buffer.push(CameraInput::Frame(frame(30, 30)), 30).is_err());
     }
 }

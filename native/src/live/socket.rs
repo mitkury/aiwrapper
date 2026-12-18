@@ -99,9 +99,29 @@ impl LiveConfig {
         model: impl Into<String>,
         api_key: impl Into<String>,
     ) -> Self {
-        Self { on_usage:None,provider,model:model.into(),api_key:api_key.into(),voice:if provider == LiveProvider::Google {"Kore"} else {"marin"}.into(),
-            endpoint:if provider == LiveProvider::Google {"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"} else {"wss://api.openai.com/v1/realtime"}.into(),
-            instructions:String::new(),tools:vec![],settings:BTreeMap::new(),headers:BTreeMap::new(),cancellation:CancellationToken::new(),connect_timeout:Duration::from_secs(15),resumption:None,ephemeral:false }
+        let (voice, endpoint) = match provider {
+            LiveProvider::Google => (
+                "Kore",
+                "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+            ),
+            LiveProvider::Openai => ("marin", "wss://api.openai.com/v1/realtime"),
+        };
+        Self {
+            provider,
+            model: model.into(),
+            api_key: api_key.into(),
+            voice: voice.into(),
+            endpoint: endpoint.into(),
+            instructions: String::new(),
+            tools: vec![],
+            settings: BTreeMap::new(),
+            headers: BTreeMap::new(),
+            cancellation: CancellationToken::new(),
+            connect_timeout: Duration::from_secs(15),
+            resumption: None,
+            ephemeral: false,
+            on_usage: None,
+        }
     }
     pub async fn connect(self) -> Result<LiveSession> {
         self.connect_with(&WebSocketTransport).await
@@ -233,9 +253,7 @@ impl LiveConfig {
                 state: Mutex::new(LiveState {
                     sender: Some(socket.sender),
                     phase: ResponsePhase::Idle,
-                    interrupted: false,
-                    pending_response: false,
-                    has_tools: false,
+                    next_response: NextResponse::None,
                     silent_tools: self
                         .tools
                         .iter()
@@ -355,8 +373,8 @@ impl SocketSender {
             let mut state = self.connection.state.lock().await;
             state.send(json!({"type":"conversation.item.create","item":{"type":"message","role":if role==Role::Assistant {"assistant"} else {"user"},"content":[{"type":if role==Role::Assistant {"output_text"} else {"input_text"},"text":text}]}}), &self.connection.cancellation).await?;
             if turn_complete {
-                state.pending_response = true;
                 state.interrupt(true, &self.connection.cancellation).await?;
+                state.next_response = NextResponse::User;
                 state
                     .continue_response(&self.connection.cancellation)
                     .await?;
@@ -478,7 +496,6 @@ impl SocketSender {
         }
         let mut state = self.connection.state.lock().await;
         crate::error::check_cancel(&self.connection.cancellation)?;
-        state.pending_response = false;
         state.interrupt(true, &self.connection.cancellation).await?;
         self.connection.changed.notify_one();
         Ok(())
@@ -533,6 +550,19 @@ enum ResponsePhase {
     Idle,
     Requested,
     Active,
+    Cancelling,  // Suppress output until response.done.
+    Interrupted, // Suppress late output until the next response starts.
+}
+impl ResponsePhase {
+    fn interrupted(&self) -> bool {
+        matches!(self, Self::Cancelling | Self::Interrupted)
+    }
+}
+#[derive(PartialEq, Eq)]
+enum NextResponse {
+    None,
+    User,
+    AfterTools,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 enum ToolState {
@@ -543,9 +573,7 @@ enum ToolState {
 struct LiveState {
     sender: Option<JsonSink>,
     phase: ResponsePhase,
-    interrupted: bool,
-    pending_response: bool,
-    has_tools: bool,
+    next_response: NextResponse,
     /// Tools whose calls end the turn without a reply ([`ToolDefinition::silent`]).
     silent_tools: HashSet<String>,
     calls: BTreeMap<String, ToolState>,
@@ -712,20 +740,25 @@ impl LiveState {
         result
     }
     async fn continue_response(&mut self, cancellation: &CancellationToken) -> Result<()> {
-        let tools_ready = self.has_tools
-            && !self.interrupted
-            && !self
-                .calls
-                .values()
-                .any(|call| matches!(call, ToolState::Pending(_)));
-        if self.phase == ResponsePhase::Idle && (self.pending_response || tools_ready) {
-            self.send(json!({"type":"response.create"}), cancellation)
-                .await?;
-            self.phase = ResponsePhase::Requested;
-            self.pending_response = false;
-            self.has_tools = false;
-            self.interrupted = false;
+        if !matches!(self.phase, ResponsePhase::Idle | ResponsePhase::Interrupted) {
+            return Ok(());
         }
+        match self.next_response {
+            NextResponse::None => return Ok(()),
+            NextResponse::AfterTools
+                if self
+                    .calls
+                    .values()
+                    .any(|c| matches!(c, ToolState::Pending(_))) =>
+            {
+                return Ok(());
+            }
+            NextResponse::User | NextResponse::AfterTools => {}
+        }
+        self.send(json!({"type":"response.create"}), cancellation)
+            .await?;
+        self.phase = ResponsePhase::Requested;
+        self.next_response = NextResponse::None;
         Ok(())
     }
     fn cancel_tools(&mut self) {
@@ -746,11 +779,13 @@ impl LiveState {
         send_cancel: bool,
         cancellation: &CancellationToken,
     ) -> Result<()> {
-        if self.interrupted || (self.phase == ResponsePhase::Idle && !self.has_tools) {
-            return Ok(());
-        }
-        self.interrupted = true;
-        self.has_tools = false;
+        let waiting_for_tools = self.next_response == NextResponse::AfterTools;
+        self.next_response = NextResponse::None;
+        self.phase = match self.phase {
+            ResponsePhase::Idle if waiting_for_tools => ResponsePhase::Interrupted,
+            ResponsePhase::Requested | ResponsePhase::Active => ResponsePhase::Cancelling,
+            _ => return Ok(()),
+        };
         self.events.retain(|event| {
             !matches!(
                 event,
@@ -761,7 +796,7 @@ impl LiveState {
         });
         self.events.push_back(LiveEvent::Interrupted);
         self.cancel_tools();
-        if send_cancel && self.phase != ResponsePhase::Idle {
+        if send_cancel && self.phase == ResponsePhase::Cancelling {
             self.send(json!({"type":"response.cancel"}), cancellation)
                 .await?;
         }
@@ -791,8 +826,9 @@ impl LiveState {
         if !self.calls.contains_key(id) {
             self.calls
                 .insert(id.into(), ToolState::Pending(name.into()));
-            // A silent call's result never asks for a reply.
-            self.has_tools |= !self.silent_tools.contains(name);
+            if !self.silent_tools.contains(name) {
+                self.next_response = NextResponse::AfterTools;
+            }
             self.events.push_back(LiveEvent::ToolCall {
                 call_id: id.into(),
                 name: name.into(),
@@ -930,8 +966,19 @@ impl LiveState {
                 }
             }
         }
-        if let Some(activity) = value["voiceActivity"]["voiceActivityType"].as_str() {
-            self.events.push_back(LiveEvent::ProviderState { state: json!({"inputActivity":match activity { "ACTIVITY_START" => "start", "ACTIVITY_END" => "end", _ => activity }}) });
+        let activity = &value["voiceActivity"];
+        if let Some(kind) = activity["voiceActivityType"]
+            .as_str()
+            .or_else(|| activity["type"].as_str())
+        {
+            let input = match kind {
+                "ACTIVITY_START" => "start",
+                "ACTIVITY_END" => "end",
+                other => other,
+            };
+            self.events.push_back(LiveEvent::ProviderState {
+                state: json!({"inputActivity":input}),
+            });
         }
         if content.get("waitingForInput").is_some() {
             self.events.push_back(LiveEvent::ProviderState {
@@ -946,7 +993,7 @@ impl LiveState {
     }
     fn openai_call(&mut self, item: &Value) -> Result<()> {
         let id = item["call_id"].as_str().unwrap_or("");
-        if self.interrupted {
+        if self.phase.interrupted() {
             self.calls.insert(id.into(), ToolState::Cancelled);
             return Ok(());
         }
@@ -960,20 +1007,19 @@ impl LiveState {
         let kind = value["type"].as_str().unwrap_or("");
         match kind {
             "response.created" => {
-                if self.phase == ResponsePhase::Active {
-                    return Err(Error::Protocol("overlapping live responses".into()));
-                }
-                if self.phase != ResponsePhase::Requested {
-                    self.cancel_tools();
-                    self.interrupted = false;
+                match self.phase {
+                    ResponsePhase::Cancelling => return Ok(()),
+                    ResponsePhase::Active => {
+                        return Err(Error::Protocol("overlapping live responses".into()));
+                    }
+                    ResponsePhase::Idle | ResponsePhase::Interrupted => self.cancel_tools(),
+                    ResponsePhase::Requested => {}
                 }
                 self.phase = ResponsePhase::Active;
-                self.has_tools = false;
-                if !self.interrupted {
-                    self.events.push_back(LiveEvent::ResponseStarted);
-                }
+                self.next_response = NextResponse::None;
+                self.events.push_back(LiveEvent::ResponseStarted);
             }
-            "response.output_audio.delta" | "response.audio.delta" if !self.interrupted => {
+            "response.output_audio.delta" | "response.audio.delta" if !self.phase.interrupted() => {
                 self.audio(value["delta"].as_str().unwrap_or(""), &value)?
             }
             "input_audio_buffer.speech_started" => {
@@ -981,7 +1027,6 @@ impl LiveState {
                     id: value["item_id"].as_str().map(str::to_owned),
                 });
                 // Server VAD owns the next response; do not race it with a queued text request.
-                self.pending_response = false;
                 self.interrupt(false, cancellation).await?;
             }
             "response.function_call_arguments.done" => self.openai_call(&value)?,
@@ -990,14 +1035,21 @@ impl LiveState {
             }
             "response.done" => {
                 let status = value["response"]["status"].as_str().unwrap_or("");
-                if status == "cancelled" || status == "failed" {
-                    self.interrupt(false, cancellation).await?;
+                if matches!(status, "cancelled" | "failed") {
+                    // Acknowledging our own cancellation must preserve the queued user turn.
+                    if !self.phase.interrupted() {
+                        self.interrupt(false, cancellation).await?;
+                    }
                 } else if let Some(items) = value["response"]["output"].as_array() {
                     for item in items.iter().filter(|item| item["type"] == "function_call") {
                         self.openai_call(item)?;
                     }
                 }
-                self.phase = ResponsePhase::Idle;
+                self.phase = if self.phase.interrupted() {
+                    ResponsePhase::Interrupted
+                } else {
+                    ResponsePhase::Idle
+                };
                 if status == "failed" {
                     return Err(Error::Protocol(
                         value["response"]["status_details"].to_string(),
@@ -1017,7 +1069,7 @@ impl LiveState {
                 || kind.starts_with("response.output_text.") =>
             {
                 let input = kind.starts_with("conversation.item.input");
-                if self.interrupted && !input {
+                if self.phase.interrupted() && !input {
                     return Ok(());
                 }
                 if let Some(text) = value["delta"]

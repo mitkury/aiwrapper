@@ -1,5 +1,5 @@
 //! A bounded STT → language provider → speech pipeline. LiveAgent executes tools.
-use super::camera::{CameraBuffer, prune};
+use super::camera::{CameraBuffer, CameraInput, prune};
 use super::*;
 use crate::speech_stream::{
     SpeechEvent, SpeechOutput, SpeechTiming, TranscriptionEvent, TranscriptionSession,
@@ -57,7 +57,7 @@ impl CascadeConfig {
         let sender = CascadeSender {
             commands,
             cancellation: cancellation.clone(),
-            input,
+            input: input.clone(),
         };
         let receiver = CascadeReceiver {
             events: output,
@@ -66,8 +66,7 @@ impl CascadeConfig {
             cancellation: cancellation.clone(),
             generation: generation.clone(),
         };
-        let tools = self.tools.clone();
-        let speech_input = self.transcription.as_ref().map(|s| s.input.clone());
+        let offered = self.tools.iter().map(|tool| tool.name.clone()).collect();
         tokio::spawn(async move {
             let mut actor = Actor::new(self, events, cancellation.clone(), generation, seen_calls);
             let result = actor.run(rx).await;
@@ -76,7 +75,7 @@ impl CascadeConfig {
                 *failure.lock().unwrap() = Some(error);
             }
             cancellation.cancel();
-            if let Some(input) = speech_input {
+            if let Some(input) = input {
                 let _ = tokio::time::timeout(Duration::from_secs(1), input.close()).await;
             }
         });
@@ -87,7 +86,7 @@ impl CascadeConfig {
             receiver: LiveReceiver {
                 backend: ReceiverBackend::Cascade(receiver),
             },
-            tools,
+            offered,
         })
     }
 }
@@ -99,8 +98,7 @@ pub(super) struct CascadeSender {
 }
 enum Command {
     Text(String, Role, bool),
-    Image(LiveImage),
-    Camera(CameraFrame),
+    Camera(CameraInput),
     Results(Vec<LiveToolResult>),
     Interrupt,
     Played(String, usize, u64),
@@ -151,15 +149,17 @@ impl CascadeSender {
             data: data.into(),
             mime_type: mime.into(),
         };
-        image.validate()?;
         if data.len() > 2 * 1024 * 1024 {
             return Err(Error::Invalid("camera image exceeds 2 MiB".into()));
         }
-        self.request(Command::Image(image)).await
+        image.validate()?;
+        self.request(Command::Camera(CameraInput::Image(image)))
+            .await
     }
     pub async fn append_camera_frame(&self, frame: &CameraFrame) -> Result<()> {
         frame.validate()?;
-        self.request(Command::Camera(frame.clone())).await
+        self.request(Command::Camera(CameraInput::Frame(frame.clone())))
+            .await
     }
     pub async fn send_tool_results(&self, results: &[LiveToolResult]) -> Result<()> {
         self.request(Command::Results(results.to_vec())).await
@@ -178,7 +178,7 @@ impl CascadeSender {
         Ok(())
     }
 }
-type Output = (Option<u64>, Result<Vec<LiveEvent>>);
+type Output = (Option<u64>, Vec<LiveEvent>);
 pub(super) struct CascadeReceiver {
     events: mpsc::Receiver<Output>,
     failure: Arc<std::sync::Mutex<Option<Error>>>,
@@ -203,7 +203,7 @@ impl CascadeReceiver {
                 return Ok(None);
             };
             if generation.is_none_or(|g| g == self.generation.load(Ordering::SeqCst)) {
-                return result.map(Some);
+                return Ok(Some(result));
             }
         }
     }
@@ -220,7 +220,7 @@ impl CascadeReceiver {
         let mut events: Vec<_> = self.queued.drain(..).collect();
         while let Ok((generation, result)) = self.events.try_recv() {
             if generation.is_none_or(|g| g == self.generation.load(Ordering::SeqCst)) {
-                events.extend(result?);
+                events.extend(result);
             }
         }
         Ok(events)
@@ -323,6 +323,47 @@ impl Round {
             && self.segments.iter().all(Segment::played_in_full)
     }
 
+    fn update_text(&mut self, text: &str, trigger: SegmentTrigger) -> Result<()> {
+        if !text.starts_with(&self.text) || text.len() > 65536 {
+            return Err(Error::Protocol(
+                "language text revised or exceeded 64 KiB".into(),
+            ));
+        }
+        self.text.push_str(&text[self.text.len()..]);
+        self.segment(trigger)
+    }
+
+    fn segment(&mut self, trigger: SegmentTrigger) -> Result<()> {
+        let GenerationPhase::Generating(synthesis) = &self.generation else {
+            return Ok(());
+        };
+        loop {
+            let remaining = &self.text[self.segmented..];
+            let end = segment_end(remaining, trigger);
+            if end == 0 {
+                break;
+            }
+            let text = &remaining[..end];
+            let start = self.segmented;
+            self.segmented += end;
+            if text.trim().is_empty() {
+                continue;
+            }
+            let index = self.segments.len();
+            synthesis
+                .try_send((index, text.to_owned()))
+                .map_err(|_| Error::Protocol("speech text queue overflow".into()))?;
+            self.segments.push(Segment {
+                start,
+                timing: vec![],
+                end: self.segmented,
+                audio: SegmentAudio::Pending,
+                played_ms: 0,
+            });
+        }
+        Ok(())
+    }
+
     fn playback_cut(&self, confirmed: bool) -> PlaybackCut {
         let mut end = 0;
         let mut accuracy = "segment-boundary";
@@ -405,7 +446,7 @@ struct Actor {
     round: Option<Round>,
     pending: BTreeMap<String, String>,
     seen_calls: HashSet<String>,
-    queued: VecDeque<Message>,
+    queued: Vec<Message>,
     camera: CameraBuffer,
     started: tokio::time::Instant,
     last_committed_turn: Option<u64>,
@@ -434,14 +475,14 @@ impl Actor {
             round: None,
             pending: BTreeMap::new(),
             seen_calls,
-            queued: VecDeque::new(),
+            queued: Vec::new(),
             last_committed_turn: None,
             rounds: 0,
             next_reply: NextReply::None,
         }
     }
     fn emit(&self, generation: Option<u64>, events: Vec<LiveEvent>) -> Result<()> {
-        self.output.try_send((generation, Ok(events))).map_err(|_| {
+        self.output.try_send((generation, events)).map_err(|_| {
             Error::Protocol("cascade output overflow; consumer must keep polling".into())
         })
     }
@@ -484,7 +525,9 @@ impl Actor {
                 _ = flush.tick() => {
                     if matches!(self.next_reply, NextReply::ToolContinuation(t) if t.elapsed() > Duration::from_secs(30)) { return Err(Error::Protocol("playback acknowledgement timed out before tool continuation".into())); }
                     if matches!(self.playback(), PlaybackPhase::AwaitingStop(at) if at.elapsed() >= Duration::from_millis(500)) { self.finish_cut(false)?; }
-                    self.segment(SegmentTrigger::Timer)?;
+                    if let Some(round) = &mut self.round {
+                        round.segment(SegmentTrigger::Timer)?;
+                    }
                 },
             }
         }
@@ -565,20 +608,10 @@ impl Actor {
                     .push(Message::text(role, text));
                 Ok(())
             }
-            Command::Image(image) => {
-                let event = self.camera.push(
-                    None,
-                    Some(image),
-                    self.started.elapsed().as_millis() as u64,
-                )?;
-                self.diagnostic(event)
-            }
-            Command::Camera(frame) => {
-                let event = self.camera.push(
-                    Some(frame),
-                    None,
-                    self.started.elapsed().as_millis() as u64,
-                )?;
+            Command::Camera(input) => {
+                let event = self
+                    .camera
+                    .push(input, self.started.elapsed().as_millis() as u64)?;
                 self.diagnostic(event)
             }
             Command::Interrupt => self.interrupt(),
@@ -653,10 +686,7 @@ impl Actor {
                 if self.pending.is_empty() {
                     if !self.queued.is_empty() {
                         // Keep queued input in history even when Stop cancelled its reply.
-                        self.config
-                            .conversation
-                            .messages
-                            .extend(self.queued.drain(..));
+                        self.config.conversation.messages.append(&mut self.queued);
                         self.rounds = 0;
                         if self.next_reply == NextReply::UserTurn {
                             self.start()?;
@@ -681,7 +711,7 @@ impl Actor {
         self.camera
             .attach(&mut message, self.started.elapsed().as_millis() as u64);
         if !self.pending.is_empty() {
-            self.queued.push_back(message);
+            self.queued.push(message);
             self.next_reply = NextReply::UserTurn;
             return self.diagnostic(json!({"kind":"waiting-for-tools"}));
         }
@@ -934,21 +964,17 @@ impl Actor {
         self.emit(Some(generation), vec![LiveEvent::ResponseStarted])
     }
     fn work(&mut self, work: Work) -> Result<()> {
+        let Some(round) = &mut self.round else {
+            return Err(Error::Protocol("cascade update without a response".into()));
+        };
+        let id = round.id;
         match work {
-            Work::ProviderRequest(request) => self.diagnostic(json!({"kind":"provider-request","itemId":self.round.as_ref().unwrap().id.to_string(),"request":request})),
+            Work::ProviderRequest(request) => self.diagnostic(json!({"kind":"provider-request","itemId":id.to_string(),"request":request})),
             Work::Text(text) => {
-                let round = self.round.as_mut().unwrap();
                 if text == round.text {
                     return Ok(());
                 }
-                if !text.starts_with(&round.text) || text.len() > 65536 {
-                    return Err(Error::Protocol(
-                        "language text revised or exceeded 64 KiB".into(),
-                    ));
-                }
-                round.text = text.clone();
-                self.config.conversation.messages[round.message] = Message::assistant(&text);
-                let id = round.id;
+                round.update_text(&text, SegmentTrigger::Update)?;
                 self.emit(
                     Some(id),
                     vec![LiveEvent::Transcript {
@@ -958,17 +984,13 @@ impl Actor {
                         id: Some(id.to_string()),
                         text_output: true,
                     }],
-                )?;
-                self.segment(SegmentTrigger::Update)
+                )
             }
             Work::Done(result) => {
                 let message = result?;
-                self.work(Work::Text(message.answer()))?;
-                self.segment(SegmentTrigger::Finished)?;
-                let round = self.round.as_mut().unwrap();
-                // Leaving Generating closes the sender so synthesis can drain.
+                let calls = message.validated_calls(&mut self.seen_calls)?;
+                round.update_text(&message.answer(), SegmentTrigger::Finished)?;
                 round.generation = GenerationPhase::DrainingSpeech;
-                let id = round.id;
                 let mut events = vec![LiveEvent::Transcript {
                     input: false,
                     text: round.text.clone(),
@@ -976,27 +998,12 @@ impl Actor {
                     id: Some(id.to_string()),
                     text_output: true,
                 }];
-                for item in &message.items {
-                    if let Item::Tool {
-                        call_id,
-                        name,
-                        arguments,
-                        ..
-                    } = item
-                    {
-                        if !self.seen_calls.insert(call_id.clone()) {
-                            return Err(Error::Protocol("model reused a tool call ID".into()));
-                        }
-                        if !self.config.tools.iter().any(|t| t.name == *name && t.silent) {
-                            self.next_reply = NextReply::AwaitingToolResults;
-                        }
-                        self.pending.insert(call_id.clone(), name.clone());
-                        events.push(LiveEvent::ToolCall {
-                            call_id: call_id.clone(),
-                            name: name.clone(),
-                            arguments: arguments.clone(),
-                        });
+                for (call_id, name, arguments) in calls {
+                    self.pending.insert(call_id.clone(), name.clone());
+                    if !self.config.tools.iter().any(|t| t.name == name && t.silent) {
+                        self.next_reply = NextReply::AwaitingToolResults;
                     }
+                    events.push(LiveEvent::ToolCall { call_id, name, arguments });
                 }
                 self.config.conversation.messages[round.message] = message;
                 events.push(LiveEvent::ResponseEnded);
@@ -1004,7 +1011,6 @@ impl Actor {
                 self.report_history()
             }
             Work::Audio(index, frame) => {
-                let round = self.round.as_mut().unwrap();
                 let segment = &mut round.segments[index];
                 let count = frame.samples.len() as u64;
                 match &mut segment.audio {
@@ -1013,7 +1019,6 @@ impl Actor {
                     SegmentAudio::Streaming { .. } => return Err(Error::Protocol("speech sample rate changed within a segment".into())),
                     SegmentAudio::Finished { .. } => return Err(Error::Protocol("audio after segment completion".into())),
                 }
-                let id = round.id;
                 self.emit(
                     Some(id),
                     vec![LiveEvent::Audio {
@@ -1023,9 +1028,8 @@ impl Actor {
                     }],
                 )
             }
-            Work::SynthesisText(index, text) => self.diagnostic(json!({"kind":"tts-input","itemId":self.round.as_ref().unwrap().id.to_string(),"contentIndex":index,"text":text})),
+            Work::SynthesisText(index, text) => self.diagnostic(json!({"kind":"tts-input","itemId":id.to_string(),"contentIndex":index,"text":text})),
             Work::Timing(index, points) => {
-                let round = self.round.as_mut().unwrap();
                 let segment = &mut round.segments[index];
                 for point in points {
                     let previous = segment.timing.last();
@@ -1040,7 +1044,6 @@ impl Actor {
                 Ok(())
             }
             Work::SegmentDone(index) => {
-                let round = self.round.as_mut().unwrap();
                 let segment = &mut round.segments[index];
                 if !matches!(segment.audio, SegmentAudio::Streaming { .. }) {
                     return Err(Error::Protocol("speech provider returned no audio".into()));
@@ -1051,49 +1054,12 @@ impl Actor {
                 self.diagnostic(state)
             }
             Work::Synthesized => {
-                self.round.as_mut().unwrap().generation = GenerationPhase::Synthesized;
-                self.diagnostic(json!({"kind":"synthesis-complete","itemId":self.round.as_ref().unwrap().id.to_string()}))?;
+                round.generation = GenerationPhase::Synthesized;
+                self.diagnostic(json!({"kind":"synthesis-complete","itemId":id.to_string()}))?;
                 self.advance()
             }
             Work::Failed(error) => Err(error),
         }
-    }
-    fn segment(&mut self, trigger: SegmentTrigger) -> Result<()> {
-        let Some(round) = self
-            .round
-            .as_mut()
-            .filter(|r| r.playback == PlaybackPhase::Open)
-        else {
-            return Ok(());
-        };
-        let GenerationPhase::Generating(synthesis) = &round.generation else {
-            return Ok(());
-        };
-        loop {
-            let remaining = &round.text[round.segmented..];
-            let end = segment_end(remaining, trigger);
-            if end == 0 {
-                break;
-            }
-            let text = &remaining[..end];
-            let start = round.segmented;
-            round.segmented += end;
-            if text.trim().is_empty() {
-                continue;
-            }
-            let index = round.segments.len();
-            synthesis
-                .try_send((index, text.to_owned()))
-                .map_err(|_| Error::Protocol("speech text queue overflow".into()))?;
-            round.segments.push(Segment {
-                start,
-                timing: vec![],
-                end: round.segmented,
-                audio: SegmentAudio::Pending,
-                played_ms: 0,
-            });
-        }
-        Ok(())
     }
 }
 

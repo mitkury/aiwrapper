@@ -115,9 +115,18 @@ pub struct LiveAgent {
     connected: bool,
     generation: u64,
 }
+fn offered_tools(session: &LiveSession, tools: Vec<Tool>) -> Result<BTreeMap<String, Tool>> {
+    validate_tools(&tools)?;
+    Ok(tools
+        .into_iter()
+        .filter(|tool| session.offered.contains(&tool.definition.name))
+        .map(|tool| (tool.definition.name.clone(), tool))
+        .collect())
+}
+
 impl LiveAgent {
     pub fn new(session: LiveSession, tools: Vec<Tool>, options: LiveAgentOptions) -> Result<Self> {
-        validate_tools(&tools)?;
+        let tools = offered_tools(&session, tools)?;
         if options.max_pending_tools == 0
             || options.max_argument_bytes == 0
             || options.max_result_bytes == 0
@@ -145,10 +154,7 @@ impl LiveAgent {
         ));
         Ok(Self {
             session,
-            tools: tools
-                .into_iter()
-                .map(|t| (t.definition.name.clone(), t))
-                .collect(),
+            tools,
             route,
             requests: Some(requests),
             results,
@@ -276,16 +282,7 @@ impl LiveAgent {
             name: name.into(),
             cancellation: cancellation.clone(),
         };
-        let tool = self
-            .tools
-            .get(name)
-            .filter(|_| {
-                self.session
-                    .tools
-                    .iter()
-                    .any(|definition| definition.name == name)
-            })
-            .cloned();
+        let tool = self.tools.get(name).cloned();
         self.requests
             .as_ref()
             .ok_or(Error::Cancelled)?
@@ -312,7 +309,7 @@ impl LiveAgent {
         tools: Vec<Tool>,
     ) -> Result<Vec<LiveAgentEvent>> {
         crate::error::check_cancel(&self.cancellation)?;
-        validate_tools(&tools)?;
+        let tools = offered_tools(&next, tools)?;
         // A cancelled select branch may have consumed a provider message while
         // waiting on a concurrent send. Finish it before fencing the connection.
         let received = self
@@ -343,10 +340,7 @@ impl LiveAgent {
         }
         let old = std::mem::replace(&mut self.session, next);
         route.sender = self.session.sender.clone();
-        self.tools = tools
-            .into_iter()
-            .map(|t| (t.definition.name.clone(), t))
-            .collect();
+        self.tools = tools;
         self.connected = true;
         drop(route);
         self.retry.notify_one();

@@ -803,6 +803,32 @@ async fn restored_tool_ids_cannot_be_dispatched_again() {
 }
 
 #[tokio::test]
+async fn malformed_call_blocks_dispatch_of_the_whole_batch() {
+    let call = |id: &str, arguments| Item::Tool {
+        call_id: id.into(),
+        name: "record".into(),
+        arguments,
+        thought_signature: None,
+    };
+    let message = Message::new(
+        Role::Assistant,
+        vec![call("one", json!({})), call("two", json!([]))],
+    );
+    let mut session = CascadeConfig::new(
+        Arc::new(MockLang::new([message])),
+        Arc::new(MockSpeechOutput),
+    )
+    .connect()
+    .unwrap();
+    session.sender.send_realtime_text("save").await.unwrap();
+    let error = failure_before(&mut session, |event| {
+        matches!(event, LiveEvent::ToolCall { .. })
+    })
+    .await;
+    assert!(matches!(error, Error::Protocol(message) if message.contains("invalid")));
+}
+
+#[tokio::test]
 async fn invalid_result_batch_is_atomic() {
     let first = Message::new(
         Role::Assistant,

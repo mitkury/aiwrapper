@@ -173,6 +173,38 @@ async fn explicit_interrupt_before_created_suppresses_output_and_cancels_once() 
 }
 
 #[tokio::test]
+async fn stop_during_cancellation_clears_the_queued_text_response() {
+    let (mut session, fixture) = openai_session(vec![
+        json!({"type":"response.created"}),
+        json!({"type":"response.done","response":{"status":"cancelled"}}),
+        json!({"type":"response.output_audio.delta","delta":"AQD//w=="}),
+        json!({"type":"input_audio_buffer.speech_started"}),
+    ])
+    .await;
+    let sender = &session.sender;
+    sender.send_text("first", Role::User, true).await.unwrap();
+    sender.send_text("second", Role::User, true).await.unwrap();
+    sender.interrupt().await.unwrap();
+    let receiver = &mut session.receiver;
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Interrupted)
+    ));
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ResponseEnded)
+    ));
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::SpeechStarted { .. })
+    ));
+    assert_eq!(fixture.count("response.cancel"), 1);
+    assert_eq!(fixture.count("response.create"), 1);
+    sender.send_text("third", Role::User, true).await.unwrap();
+    assert_eq!(fixture.count("response.create"), 2);
+}
+
+#[tokio::test]
 async fn new_text_cancels_active_response_and_waits_before_starting_another() {
     let (mut session, fixture) = openai_session(vec![
         json!({"type":"response.created"}),
@@ -1137,4 +1169,23 @@ fn silent_is_optional_in_tool_definitions() {
     })
     .silent();
     assert!(tool.definition.silent);
+}
+
+#[tokio::test]
+async fn google_reports_voice_activity_from_both_wire_shapes() {
+    let fixture = SocketFixture::new(vec![
+        json!({"setupComplete":{}}),
+        json!({"voiceActivity":{"type":"ACTIVITY_START"}}),
+        json!({"voiceActivity":{"voiceActivityType":"ACTIVITY_END"}}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Google, "test", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    for expected in ["start", "end"] {
+        assert!(matches!(
+            session.receiver.next_event().await.unwrap(),
+            Some(LiveEvent::ProviderState { state }) if state["inputActivity"] == expected
+        ));
+    }
 }

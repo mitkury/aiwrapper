@@ -138,15 +138,16 @@ async fn run() -> Result<()> {
         ),
     ];
     let live = config.live;
-    let session = connect(config, &tools, cancel.clone()).await?;
-    let input_sample_rate = session.sender.input_sample_rate();
+    let definitions = tools.iter().map(|tool| tool.definition.clone()).collect();
+    let session = connect(config, definitions, cancel.clone()).await?;
+    let mut agent = LiveAgent::new(session, tools, Default::default())?;
+    let sender = agent.sender();
+    let input_sample_rate = sender.input_sample_rate();
     if live {
         write(json!({"type":"model","event":{"type":"provider-state","state":{"kind":"connected","runtime":"rust","inputSampleRate":input_sample_rate}}})).await?;
     }
-    let mut agent = LiveAgent::new(session, tools, Default::default())?;
-    let sender = agent.sender();
     // Input has its own task: waiting for a command reply must not stop event polling.
-    let input = tokio::spawn(async move {
+    let mut input = tokio::spawn(async move {
         loop {
             let Some(text) = line(&mut reader).await? else {
                 break;
@@ -198,17 +199,18 @@ async fn run() -> Result<()> {
         }
         Ok::<(), Error>(())
     });
-    let mut input = input;
-    let result=async {
+    let result = async {
         loop {
-            tokio::select! {
+            let events = tokio::select! {
                 biased;
-                result=&mut input=>return result.map_err(|_|Error::Protocol("host input task failed".into()))?,
-                events=agent.next_events()=>match events? {
-                    Some(events)=>for event in events {tokio::time::timeout(Duration::from_secs(5),write(serde_json::to_value(event)?)).await.map_err(|_|Error::Protocol("browser stopped reading events".into()))??;},
-                    None=>return Ok(()),
-                },
-                _=tokio::time::sleep(Duration::from_secs(1800))=>return Err(Error::Protocol("session idle timeout".into())),
+                result = &mut input => return result.map_err(|_| Error::Protocol("host input task failed".into()))?,
+                events = agent.next_events() => events?,
+                _ = tokio::time::sleep(Duration::from_secs(1800)) => return Err(Error::Protocol("session idle timeout".into())),
+            };
+            let Some(events) = events else { return Ok(()) };
+            for event in events {
+                tokio::time::timeout(Duration::from_secs(5), write(serde_json::to_value(event)?))
+                    .await.map_err(|_| Error::Protocol("browser stopped reading events".into()))??;
             }
         }
     }.await;
@@ -218,7 +220,11 @@ async fn run() -> Result<()> {
     result
 }
 
-async fn connect(config: Config, tools: &[Tool], cancel: CancellationToken) -> Result<LiveSession> {
+async fn connect(
+    config: Config,
+    tools: Vec<ToolDefinition>,
+    cancel: CancellationToken,
+) -> Result<LiveSession> {
     let instructions = match config.instructions {
         Some(text) => text,
         None => {
@@ -252,45 +258,48 @@ async fn connect(config: Config, tools: &[Tool], cancel: CancellationToken) -> R
         let mut live = LiveConfig::new(provider, config.model, key(credential)?);
         live.voice = config.voice;
         live.instructions = instructions;
-        live.tools = tools.iter().map(|t| t.definition.clone()).collect();
+        live.tools = tools;
         live.cancellation = cancel;
         if let Ok(endpoint) = std::env::var("AIWRAPPER_LIVE_ENDPOINT") {
             live.endpoint = endpoint;
         }
         return live.connect().await;
     }
-    let language: Arc<dyn LanguageProvider> = if config.offline {
-        Arc::new(MockLang::interactive())
+    let mut cascade = if config.offline {
+        CascadeConfig::new(
+            Arc::new(MockLang::interactive()),
+            Arc::new(MockSpeechOutput),
+        )
     } else {
-        Arc::new(Lang::new(language_config(config.provider, config.model)?)?)
-    };
-    let speech: Arc<dyn SpeechOutput> = if config.offline {
-        Arc::new(MockSpeechOutput)
-    } else if config.tts == SpeechProvider::Deepgram {
-        Arc::new(DeepgramAura {
-            speech: config.tts.client()?,
-            model: config.tts_model,
-        })
-    } else {
-        let elevenlabs = config.tts == SpeechProvider::Elevenlabs;
-        let voice = if elevenlabs && config.voice.trim().is_empty() {
-            key("ELEVENLABS_VOICE_ID")?
-        } else {
-            config.voice
+        let language = Lang::new(language_config(config.provider, config.model)?)?;
+        let client = config.tts.client()?;
+        let speech: Arc<dyn SpeechOutput> = match config.tts {
+            SpeechProvider::Deepgram => Arc::new(DeepgramAura {
+                speech: client,
+                model: config.tts_model,
+            }),
+            SpeechProvider::Openai | SpeechProvider::Elevenlabs => {
+                let elevenlabs = config.tts == SpeechProvider::Elevenlabs;
+                let voice = if elevenlabs && config.voice.trim().is_empty() {
+                    key("ELEVENLABS_VOICE_ID")?
+                } else {
+                    config.voice
+                };
+                Arc::new(HttpSpeechOutput {
+                    speech: client,
+                    model: config.tts_model,
+                    voice,
+                    elevenlabs,
+                })
+            }
         };
-        Arc::new(HttpSpeechOutput {
-            speech: config.tts.client()?,
-            model: config.tts_model,
-            voice,
-            elevenlabs,
-        })
+        CascadeConfig::new(Arc::new(language), speech)
     };
-    let mut cascade = CascadeConfig::new(language, speech);
     cascade.cancellation = cancel.clone();
     cascade.camera_context = config.camera_context;
     cascade.capture_requests = true;
     cascade.conversation.instructions = instructions;
-    cascade.tools = tools.iter().map(|t| t.definition.clone()).collect();
+    cascade.tools = tools;
     if !config.offline && config.microphone {
         cascade.transcription = Some(
             DeepgramFlux {
