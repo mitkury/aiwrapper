@@ -271,6 +271,15 @@ var models = {
     },
     "creatorId": "allenai"
   },
+  "allenai/molmoweb2_2B": {
+    "id": "allenai/molmoweb2_2B",
+    "extends": "allenai/molmoweb2_4B",
+    "overrides": {
+      "name": "MolmoWeb 2 2B"
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "allenai"
+  },
   "allenai/molmoweb2_4B": {
     "id": "allenai/molmoweb2_4B",
     "name": "MolmoWeb 2 4B",
@@ -1991,6 +2000,45 @@ var models = {
     },
     "creatorId": "decagon"
   },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Fast",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "json-out",
+        "fn-out",
+        "reason"
+      ],
+      "context": {
+        "type": "token",
+        "total": 1e6,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "deepseek"
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Spot",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out"
+      ],
+      "context": {
+        "type": "token",
+        "total": 1048576,
+        "maxOutput": null
+      }
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch": {
     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214:batch",
     "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -2176,6 +2224,23 @@ var models = {
     ],
     "creatorId": "deepseek"
   },
+  "eleven_lipsync_v1": {
+    "id": "eleven_lipsync_v1",
+    "name": "Eleven Lipsync",
+    "license": "proprietary",
+    "capabilities": [
+      "video-in",
+      "audio-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "elevenlabs"
+  },
   "eleven_voice_changer_v2": {
     "id": "eleven_voice_changer_v2",
     "name": "ElevenLabs Voice Changer v2",
@@ -2291,6 +2356,26 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "google/embeddinggemma-biomed": {
+    "id": "google/embeddinggemma-biomed",
+    "name": "EmbeddingGemma for Biomedicine",
+    "license": "health-ai-developer-foundations",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "vec-out"
+    ],
+    "context": {
+      "type": "embedding",
+      "total": 8192,
+      "dimensions": 768,
+      "embeddingType": "multimodal",
+      "normalized": true
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "google"
   },
   "gemini-live-1": {
     "id": "gemini-live-1",
@@ -2686,6 +2771,7 @@ var models = {
       "audio-in",
       "audio-out",
       "video-in",
+      "video-out",
       "fn-out",
       "reason"
     ],
@@ -2701,7 +2787,18 @@ var models = {
     "id": "gemini-3.8-live-extended-thinking",
     "extends": "gemini-3.8-live",
     "overrides": {
-      "name": "Gemini 3.8 Live Extended Thinking"
+      "name": "Gemini 3.8 Live Extended Thinking",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "img-in",
+        "audio-in",
+        "audio-out",
+        "video-in",
+        "fn-out",
+        "reason"
+      ]
     },
     "releasedAt": "2026-09-15",
     "creatorId": "google"
@@ -3839,6 +3936,24 @@ var models = {
     },
     "creatorId": "heygen"
   },
+  "ibm-granite/granite-switch-4.2-preview": {
+    "id": "ibm-granite/granite-switch-4.2-preview",
+    "name": "Granite Switch 4.2 Preview",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "ibm"
+  },
   "ibm-granite/granite-4.1-3b-llmon-preview": {
     "id": "ibm-granite/granite-4.1-3b-llmon-preview",
     "name": "Granite 4.1 3B LLMON Preview",
@@ -4464,6 +4579,23 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "muse-realtime-voice-1.0": {
+    "id": "muse-realtime-voice-1.0",
+    "name": "Muse Realtime Voice 1.0",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "audio-out",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": 3600,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "meta"
   },
   "muse-image-2.0": {
     "id": "muse-image-2.0",
@@ -5188,6 +5320,56 @@ var models = {
       "license": "modified-mit"
     },
     "creatorId": "minimax"
+  },
+  "mistral-5-nano": {
+    "id": "mistral-5-nano",
+    "name": "Mistral 5 Nano",
+    "license": "mistral-5-ecosystem-open-weight-license",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "fn-out",
+      "json-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 262144
+    },
+    "aliases": [
+      "mistral-5-0-nano",
+      "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+    ],
+    "releasedAt": "2026-12-17",
+    "creatorId": "mistral"
+  },
+  "mistral-5-flash": {
+    "id": "mistral-5-flash",
+    "name": "Mistral 5 Flash",
+    "license": "mistral-5-ecosystem-open-weight-license",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "fn-out",
+      "json-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 262144
+    },
+    "aliases": [
+      "mistral-5-0-flash",
+      "mistralai/NemoChonk-Flash-422B-A24B-Preview"
+    ],
+    "releasedAt": "2026-12-17",
+    "creatorId": "mistral"
   },
   "mistralai/Mistral-Multimodal-Embed-1B": {
     "id": "mistralai/Mistral-Multimodal-Embed-1B",
@@ -6973,7 +7155,10 @@ var models = {
   "perplexity/hydra-1-flash": {
     "id": "perplexity/hydra-1-flash",
     "name": "Perplexity Hydra 1 Flash",
-    "license": "proprietary",
+    "license": "mit",
+    "aliases": [
+      "perplexity-ai/hydra-1-flash"
+    ],
     "capabilities": [
       "chat",
       "txt-in",
@@ -7988,6 +8173,27 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "recursive"
+  },
+  "sabicap/sabi-noema-1.5": {
+    "id": "sabicap/sabi-noema-1.5",
+    "name": "Sabi-Noema-1.5",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-16",
+    "creatorId": "sabi"
   },
   "fugu-max-v2.0": {
     "id": "fugu-max-v2.0",
@@ -10806,7 +11012,8 @@ var providers = {
       {
         "creator": "elevenlabs",
         "include": [
-          "eleven_voice_changer_v2"
+          "eleven_voice_changer_v2",
+          "eleven_lipsync_v1"
         ]
       }
     ]
@@ -10862,6 +11069,7 @@ var providers = {
         "creator": "google",
         "include": [
           "gemini-4-neon-cyber-permissive",
+          "gemini-3.8-live",
           "gemini-nano-banana-3",
           "gemini-transcribe-1",
           "gemini-transcribe-live-1",
@@ -10887,6 +11095,7 @@ var providers = {
         "creator": "google",
         "include": "all",
         "exclude": [
+          "google/embeddinggemma-biomed",
           "google/embeddinggemma-2",
           "gemini-3-pro-preview",
           "gemini-4-argon",
@@ -11118,6 +11327,7 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-realtime-voice-1.0",
           "muse-image-2.0",
           "muse-video-2.0",
           "muse-ember-1.1",
@@ -11329,6 +11539,24 @@ var providers = {
     "name": "Ollama",
     "models": [
       {
+        "creator": "nvidia",
+        "include": [
+          "nvidia/nemotron-3.5-decision-8b"
+        ],
+        "idOverrides": {
+          "nvidia/nemotron-3.5-decision-8b": "nemotron-3.5-decision:8b"
+        }
+      },
+      {
+        "creator": "cloudflare",
+        "include": [
+          "@cf/cloudflare/clef-2"
+        ],
+        "idOverrides": {
+          "@cf/cloudflare/clef-2": "clef-2"
+        }
+      },
+      {
         "creator": "deepseek",
         "include": [
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -11352,11 +11580,19 @@ var providers = {
         "creator": "allenai",
         "include": [
           "allenai/Molmo3-4B",
-          "allenai/Molmo3-8B"
+          "allenai/Molmo3-8B",
+          "allenai/molmoweb2_2B",
+          "allenai/molmoweb2_4B",
+          "allenai/molmoweb2_9B",
+          "allenai/molmoweb2_27B"
         ],
         "idOverrides": {
           "allenai/Molmo3-4B": "molmo3:4b",
-          "allenai/Molmo3-8B": "molmo3:8b"
+          "allenai/Molmo3-8B": "molmo3:8b",
+          "allenai/molmoweb2_2B": "molmoweb2:2b",
+          "allenai/molmoweb2_4B": "molmoweb2:4b",
+          "allenai/molmoweb2_9B": "molmoweb2:9b",
+          "allenai/molmoweb2_27B": "molmoweb2:27b"
         }
       },
       {
@@ -11871,6 +12107,8 @@ var providers = {
       {
         "creator": "mistral",
         "include": [
+          "mistral-5-nano",
+          "mistral-5-flash",
           "mistral-large-4",
           "mistral-medium-3-5",
           "mistral-small-2603",
@@ -11880,6 +12118,8 @@ var providers = {
           "ministral-3b-2512"
         ],
         "idOverrides": {
+          "mistral-5-nano": "mistralai/mistral-5-nano",
+          "mistral-5-flash": "mistralai/mistral-5-flash",
           "mistral-large-4": "mistralai/mistral-large-4-0",
           "mistral-medium-3-5": "mistralai/mistral-medium-3-5",
           "mistral-small-2603": "mistralai/mistral-small-2603",
@@ -12413,7 +12653,9 @@ var providers = {
           "deepseek-ai/DeepSeek-V4.1-Flash-1017",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
           "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
-          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot"
         ]
       },
       {
@@ -12481,6 +12723,14 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "mistral",
+        "include": [
+          "mistral-5-nano",
+          "mistral-5-flash"
+        ],
+        "idPrefix": "mistral/"
+      },
+      {
         "creator": "typesafe",
         "include": [
           "jev-1.16.0"
@@ -12524,6 +12774,7 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "muse-realtime-voice-1.0",
           "muse-image-2.0",
           "muse-video-2.0",
           "muse-ember-1.1"
@@ -12734,6 +12985,12 @@ var providers = {
   }
 };
 var organizations = {
+  "sabi": {
+    "name": "Sabi",
+    "websiteUrl": "https://www.sabi.com",
+    "country": "USA",
+    "founded": 2024
+  },
   "levanto": {
     "name": "Levanto Labs",
     "websiteUrl": "https://levanto.ai",
