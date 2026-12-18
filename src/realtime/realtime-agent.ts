@@ -94,12 +94,14 @@ export class RealtimeAgent extends Agent<
   }
 
   async sendAudio(frame: PcmAudioFrame): Promise<void> {
-    if (!this.speechSession) throw new Error("RealtimeAgent is not connected");
+    if (!this.speechSession || this.closing)
+      throw new Error("RealtimeAgent is not connected");
     await this.speechSession.appendAudio(frame);
   }
 
   async commitAudio(): Promise<LangMessages> {
-    if (!this.speechSession) throw new Error("RealtimeAgent is not connected");
+    if (!this.speechSession || this.closing)
+      throw new Error("RealtimeAgent is not connected");
     const before = this.finalTranscriptCount;
     const result = await this.speechSession.commit();
     // Providers normally invoke onTranscript before commit resolves. Keep this
@@ -111,6 +113,7 @@ export class RealtimeAgent extends Agent<
   }
 
   async sendText(text: string): Promise<LangMessages> {
+    if (this.closing) throw new Error("RealtimeAgent is closed");
     const normalized = text.trim();
     if (!normalized)
       throw new Error("RealtimeAgent text input cannot be empty");
@@ -137,28 +140,22 @@ export class RealtimeAgent extends Agent<
   async close(): Promise<LangMessages> {
     if (!this.runCompletion)
       throw new Error("RealtimeAgent has not been started");
-    if (!this.closing) {
-      this.closing = true;
-      this.interrupt("closed");
-      try {
-        await this.speechSession?.close();
-      } finally {
-        this.resolveClosed?.();
-      }
-    }
+    this.requestClose();
     return this.runCompletion;
+  }
+
+  private requestClose(): void {
+    if (this.closing) return;
+    this.closing = true;
+    this.interrupt("closed");
+    this.resolveClosed?.();
   }
 
   protected async runInternal(
     _input?: void,
     options?: { signal?: AbortSignal },
   ): Promise<LangMessages> {
-    const handleAbort = () => {
-      this.closing = true;
-      this.interrupt("closed");
-      void this.speechSession?.close();
-      this.resolveClosed?.();
-    };
+    const handleAbort = () => this.requestClose();
     try {
       options?.signal?.throwIfAborted();
       options?.signal?.addEventListener("abort", handleAbort, { once: true });
@@ -166,6 +163,7 @@ export class RealtimeAgent extends Agent<
         signal: options?.signal,
         onTranscript: (event) => this.handleTranscript(event),
         onSpeechActivity: (event) => {
+          if (this.closing) return;
           const active = event.type === "start";
           this.emit({ type: "speech", speaker: "user", active });
           if (active) {
@@ -176,30 +174,35 @@ export class RealtimeAgent extends Agent<
           }
         },
       });
-      if (this.closing) {
+      try {
+        if (this.closing) {
+          options?.signal?.throwIfAborted();
+          const error = new Error("RealtimeAgent was closed while connecting");
+          error.name = "AbortError";
+          throw error;
+        }
+        this.resolveConnected?.();
+        this.emit({ type: "connected" });
+        await this.closed;
+      } finally {
         await this.speechSession.close();
-        options?.signal?.throwIfAborted();
-        const error = new Error("RealtimeAgent was closed while connecting");
-        error.name = "AbortError";
-        throw error;
       }
-      this.resolveConnected?.();
-      this.emit({ type: "connected" });
-      await this.closed;
-      if (options?.signal?.aborted) await this.speechSession.close();
-      options?.signal?.throwIfAborted();
       await this.responseTask?.catch(() => undefined);
+      options?.signal?.throwIfAborted();
       this.emit({ type: "finished", output: this.messages });
       return this.messages;
     } catch (error) {
       this.rejectConnected?.(normalizeError(error));
       throw error;
     } finally {
+      this.closing = true;
+      this.speechSession = undefined;
       options?.signal?.removeEventListener("abort", handleAbort);
     }
   }
 
   private handleTranscript(event: TranscriptEvent): void {
+    if (this.closing) return;
     const final = event.type === "final";
     if (!final) {
       if (event.text) {
@@ -231,22 +234,30 @@ export class RealtimeAgent extends Agent<
   private queueResponse(text: string): Promise<LangMessages | undefined> {
     const previous = this.responseTask;
     if (previous) this.interrupt("new_turn");
+    const controller = new AbortController();
+    this.responseController = controller;
     const task = (async () => {
       await previous?.catch(() => undefined);
-      if (this.closing) return undefined;
-      return this.respond(text);
-    })().catch((error) => {
-      if (isAbortError(error)) return undefined;
-      this.emit({ type: "error", error: normalizeError(error) });
-      throw error;
-    });
+      if (controller.signal.aborted || this.closing) return undefined;
+      return this.respond(text, controller);
+    })()
+      .catch((error) => {
+        if (isAbortError(error)) return undefined;
+        this.emit({ type: "error", error: normalizeError(error) });
+        throw error;
+      })
+      .finally(() => {
+        if (this.responseController === controller)
+          this.responseController = undefined;
+      });
     this.responseTask = task;
     return task;
   }
 
-  private async respond(text: string): Promise<LangMessages> {
-    const controller = new AbortController();
-    this.responseController = controller;
+  private async respond(
+    text: string,
+    controller: AbortController,
+  ): Promise<LangMessages> {
     const segmenter = new StreamingTextSegmenter(this.segmenterOptions);
     const turnStartedAt = performance.now();
     let firstTokenReported = false;
@@ -308,22 +319,19 @@ export class RealtimeAgent extends Agent<
       const firstFrame = iterator.next();
       void firstFrame.catch(() => undefined);
       speechTail = speechTail.then(async () => {
-        try {
+        if (controller.signal.aborted) return;
+        this.emit({ type: "speech", speaker: "assistant", active: true });
+        let next = await firstFrame;
+        while (!next.done) {
           if (controller.signal.aborted) return;
-          this.emit({ type: "speech", speaker: "assistant", active: true });
-          let next = await firstFrame;
-          while (!next.done) {
-            const frame = next.value;
-            if (controller.signal.aborted) return;
-            emitAudio(frame);
-            next = await iterator.next();
-          }
-        } finally {
-          if (controller.signal.aborted) {
-            void iterator.return?.().catch(() => undefined);
-          }
+          emitAudio(next.value);
+          next = await iterator.next();
         }
+      }).finally(() => {
+        void iterator.return?.().catch(() => undefined);
       });
+      // Synthesis may reject while the model is still streaming.
+      void speechTail.catch(() => undefined);
     };
 
     const unsubscribe = this.chatAgent.subscribe((event) => {
@@ -390,6 +398,7 @@ export class RealtimeAgent extends Agent<
           for (const segment of segmenter.flush()) speak(segment);
           await speechTail;
         }
+        if (controller.signal.aborted) return output;
         this.emit({ type: "speech", speaker: "assistant", active: false });
         this.emit({
           type: "transcript",
@@ -405,6 +414,9 @@ export class RealtimeAgent extends Agent<
         this.emit({ type: "turn_complete", output });
       }
       return output;
+    } catch (error) {
+      controller.abort();
+      throw error;
     } finally {
       unsubscribe();
       segmenter.clear();
@@ -413,8 +425,6 @@ export class RealtimeAgent extends Agent<
           .then((session) => session.close())
           .catch(() => undefined);
       }
-      if (this.responseController === controller)
-        this.responseController = undefined;
     }
   }
 

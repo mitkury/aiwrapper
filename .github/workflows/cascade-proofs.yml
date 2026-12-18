@@ -1,0 +1,29 @@
+name: Cascade proofs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/cascade-proofs.yml
+      - native/src/live/cascade.rs
+      - native/Cargo.toml
+      - Cargo.toml
+      - Cargo.lock
+      - aimodels
+
+permissions:
+  contents: read
+
+jobs:
+  kani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install --locked kani-verifier --version 0.68.0
+      - run: cargo kani setup
+      - run: cargo kani -p aiwrapper --lib --output-format terse

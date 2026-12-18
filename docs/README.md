@@ -12,6 +12,8 @@
 - [Speech](speech.md): PCM, transcription, synthesis
 - [Realtime agents](realtime-agent.md): STT → LLM → TTS orchestration
 - [Playground](../playground/README.md): run the browser app
+- [Camera context and 3D simulator](native-vision.md): bounded frame selection and visual testing
+- [Rust cascade playground](native-cascade.md): native voice pipeline, setup and limits
 
 ## Development
 
@@ -25,6 +27,10 @@
 
 ## Proposals and remaining work
 
-- [Complete the native Rust runtime](dev/proposals/native-rust.md)
+- [Self-hosted simulator voice on Runpod](dev/proposals/self-hosted-voice.md)
+- [Visual context experiments](dev/proposals/visual-context.md)
+
+- [Rust cascade voice sessions](dev/proposals/rust-cascade-agent.md): Rust STT → LLM → TTS with browser playground validation
+- [Rust backend and thin clients](dev/proposals/native-rust.md)
 - [Pluggable interruption detection](dev/proposals/interruption-detection.md)
 - [Speaker verification and extraction](dev/proposals/speaker-verification-and-extraction.md)

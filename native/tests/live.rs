@@ -173,6 +173,38 @@ async fn explicit_interrupt_before_created_suppresses_output_and_cancels_once() 
 }
 
 #[tokio::test]
+async fn stop_during_cancellation_clears_the_queued_text_response() {
+    let (mut session, fixture) = openai_session(vec![
+        json!({"type":"response.created"}),
+        json!({"type":"response.done","response":{"status":"cancelled"}}),
+        json!({"type":"response.output_audio.delta","delta":"AQD//w=="}),
+        json!({"type":"input_audio_buffer.speech_started"}),
+    ])
+    .await;
+    let sender = &session.sender;
+    sender.send_text("first", Role::User, true).await.unwrap();
+    sender.send_text("second", Role::User, true).await.unwrap();
+    sender.interrupt().await.unwrap();
+    let receiver = &mut session.receiver;
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Interrupted)
+    ));
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ResponseEnded)
+    ));
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::SpeechStarted { .. })
+    ));
+    assert_eq!(fixture.count("response.cancel"), 1);
+    assert_eq!(fixture.count("response.create"), 1);
+    sender.send_text("third", Role::User, true).await.unwrap();
+    assert_eq!(fixture.count("response.create"), 2);
+}
+
+#[tokio::test]
 async fn new_text_cancels_active_response_and_waits_before_starting_another() {
     let (mut session, fixture) = openai_session(vec![
         json!({"type":"response.created"}),
@@ -407,6 +439,29 @@ impl LiveTransport for SocketFixture {
         })
     }
 }
+
+#[cfg(feature = "catalog")]
+#[tokio::test]
+async fn gemini_4_live_uses_the_embedded_google_model_for_audio() {
+    let model = models().id("gemini-4-live").unwrap();
+    assert!(model.can(&[
+        aimodels::Capability::AudioIn,
+        aimodels::Capability::AudioOut
+    ]));
+    let fixture = SocketFixture::new(vec![json!({"setupComplete":{}})]);
+    let session = LiveConfig::new(LiveProvider::Google, model.id_for("google").unwrap(), "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let setup = fixture.sent.lock().unwrap()[0]["setup"].clone();
+    assert_eq!(setup["model"], "models/gemini-4-live");
+    assert_eq!(
+        setup["generationConfig"]["responseModalities"],
+        json!(["AUDIO"])
+    );
+    session.sender.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn google_waits_for_setup_then_sends_pcm_context_and_manual_results() {
     let fixture = SocketFixture::new(vec![
@@ -655,6 +710,38 @@ async fn send_failure_wakes_the_receiver_and_stops_sender_clones() {
             .await
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn dropping_the_receiver_stops_all_senders_without_cancelling_the_host() {
+    for provider in [LiveProvider::Google, LiveProvider::Openai] {
+        let parent = CancellationToken::new();
+        let mut config = LiveConfig::new(provider, "test", "key");
+        config.cancellation = parent.clone();
+        let mut fixture = SocketFixture::new(vec![if provider == LiveProvider::Google {
+            json!({"setupComplete":{}})
+        } else {
+            json!({"type":"session.updated"})
+        }]);
+        fixture.stay_open = true;
+        let session = config.connect_with(&fixture).await.unwrap();
+        let cloned = session.sender.clone();
+        drop(session.receiver);
+        for sender in [session.sender, cloned] {
+            assert!(matches!(
+                tokio::time::timeout(
+                    Duration::from_secs(1),
+                    sender.send_text("late", Role::User, false)
+                )
+                .await
+                .unwrap(),
+                Err(Error::Cancelled)
+            ));
+            sender.close().await.unwrap();
+        }
+        assert!(!parent.is_cancelled());
+        assert_eq!(fixture.sent.lock().unwrap().len(), 1, "only setup was sent");
+    }
 }
 
 #[tokio::test]
@@ -1082,4 +1169,23 @@ fn silent_is_optional_in_tool_definitions() {
     })
     .silent();
     assert!(tool.definition.silent);
+}
+
+#[tokio::test]
+async fn google_reports_voice_activity_from_both_wire_shapes() {
+    let fixture = SocketFixture::new(vec![
+        json!({"setupComplete":{}}),
+        json!({"voiceActivity":{"type":"ACTIVITY_START"}}),
+        json!({"voiceActivity":{"voiceActivityType":"ACTIVITY_END"}}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Google, "test", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    for expected in ["start", "end"] {
+        assert!(matches!(
+            session.receiver.next_event().await.unwrap(),
+            Some(LiveEvent::ProviderState { state }) if state["inputActivity"] == expected
+        ));
+    }
 }

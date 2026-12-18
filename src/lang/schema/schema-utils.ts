@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import { zodToJsonSchema as zodToJsonSchemaPkg } from 'zod-to-json-schema';
 import { Ajv, type ErrorObject } from 'ajv';
 

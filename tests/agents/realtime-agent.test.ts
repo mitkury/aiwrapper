@@ -355,6 +355,96 @@ describe("RealtimeAgent", () => {
     expect(transcripts).toEqual(["hello "]);
   });
 
+  it("stops typed input before its queued response starts", async () => {
+    const agent = new RealtimeAgent(Lang.mockResponseStream({ message: "Stale." }), {
+      speechToText: SpeechToText.mock(),
+      textToSpeech: TextToSpeech.mock(),
+    });
+    const events: string[] = [];
+    agent.subscribe((event) => events.push(event.type));
+    await agent.connect();
+    const pending = agent.sendText("Start");
+    agent.interrupt();
+    await pending;
+    await agent.close();
+    expect(events).toContain("interrupted");
+    expect(events).not.toContain("turn_complete");
+    expect(events).not.toContain("audio");
+  });
+
+  it("keeps an interruption during the last audio frame from completing a turn", async () => {
+    const agent = new RealtimeAgent(Lang.mockResponseStream({ message: "Reply." }), {
+      speechToText: SpeechToText.mock(),
+      textToSpeech: TextToSpeech.mock({ delayMs: 10 }),
+    });
+    const events: string[] = [];
+    agent.subscribe((event) => {
+      events.push(event.type);
+      if (event.type === "audio") agent.interrupt();
+    });
+    await agent.connect();
+    await agent.sendText("Start");
+    await agent.close();
+    expect(events).toContain("interrupted");
+    expect(events).not.toContain("turn_complete");
+  });
+
+  it("closes a provider that finishes connecting after shutdown", async () => {
+    const speechToText = SpeechToText.mock();
+    const session = await speechToText.createSession();
+    const close = vi.spyOn(session, "close");
+    let finishConnecting!: () => void;
+    vi.spyOn(speechToText, "createSession").mockReturnValue(new Promise((resolve) => {
+      finishConnecting = () => resolve(session);
+    }));
+    const agent = new RealtimeAgent(Lang.mockResponseStream(), {
+      speechToText,
+      textToSpeech: TextToSpeech.mock(),
+    });
+    const connecting = agent.connect();
+    const closing = agent.close();
+    finishConnecting();
+    await expect(connecting).rejects.toMatchObject({ name: "AbortError" });
+    await expect(closing).rejects.toMatchObject({ name: "AbortError" });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares provider shutdown errors across concurrent close calls", async () => {
+    const speechToText = SpeechToText.mock();
+    const session = await speechToText.createSession();
+    const close = vi.spyOn(session, "close").mockRejectedValue(new Error("STT close failed"));
+    vi.spyOn(speechToText, "createSession").mockResolvedValue(session);
+    const agent = new RealtimeAgent(Lang.mockResponseStream(), {
+      speechToText,
+      textToSpeech: TextToSpeech.mock(),
+    });
+    await agent.connect();
+    await Promise.all([agent.close(), agent.close()].map(
+      (closing) => expect(closing).rejects.toThrow("STT close failed"),
+    ));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the transcription session once and rejects input after shutdown", async () => {
+    const controller = new AbortController();
+    const speechToText = SpeechToText.mock();
+    const session = await speechToText.createSession();
+    const close = vi.spyOn(session, "close");
+    const append = vi.spyOn(session, "appendAudio");
+    vi.spyOn(speechToText, "createSession").mockResolvedValue(session);
+    const agent = new RealtimeAgent(Lang.mockResponseStream({ message: "Unused." }), {
+      speechToText,
+      textToSpeech: TextToSpeech.mock(),
+    });
+    await agent.connect({ signal: controller.signal });
+    controller.abort();
+    await expect(agent.close()).rejects.toMatchObject({ name: "AbortError" });
+    expect(close).toHaveBeenCalledTimes(1);
+    await expect(agent.sendAudio(frame([1]))).rejects.toThrow();
+    await expect(agent.sendText("After close")).rejects.toThrow();
+    expect(append).not.toHaveBeenCalled();
+  });
+
   it("reports an aborted lifecycle when its session signal is aborted", async () => {
     const controller = new AbortController();
     const agent = new RealtimeAgent(
@@ -374,6 +464,20 @@ describe("RealtimeAgent", () => {
     expect(events).toContain("aborted");
     expect(events).not.toContain("finished");
     expect(agent.state).toBe("idle");
+  });
+
+  it("reports an early synthesis error through the pending text turn", async () => {
+    const speech = TextToSpeech.mock();
+    vi.spyOn(speech, "speak").mockImplementation(async function* () {
+      throw new Error("Synthesis failed");
+    });
+    const agent = new RealtimeAgent(
+      Lang.mockResponseStream({ message: "First sentence. Still generating.", chunkSize: 2, speedMs: 2 }),
+      { speechToText: SpeechToText.mock(), textToSpeech: speech },
+    );
+    await agent.connect();
+    await expect(agent.sendText("Speak")).rejects.toThrow("Synthesis failed");
+    await agent.close();
   });
 
   it("rejects typed turns when the language provider fails", async () => {

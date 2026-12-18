@@ -2,8 +2,23 @@ use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProviderStage {
+    Transcription,
+    Language,
+    Speech,
+    Live,
+}
+
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("{stage:?} failed: {source}")]
+    Provider {
+        stage: ProviderStage,
+        #[source]
+        source: Box<Error>,
+    },
     #[error("request cancelled")]
     Cancelled,
     #[error("HTTP {status}: {body}")]
@@ -26,6 +41,18 @@ pub enum Error {
     Tool(String),
     #[error("context compression failed: {0}")]
     Compression(String),
+}
+
+impl Error {
+    pub fn at_stage(self, stage: ProviderStage) -> Self {
+        match self {
+            Self::Cancelled | Self::Provider { .. } => self,
+            source => Self::Provider {
+                stage,
+                source: Box::new(source),
+            },
+        }
+    }
 }
 
 pub(crate) fn check_cancel(token: &crate::CancellationToken) -> Result<()> {

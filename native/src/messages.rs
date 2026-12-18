@@ -1,6 +1,7 @@
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -86,6 +87,37 @@ impl Message {
     pub fn has_tools(&self) -> bool {
         self.items.iter().any(|i| matches!(i, Item::Tool { .. }))
     }
+
+    /// Check the entire response before any tool can have side effects.
+    pub(crate) fn validated_calls(
+        &self,
+        seen: &mut HashSet<String>,
+    ) -> Result<Vec<(String, String, Value)>> {
+        if self.role != Role::Assistant {
+            return Err(Error::Protocol(
+                "provider returned a non-assistant message".into(),
+            ));
+        }
+        let mut calls = Vec::new();
+        for item in &self.items {
+            if let Item::Tool {
+                call_id,
+                name,
+                arguments,
+                ..
+            } = item
+            {
+                if call_id.is_empty() || name.is_empty() || !arguments.is_object() {
+                    return Err(Error::Protocol("invalid or duplicate tool call".into()));
+                }
+                if !seen.insert(call_id.clone()) {
+                    return Err(Error::Protocol("model reused a tool call ID".into()));
+                }
+                calls.push((call_id.clone(), name.clone(), arguments.clone()));
+            }
+        }
+        Ok(calls)
+    }
 }
 
 /// Persist this value; handlers and credentials are deliberately not serializable.
@@ -122,7 +154,10 @@ impl Conversation {
     }
     /// Reject incomplete/duplicate pairs instead of inventing successful tool outcomes.
     pub fn validate(&self) -> Result<()> {
-        use std::collections::{HashMap, HashSet};
+        self.validated_tool_call_ids().map(|_| ())
+    }
+
+    pub(crate) fn validated_tool_call_ids(&self) -> Result<HashSet<&str>> {
         let mut pending = HashMap::new();
         let mut seen = HashSet::new();
         for message in &self.messages {
@@ -146,7 +181,7 @@ impl Conversation {
                             || call_id.is_empty()
                             || name.is_empty()
                             || !arguments.is_object()
-                            || !seen.insert(call_id)
+                            || !seen.insert(call_id.as_str())
                         {
                             return Err(Error::Invalid("invalid or duplicate tool call".into()));
                         }
@@ -180,7 +215,7 @@ impl Conversation {
                 "unresolved tool calls; supply explicit results before resuming".into(),
             ));
         }
-        Ok(())
+        Ok(seen)
     }
 }
 

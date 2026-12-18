@@ -99,7 +99,12 @@ impl ChatAgent {
             if options.tools.is_none() {
                 options.tools = Some(self.tools.iter().map(|t| t.definition.clone()).collect());
             }
-            self.conversation.validate()?;
+            let mut seen = self
+                .conversation
+                .validated_tool_call_ids()?
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
             let context = if let Some(compression) = &mut self.compression {
                 let previous = compression.checkpoint.clone();
                 // History was validated above; check and hash the checkpoint once.
@@ -139,48 +144,15 @@ impl ChatAgent {
                     index,
                 });
             }
-            // Tool calls continue below so each one gets an explicit cancelled result.
-            if !response.has_tools() {
+            let calls = response.validated_calls(&mut seen)?;
+            if calls.is_empty() {
                 crate::error::check_cancel(&options.cancellation)?;
             }
-            if response.role != Role::Assistant {
-                return Err(Error::Protocol(
-                    "provider returned a non-assistant message".into(),
-                ));
-            }
             if let Some(save) = &self.on_message {
-                save(response.clone(), index).await?;
+                save(response, index).await?;
             }
-            let calls: Vec<_> = response
-                .items
-                .iter()
-                .filter_map(|item| match item {
-                    Item::Tool {
-                        call_id,
-                        name,
-                        arguments,
-                        ..
-                    } => Some((call_id.clone(), name.clone(), arguments.clone())),
-                    _ => None,
-                })
-                .collect();
             if calls.is_empty() {
                 return Ok(());
-            }
-            // Validate complete calls before executing anything with side effects.
-            let mut seen: std::collections::HashSet<String> = self.conversation.messages[..index]
-                .iter()
-                .flat_map(|m| m.items.iter())
-                .filter_map(|i| match i {
-                    Item::Tool { call_id, .. } => Some(call_id.clone()),
-                    _ => None,
-                })
-                .collect();
-            for (id, name, args) in &calls {
-                if id.is_empty() || name.is_empty() || !args.is_object() || !seen.insert(id.clone())
-                {
-                    return Err(Error::Protocol("invalid or duplicate tool call".into()));
-                }
             }
             // After cancellation, later calls are not executed but still get a
             // truthful cancelled result, so the history stays resumable.
@@ -206,7 +178,6 @@ impl ChatAgent {
                     }
                     None => Err(Error::Tool(format!("unknown or disabled tool: {name}"))),
                 };
-                // A cancellation result is still explicit history; previously completed tools remain intact.
                 let cancelled = matches!(outcome, Err(Error::Cancelled));
                 let result = match outcome {
                     Ok(value) => value,
@@ -217,18 +188,13 @@ impl ChatAgent {
                     name,
                     result,
                 };
-                if self
+                if let Some(message) = self
                     .conversation
                     .messages
-                    .last()
-                    .is_some_and(|m| m.role == Role::ToolResults)
+                    .last_mut()
+                    .filter(|m| m.role == Role::ToolResults)
                 {
-                    self.conversation
-                        .messages
-                        .last_mut()
-                        .unwrap()
-                        .items
-                        .push(item);
+                    message.items.push(item);
                 } else {
                     self.conversation
                         .messages

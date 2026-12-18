@@ -3,7 +3,16 @@
 use super::*;
 use crate::{Tool, ToolContext, agent::validate_tools};
 use futures_util::future::BoxFuture;
-use tokio::{sync::mpsc, task::JoinHandle};
+use serde_json::json;
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::Arc,
+    time::Duration,
+};
+use tokio::{
+    sync::{Mutex, Notify, mpsc},
+    task::JoinHandle,
+};
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -106,9 +115,18 @@ pub struct LiveAgent {
     connected: bool,
     generation: u64,
 }
+fn offered_tools(session: &LiveSession, tools: Vec<Tool>) -> Result<BTreeMap<String, Tool>> {
+    validate_tools(&tools)?;
+    Ok(tools
+        .into_iter()
+        .filter(|tool| session.offered.contains(&tool.definition.name))
+        .map(|tool| (tool.definition.name.clone(), tool))
+        .collect())
+}
+
 impl LiveAgent {
     pub fn new(session: LiveSession, tools: Vec<Tool>, options: LiveAgentOptions) -> Result<Self> {
-        validate_tools(&tools)?;
+        let tools = offered_tools(&session, tools)?;
         if options.max_pending_tools == 0
             || options.max_argument_bytes == 0
             || options.max_result_bytes == 0
@@ -136,10 +154,7 @@ impl LiveAgent {
         ));
         Ok(Self {
             session,
-            tools: tools
-                .into_iter()
-                .map(|t| (t.definition.name.clone(), t))
-                .collect(),
+            tools,
             route,
             requests: Some(requests),
             results,
@@ -267,16 +282,7 @@ impl LiveAgent {
             name: name.into(),
             cancellation: cancellation.clone(),
         };
-        let tool = self
-            .tools
-            .get(name)
-            .filter(|_| {
-                self.session
-                    .tools
-                    .iter()
-                    .any(|definition| definition.name == name)
-            })
-            .cloned();
+        let tool = self.tools.get(name).cloned();
         self.requests
             .as_ref()
             .ok_or(Error::Cancelled)?
@@ -303,7 +309,7 @@ impl LiveAgent {
         tools: Vec<Tool>,
     ) -> Result<Vec<LiveAgentEvent>> {
         crate::error::check_cancel(&self.cancellation)?;
-        validate_tools(&tools)?;
+        let tools = offered_tools(&next, tools)?;
         // A cancelled select branch may have consumed a provider message while
         // waiting on a concurrent send. Finish it before fencing the connection.
         let received = self
@@ -319,25 +325,11 @@ impl LiveAgent {
             });
         let retired = self.accept_model_events(received)?;
         let mut route = self.route.lock().await;
-        let previous = self.session.sender.connection.state.lock().await;
-        let resumed = match &next.sender.connection.resumed_from {
-            Some(handle) if previous.resume_handle.as_ref() == Some(handle) => true,
-            Some(_) => {
-                return Err(Error::Invalid(
-                    "replacement resumption belongs to another session".into(),
-                ));
-            }
-            None => false,
-        };
-        if resumed {
-            next.sender
-                .connection
-                .state
-                .lock()
-                .await
-                .calls
-                .extend(previous.calls.clone());
-        } else {
+        let resumed = next
+            .sender
+            .inherit_pending_calls(&self.session.sender)
+            .await?;
+        if !resumed {
             for token in self.pending.values() {
                 token.cancel();
             }
@@ -346,13 +338,9 @@ impl LiveAgent {
             route.generation = self.generation;
             route.unsent.clear();
         }
-        drop(previous);
         let old = std::mem::replace(&mut self.session, next);
         route.sender = self.session.sender.clone();
-        self.tools = tools
-            .into_iter()
-            .map(|t| (t.definition.name.clone(), t))
-            .collect();
+        self.tools = tools;
         self.connected = true;
         drop(route);
         self.retry.notify_one();
@@ -363,9 +351,7 @@ impl LiveAgent {
     pub async fn close(mut self) -> Result<()> {
         self.cancellation.cancel();
         self.requests.take();
-        if let Some(processing) = self.session.receiver.processing.take() {
-            processing.abort();
-        }
+        self.session.receiver.cancel_pending_receive();
         let closed = self.session.sender.close().await;
         if let Some(worker) = self.worker.take() {
             worker
