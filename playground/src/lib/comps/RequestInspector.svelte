@@ -5,7 +5,7 @@
 		type RequestSnapshot,
 		type RequestItem
 	} from '$lib/realtime/request-snapshot';
-	let { request }: { request: RequestSnapshot } = $props();
+	let { request, oninspect }: { request: RequestSnapshot; oninspect: () => void } = $props();
 	let rawOpen = $state(false);
 	const payload = $derived(request.payload);
 	const lastUser = $derived(payload.conversation.messages.findLastIndex((m) => m.role === 'user'));
@@ -55,11 +55,12 @@
 					{@const frame = frameFor(mi, ii)}
 					<div class="image">
 						<RequestImage
+							{oninspect}
 							data={item.base64}
 							mime={item.mimeType || 'image/jpeg'}
 							label={frame ? `Frame #${frame.id}` : `Image ${ii + 1}`}
 							caption={frame
-								? `Captured ${(frame.capturedAtMs / 1000).toFixed(2)}s · ${frame.clock} clock · message ${mi + 1}`
+								? `Captured ${(frame.capturedAtMs / 1000).toFixed(3)}s · ${frame.clock} clock · message ${mi + 1}`
 								: `Image attachment · message ${mi + 1}`}
 						/>
 					</div>
@@ -69,6 +70,7 @@
 					</details>
 					{#each toolImages(item) as image, i}{#if image.base64}<div class="image">
 								<RequestImage
+									{oninspect}
 									data={image.base64}
 									mime={image.mimeType || 'image/jpeg'}
 									label={`Tool image ${i + 1}`}

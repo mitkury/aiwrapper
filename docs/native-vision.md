@@ -39,7 +39,9 @@ independent test. The suggested questions fill the message field for editing.
    alongside the selected frames. **Frames sent to the model** provides the
    dedicated image inspector. It displays the exact images attached to each Rust request, with IDs, capture times, selection counts and evictions.
    **End session** stops capture but retains the review. Starting again clears it.
-   Click a frame thumbnail to inspect it at full size; Escape closes the preview.
+   Opening a thumbnail pins its request so the preview stays on the same frame
+   when a new turn arrives. Press Escape to close the preview. In the frame
+   inspector, choose **Follow latest request** to resume automatic updates.
 
 The model sees pixels from the 3D view. The space picker, controls, scene names,
 object lists and collision geometry stay in the browser.

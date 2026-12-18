@@ -36,6 +36,11 @@
 	});
 	const turn = $derived(turns.find((t) => t.id === chosen) ?? turns.at(-1));
 	const round = $derived(turn?.rounds[roundIndex] ?? turn?.rounds.at(-1));
+	function pinRequest() {
+		if (!turn || !round) return;
+		chosen = turn.id;
+		roundIndex = turn.rounds.indexOf(round);
+	}
 	const firstPlayback = $derived(turn?.rounds.find((r) => r.play !== undefined)?.play);
 	const previousRound = $derived(
 		turn && round ? turn.rounds[turn.rounds.indexOf(round) - 1] : undefined
@@ -149,7 +154,10 @@
 							requested={Boolean(round)}
 						/>{/key}
 				{:else if view === 'request'}
-					{#if request}{#key request.itemId}<RequestInspector {request} />{/key}
+					{#if request}{#key request.itemId}<RequestInspector
+								{request}
+								oninspect={pinRequest}
+							/>{/key}
 					{:else}<p class="empty">
 							{round
 								? 'This request snapshot was evicted from the bounded store. Its timing is still available.'
@@ -229,10 +237,14 @@
 							>
 						</div>
 						<p class="note">
-							Capture order · session timestamps. Frames may predate this turn; strip spacing is not
-							to scale.
+							Frames appear in capture order. Times are relative to session start. Opening a frame
+							pins this request.
 						</p>
-						{#if frameRequest}<FrameReview requests={[frameRequest]} compact />
+						{#if frameRequest}<FrameReview
+								requests={[frameRequest]}
+								compact
+								oninspect={pinRequest}
+							/>
 						{:else}<p class="empty">
 								{round.frames
 									? 'Frame previews were evicted from the bounded image store. Timing and frame counts are retained.'

@@ -6,6 +6,7 @@
 		caption = '',
 		inspectLabel = `Inspect ${label}`,
 		fullLabel = `Full-size ${label}`,
+		oninspect,
 		dialogLabel = 'Image preview'
 	}: {
 		data: string;
@@ -15,6 +16,7 @@
 		inspectLabel?: string;
 		fullLabel?: string;
 		dialogLabel?: string;
+		oninspect?: () => void;
 	} = $props();
 	let dialog: HTMLDialogElement;
 	let open = $state(false);
@@ -25,6 +27,7 @@
 		class="frame-thumbnail"
 		aria-label={inspectLabel}
 		onclick={() => {
+			oninspect?.();
 			open = true;
 			dialog.showModal();
 		}}

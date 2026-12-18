@@ -111,8 +111,7 @@
 	let frameId = $state(0),
 		capturing = false;
 	let requestSnapshots = $state.raw<RequestSnapshot[]>([]);
-	let frameRequestIndex = $state(0),
-		droppedRequests = $state(0);
+	let droppedRequests = $state(0);
 	const frameRequests = $derived(
 		requestSnapshots.flatMap((r) => {
 			const frames = cameraRequest(r);
@@ -317,13 +316,11 @@
 				const retained = retainRequest(requestSnapshots, e.state, at);
 				requestSnapshots = retained.requests;
 				droppedRequests += retained.dropped;
-				frameRequestIndex = Math.max(0, frameRequests.length - 1);
 			}
 			if (!live && e.state.kind === 'provider-request') {
 				const retained = attachProviderRequest(requestSnapshots, e.state.itemId, e.state.request);
 				requestSnapshots = retained.requests;
 				droppedRequests += retained.dropped;
-				frameRequestIndex = Math.min(frameRequestIndex, Math.max(0, frameRequests.length - 1));
 			}
 			if (e.state.kind === 'connected' && session.kind === 'Starting') {
 				session = { ...session, kind: 'Active' };
@@ -349,7 +346,6 @@
 		turns = [];
 		timeline = new TurnTimeline((value) => (turns = value));
 		requestSnapshots = [];
-		frameRequestIndex = 0;
 		droppedRequests = 0;
 		frameId = 0;
 		transcripts = [];
@@ -1135,11 +1131,7 @@
 						></span
 					><ChevronDown size={17} class="chevron" /></summary
 				>
-				<FrameReview
-					requests={frameRequests}
-					bind:selected={frameRequestIndex}
-					dropped={droppedRequests}
-				/>
+				<FrameReview requests={frameRequests} dropped={droppedRequests} />
 			</details>
 		{/if}
 		<details class="panel">
