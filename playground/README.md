@@ -25,7 +25,7 @@ development app; reconnect sessions after a rebuild.
 | Chat | `/` | Language providers, ChatAgent, local tools, message inspection |
 | Voice | `/speech` | Recorded OpenAI transcription; OpenAI or ElevenLabs synthesis |
 | Cascade | `/cascade` | Deepgram Flux → selected language provider → OpenAI/ElevenLabs speech |
-| Simulator | `/simulator` | Walkable 3D room → Rust frame selection → Cascade |
+| Simulator | `/simulator` | Five walkable 3D spaces → Rust frame selection → Cascade |
 | Live voice | `/speech-to-speech` | OpenAI Realtime or Gemini Live through LiveSession/LiveAgent |
 
 `/realtime` redirects to Cascade. The duplicate TypeScript pipeline and its API
@@ -33,12 +33,12 @@ routes are removed. xAI Voice, Azure Voice Live, Nova Sonic, and OpenAI/ElevenLa
 realtime transcription are not exposed here until native adapters support them.
 The Voice page accepts a voice ID; the old account voice-list endpoint is removed.
 
-The [visual simulator guide](../docs/native-vision.md) covers room controls,
+The [visual simulator guide](../docs/native-vision.md) covers movement controls,
 latest-only versus recent frame history, exact request-frame previews, and limits.
 The simulator starts with the microphone on and session settings collapsed.
 **Start session** requests microphone access and begins sampling. The top bar
 shows microphone state, input level and playback status. Conversation stays beside
-the room on desktop; settings, frame inspection and events expand below. Offline
+the 3D view on desktop. Switch spaces using the thumbnails below the view. Offline
 mode visibly disables the microphone and tests plumbing without recognizing objects.
 
 ## Configuration

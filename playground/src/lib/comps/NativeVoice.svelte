@@ -9,12 +9,17 @@
 		AlertCircle,
 		Video,
 		MessageSquare,
+		AudioLines,
+		ArrowUpRight,
+		ArrowRight,
 		Send,
 		Settings2,
 		Images,
 		List,
 		ChevronDown
 	} from 'lucide-svelte';
+	import { spaces } from '$lib/simulator/spaces';
+
 	import RoomSimulator from './RoomSimulator.svelte';
 	import FrameReview from './FrameReview.svelte';
 	import TurnTimelineView from './TurnTimeline.svelte';
@@ -80,6 +85,13 @@
 	let error = $state(''),
 		text = $state(''),
 		mic = $state(true);
+	let space = $state.raw(spaces[0]);
+	let composerInput: HTMLInputElement;
+	async function showSettings() {
+		settingsOpen = true;
+		await tick();
+		settingsPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
 	let cameraSource = $state('off');
 	let settingsOpen = $state(false);
 	let settingsPanel = $state<HTMLDetailsElement>();
@@ -494,9 +506,13 @@
 				await video.play();
 				if (id !== sessionId) return;
 			}
-			cameraTimer = setInterval(() => void snapshot(), 1000);
-			await snapshot();
+			await startSampling();
 		}
+	}
+	function startSampling() {
+		clearInterval(cameraTimer);
+		cameraTimer = setInterval(() => void snapshot(), 1000);
+		return snapshot();
 	}
 	async function snapshot() {
 		if (!id || capturing) return;
@@ -545,7 +561,7 @@
 		if (!live || provider === 'openai') await command({ type: 'interrupt' });
 	}
 	async function send() {
-		if (!text.trim()) return;
+		if (!connected || !text.trim()) return;
 		const value = text;
 		text = '';
 		clearPlayback();
@@ -650,28 +666,54 @@
 	></svelte:head
 >
 <main class="agent-lab">
-	<div class="page-heading">
-		<div>
+	<section class="session-bar" class:connected aria-label="Session controls">
+		<div class="page-heading">
 			<h1>{live ? 'Live voice' : simulator ? 'Visual simulator' : 'Cascade'}</h1>
-			<p>
-				{simulator
-					? 'Walk, talk, and inspect what your agent sees.'
-					: live
-						? 'Talk with a native audio model.'
-						: 'Test your speech-to-speech agent.'}
-			</p>
+			<div class="provider-summary">
+				{#if !ready}Loading providers…
+				{:else if offline}Offline test · Text only
+				{:else}
+					{#if !live && mic}Deepgram <ArrowRight size={13} />{/if}
+					{languageProvider.label}
+					{#if !live}<ArrowRight size={13} /> {speechDefaults[tts].label}{/if}
+				{/if}
+			</div>
 		</div>
-		<span class="provider-summary"
-			>{offline
-				? 'Offline test'
-				: providerConfigs.find((p) => p.id === provider)?.label}{!offline && !live
-				? ` · ${speechDefaults[tts].label} voice`
-				: ''}</span
-		>
-	</div>
-
-	<section class="session-bar" aria-label="Session controls">
+		<div class="session-status">
+			<span class:active={connected} class:attention={Boolean(error)} class="status-dot"></span>
+			<span role="status"
+				>{phase === 'Disconnected'
+					? error
+						? 'Needs attention'
+						: ready
+							? 'Ready'
+							: 'Loading'
+					: playing && connected
+						? 'Speaking'
+						: connected && phase === 'Listening' && (offline || !mic || muted)
+							? 'Ready for text'
+							: phase}</span
+			>
+		</div>
 		<div class="session-actions">
+			{#if !live || provider === 'google'}
+				<select
+					class="input-mode"
+					aria-label="Session input"
+					bind:value={cameraSource}
+					disabled={!ready || phase !== 'Disconnected'}
+				>
+					<option value="off">No video</option><option value="room">3D simulator</option><option
+						value="webcam">Webcam</option
+					>
+				</select>
+			{/if}
+			<button
+				class="settings-button"
+				aria-label="Open session settings"
+				title="Session settings"
+				onclick={showSettings}><Settings2 size={18} /></button
+			>
 			{#if phase === 'Connecting'}
 				<button class="primary" onclick={() => void disconnect()}
 					><Square size={16} /> Cancel connection</button
@@ -708,13 +750,7 @@
 				}}
 			>
 				{#if mic && !muted && !offline}<Mic size={17} />{:else}<MicOff size={17} />{/if}
-				{offline
-					? 'Mic unavailable'
-					: !mic
-						? 'Mic off'
-						: muted && connected
-							? 'Mic muted'
-							: 'Mic on'}
+				{offline || !mic ? 'Mic off' : muted && connected ? 'Mic muted' : 'Mic on'}
 			</button>
 			{#if connected}<button onclick={() => void stopReply().catch(fail)}
 					><Volume2 size={17} />{live && provider === 'google'
@@ -722,59 +758,35 @@
 						: 'Stop reply'}</button
 				>{/if}
 		</div>
-		<div class="session-status">
-			<span class:active={connected} class:attention={Boolean(error)} class="status-dot"></span>
-			<span role="status"
-				>{phase === 'Disconnected'
-					? error
-						? 'Needs attention'
-						: ready
-							? 'Ready to start'
-							: 'Loading'
-					: playing && connected
-						? 'Speaking'
-						: connected && phase === 'Listening' && (offline || !mic)
-							? 'Ready for text'
-							: phase}</span
-			>
-		</div>
-		<div class="input-status">
-			{#if connected && mic && !offline}<meter
-					min="0"
-					max="1"
-					value={muted ? 0 : micLevel}
-					aria-label="Microphone input level"
-				></meter>{/if}
-			<span
-				>{offline
-					? ready && !keys.deepgram
-						? 'Microphone off. Cascade voice needs DEEPGRAM_API_KEY in the root .env. The offline test accepts typed messages.'
-						: 'Microphone off. The offline test accepts typed messages and gives mock replies.'
-					: !mic
-						? connected
-							? 'Microphone is off. End the session to enable it, or type a message.'
-							: 'Microphone is off. Turn it on to speak, or use typed messages.'
-						: connected
-							? muted
-								? 'Microphone muted. The agent cannot hear you.'
-								: micStatus
-							: error
-								? 'The session stopped. Resolve the error below, then start again.'
-								: 'Microphone is on for this session. Your browser will ask for access when you start.'}</span
-			>
-			{#if simulator && offline && !connected && configured.google?.configured}
-				<a class="text-button" href="/speech-to-speech?input=room"
-					>Talk in this room with Gemini Live</a
+		{#if connected || offline || !mic}<div class="input-status">
+				{#if connected && mic && !offline}<meter
+						min="0"
+						max="1"
+						value={muted ? 0 : micLevel}
+						aria-label="Microphone input level"
+					></meter>{/if}
+				<span
+					>{offline
+						? ready && !keys.deepgram
+							? 'Voice requires DEEPGRAM_API_KEY in the root .env. Type to test offline.'
+							: 'Offline mode echoes typed messages. No provider calls.'
+						: !mic
+							? connected
+								? 'End the session to enable the mic, or type a message.'
+								: 'Turn on the microphone to speak, or type a message.'
+							: muted
+								? 'Microphone muted'
+								: micStatus}</span
 				>
-			{/if}
-			{#if offline && !connected}<button
-					class="text-button"
-					onclick={() => {
-						settingsOpen = true;
-						settingsPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-					}}>Change mode</button
-				>{/if}
-		</div>
+				{#if simulator && offline && !connected && configured.google?.configured}
+					<a class="text-button" href="/speech-to-speech?input=room"
+						>Talk in this room with Gemini Live</a
+					>
+				{/if}
+				{#if offline && !connected}<button class="text-button" onclick={showSettings}
+						>Change mode</button
+					>{/if}
+			</div>{/if}
 	</section>
 	{#if error}<div role="alert" class="error-banner">
 			<AlertCircle size={18} /><span>{error}</span>
@@ -783,6 +795,10 @@
 	<div class="workspace" class:no-visual={!camera}>
 		{#if cameraSource === 'room'}<RoomSimulator
 				bind:canvas={roomCanvas}
+				bind:space
+				onchange={() => {
+					if (cameraTimer && !live) void startSampling();
+				}}
 				active={connected && frameId > 0}
 				onfailure={(message) => {
 					if (connection) fail(message);
@@ -812,7 +828,7 @@
 		{/if}
 		<section class="conversation" aria-label="Conversation">
 			<div class="card-heading">
-				<h2>Conversation</h2>
+				<h2><MessageSquare size={17} />Conversation</h2>
 				<span class="small-label"
 					>{connected
 						? 'Live transcript'
@@ -867,30 +883,36 @@
 					</article>
 				{:else}
 					<div class="conversation-empty">
-						<div class="empty-icon"><MessageSquare size={24} /></div>
+						<div class="empty-icon"><AudioLines size={29} /></div>
 						<h3>
 							{connected
-								? offline
-									? 'Send a test message'
-									: mic
-										? 'Say something to your agent'
-										: 'Type a message to begin'
+								? mic && !offline && !muted
+									? 'Listening for your voice'
+									: 'Send a message'
 								: 'Start a conversation'}
 						</h3>
 						<p>
-							{connected
-								? offline
-									? 'Offline mode echoes text and tests the pipeline.'
-									: camera
-										? 'Ask what it sees, then move and ask what changed.'
-										: 'Your words and the agent’s replies appear here.'
-								: offline || !mic
-									? 'Start the session above, then type a message below.'
-									: 'Start the session above, then speak naturally. You can also type below.'}
+							{offline
+								? 'Type a message to test the pipeline with an echo reply.'
+								: connected
+									? 'Your messages and the agent’s replies will appear here.'
+									: mic
+										? 'Start a session to talk to your agent or send a message.'
+										: 'Start a session to send a message.'}
 						</p>
-						{#if simulator}<div class="suggested-prompt">
-								{offline ? 'Try: tool: add {"a":2,"b":3}' : 'Try “What can you see in this room?”'}
-							</div>{/if}
+						{#if cameraSource === 'room'}
+							<div class="prompts">
+								<small>Try asking</small>
+								{#each ['What do you see?', space.question, 'What changed since we started?'] as prompt}
+									<button
+										onclick={() => {
+											text = prompt;
+											composerInput.focus();
+										}}>{prompt}<ArrowUpRight size={15} /></button
+									>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -901,14 +923,13 @@
 					void send();
 				}}
 			>
-				<label for="agent-message" class="small-label">Or type a message</label>
 				<div class="composer">
 					<input
 						id="agent-message"
 						aria-label="Message"
 						bind:value={text}
-						disabled={!connected}
-						placeholder={connected ? 'Ask your agent…' : 'Start a session to send a message'}
+						bind:this={composerInput}
+						placeholder="Ask your agent…"
 					/>
 					<button
 						class="send-button"
@@ -920,10 +941,6 @@
 		</section>
 	</div>
 
-	<div class="inspector-heading">
-		<h2>Configure & inspect</h2>
-		<p>Fine-tune the session or review what happened.</p>
-	</div>
 	<div class="secondary-panels">
 		{#if !live}
 			<TurnTimelineView bind:this={timelineView} {turns} {elapsed} requests={requestSnapshots} />
@@ -1050,7 +1067,7 @@
 							disabled={live && provider !== 'google'}
 						>
 							<option value="off">Off</option><option value="webcam">Webcam</option><option
-								value="room">3D room</option
+								value="room">3D simulator</option
 							>
 						</select></label
 					>
@@ -1127,7 +1144,10 @@
 </main>
 
 <style>
-	.inspect-request {
+	button.inspect-request {
+		border: 0;
+		background: transparent;
+		padding: 0;
 		margin-top: 10px;
 		font-size: 12px;
 		color: #176957;
@@ -1135,55 +1155,66 @@
 		text-underline-offset: 3px;
 		cursor: pointer;
 	}
+	:global(body:has(.agent-lab)) {
+		background: #f6f8f9;
+	}
 	.agent-lab {
 		max-width: 1440px;
-		margin: 0 auto;
-		padding: 28px 32px 48px;
-		color: #202a30;
-	}
-	.page-heading {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 20px;
-		margin-bottom: 22px;
-	}
-	h1 {
-		font-size: 26px;
-		font-weight: 650;
-		letter-spacing: -0.7px;
-		line-height: 1.3;
-	}
-	.page-heading p {
-		font-size: 14px;
-		color: #637078;
-		margin-top: 5px;
-	}
-	.provider-summary {
-		font-size: 12px;
-		color: #68757d;
-		text-align: right;
+		margin: auto;
+		padding: 0 32px 46px;
+		color: #192c35;
+		letter-spacing: -0.12px;
 	}
 	.session-bar {
-		position: sticky;
-		top: 10px;
-		z-index: 10;
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 14px 18px;
-		background: #fff;
-		border: 1px solid #dce3e5;
-		border-radius: 12px;
-		box-shadow: 0 3px 12px #233c4710;
-		margin-bottom: 20px;
+		flex-wrap: wrap;
+		gap: 12px 20px;
+		padding: 23px 0;
+	}
+	.session-bar.connected {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		background: #f6f8f9;
+		padding: 14px 0;
+	}
+	.page-heading {
+		margin-right: auto;
+	}
+	h1 {
+		font-size: 25px;
+		letter-spacing: -0.85px;
+		font-weight: 660;
+		line-height: 1.25;
+	}
+	.provider-summary {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		color: #5c6c75;
+		font-size: 13px;
+		margin-top: 4px;
 	}
 	.session-actions {
 		display: flex;
 		gap: 8px;
+		align-items: stretch;
 		flex-wrap: wrap;
+	}
+	select.input-mode {
+		width: auto;
+		cursor: pointer;
+		border-radius: 9px;
+		padding: 0 32px 0 12px;
+		font-weight: 520;
+		min-height: 38px;
+	}
+	.session-actions .primary {
+		order: 2;
+	}
+	.settings-button {
+		padding: 9px 11px;
 	}
 	button {
 		display: inline-flex;
@@ -1215,10 +1246,10 @@
 		outline-offset: 3px;
 	}
 	button.primary {
-		background: #176957;
+		background: #007864;
 		border-color: #176957;
 		color: white;
-		min-width: 155px;
+		min-width: 142px;
 	}
 	button.primary:hover:not(:disabled) {
 		background: #105443;
@@ -1289,12 +1320,12 @@
 	}
 	.workspace {
 		display: grid;
-		grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+		grid-template-columns: minmax(0, 2.06fr) minmax(330px, 1fr);
 		gap: 20px;
 		align-items: stretch;
 	}
 	.workspace.no-visual {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.conversation,
 	.camera-card {
@@ -1307,8 +1338,22 @@
 		flex-direction: column;
 	}
 	.conversation {
-		height: 540px;
+		contain: size;
+		min-height: 0;
+		box-shadow: 0 3px 9px #1b424805;
+		border-radius: 16px;
 	}
+	.no-visual .conversation,
+	.camera-card + .conversation {
+		height: clamp(420px, 57vh, 680px);
+	}
+	.no-visual .message-form,
+	.no-visual .conversation-feed {
+		width: 100%;
+		max-width: 950px;
+		margin: auto;
+	}
+
 	.card-heading {
 		display: flex;
 		align-items: center;
@@ -1318,15 +1363,23 @@
 		border-bottom: 1px solid #edf0f1;
 	}
 	h2 {
-		font-size: 14px;
-		font-weight: 600;
+		font-size: 15px;
+		font-weight: 620;
+		display: flex;
+		gap: 9px;
+		align-items: center;
 	}
 	.small-label {
+		color: #586c75;
 		font-size: 11px;
-		color: #74828b;
+		line-height: 1.6;
+		border-radius: 20px;
+		background: #f0f4f6;
+		padding: 3px 10px;
 	}
 	.conversation-feed {
 		flex: 1;
+		height: 0;
 		overflow-y: auto;
 		padding: 20px;
 		min-height: 0;
@@ -1339,34 +1392,60 @@
 		align-items: center;
 		justify-content: center;
 		text-align: center;
-		max-width: 280px;
+		max-width: 320px;
 		margin: auto;
-		color: #708087;
+		color: #61747e;
 		font-size: 13px;
-		line-height: 1.6;
+		line-height: 1.55;
+	}
+	.conversation-empty p {
+		max-width: 260px;
 	}
 	.empty-icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 48px;
-		height: 48px;
-		border-radius: 14px;
-		background: #f1f5f4;
-		color: #6c8a80;
-		margin-bottom: 16px;
+		display: grid;
+		place-items: center;
+		width: 60px;
+		height: 60px;
+		border-radius: 50%;
+		background: #e0f5ed;
+		color: #007760;
+		margin-bottom: 19px;
+		box-shadow: 0 0 0 7px #f3fbf8;
 	}
 	.conversation-empty h3 {
-		color: #34454d;
-		font-size: 15px;
-		font-weight: 550;
-		margin-bottom: 7px;
+		color: #213339;
+		font-size: 18px;
+		letter-spacing: -0.45px;
+		font-weight: 610;
+		margin-bottom: 6px;
 	}
-	.suggested-prompt {
-		border-top: 1px solid #edf0f1;
-		margin-top: 20px;
-		padding-top: 16px;
+	.prompts {
+		display: grid;
+		width: 100%;
+		gap: 7px;
+		text-align: left;
+		margin-top: 32px;
+	}
+	.prompts small {
 		font-size: 12px;
+		font-weight: 550;
+		margin-bottom: 2px;
+	}
+	.prompts button {
+		justify-content: space-between;
+		font-weight: 450;
+		font-size: 13px;
+		padding: 9px 12px;
+		text-align: left;
+		border-color: #e0e6e8;
+	}
+	.prompts button:hover {
+		color: #00725f;
+		border-color: #92c7be;
+	}
+	.prompts :global(svg) {
+		color: #688188;
+		flex-shrink: 0;
 	}
 	.message {
 		padding: 12px 14px;
@@ -1424,14 +1503,19 @@
 		margin-top: 8px;
 	}
 	.message-form {
-		padding: 14px 16px 16px;
-		border-top: 1px solid #edf0f1;
+		padding: 16px;
 	}
 	.composer {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		margin-top: 7px;
+		padding: 6px;
+		gap: 6px;
+		border: 1px solid #d9e2e4;
+		border-radius: 12px;
+		background: #f9fafb;
+	}
+	.composer:focus-within {
+		outline: 2px solid #15806c;
 	}
 	input:not([type='checkbox']),
 	select {
@@ -1441,18 +1525,20 @@
 		border-radius: 7px;
 		padding: 9px 10px;
 		font-size: 13px;
-		background: white;
+		background-color: white;
 		color: #34454d;
 	}
-	.composer input {
+	.composer input:not([type='checkbox']) {
+		background: none;
+		border: 0;
+		outline: none;
+		font-size: 14px;
+		padding: 6px 8px;
 		flex: 1;
-	}
-	.composer input:disabled {
-		background: #f8fafa;
 	}
 	button.send-button {
 		padding: 10px;
-		background: #176957;
+		background: #007864;
 		border-color: #176957;
 		color: white;
 	}
@@ -1485,19 +1571,25 @@
 		max-width: 250px;
 		text-align: center;
 	}
-	.inspector-heading {
-		display: flex;
-		align-items: baseline;
-		gap: 12px;
-		margin: 26px 0 12px;
-	}
-	.inspector-heading p {
-		color: #7b878d;
-		font-size: 12px;
-	}
 	.secondary-panels {
 		display: grid;
 		gap: 10px;
+		margin-top: 22px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.panel {
+		scroll-margin-top: 16px;
+	}
+	.session-bar.connected ~ .secondary-panels {
+		scroll-margin-top: 144px;
+	}
+	.session-bar.connected ~ .secondary-panels :global(details) {
+		scroll-margin-top: 144px;
+	}
+	@media (max-width: 900px) {
+		.session-bar.connected ~ .secondary-panels :global(details) {
+			scroll-margin-top: 212px;
+		}
 	}
 	.panel {
 		border: 1px solid #dfe5e7;
@@ -1649,46 +1741,66 @@
 	.finish-speaking {
 		margin: 0 20px 16px;
 	}
-	@media (min-width: 1600px) {
-		.conversation {
-			height: 600px;
+	@media (max-width: 1100px) {
+		.session-bar {
+			gap: 10px;
+		}
+		.session-status {
+			font-size: 12px;
+		}
+		.prompts {
+			margin-top: 16px;
+		}
+		.conversation-feed {
+			padding: 14px;
+		}
+		.empty-icon {
+			width: 42px;
+			height: 42px;
+			margin-bottom: 13px;
 		}
 	}
 	@media (max-width: 900px) {
 		.agent-lab {
-			padding: 20px 18px 36px;
+			padding: 0 18px 36px;
 		}
 		.workspace {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 16px;
 		}
 		.conversation {
-			height: 420px;
+			height: 490px;
 		}
-		.provider-summary {
-			display: none;
+		.session-status {
+			display: flex;
 		}
 		.session-bar {
-			top: 0;
+			padding: 16px 0;
 		}
-		.page-heading {
-			margin-bottom: 18px;
-		}
-		.inspector-heading {
-			display: block;
-		}
-		.inspector-heading p {
-			margin-top: 4px;
+		.session-actions {
+			flex-basis: 100%;
 		}
 	}
 	@media (max-width: 520px) {
 		.agent-lab {
-			padding: 18px 12px 30px;
-		}
-		.session-bar {
-			padding: 12px;
+			padding: 0 12px 30px;
 		}
 		.session-actions {
 			gap: 6px;
+		}
+		.session-actions select.input-mode {
+			font-size: 12px;
+			padding: 0 22px 0 7px;
+			background-position: right 3px center;
+		}
+		.session-actions .primary {
+			flex-grow: 1;
+		}
+		.provider-summary {
+			font-size: 11px;
+		}
+		.input-status {
+			flex-wrap: wrap;
 		}
 		button {
 			padding: 8px 10px;

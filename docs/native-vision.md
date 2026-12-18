@@ -5,32 +5,44 @@ Selection, retention and request construction run in Rust. Browsers supply
 rendered images and capture timestamps; there is no TypeScript inference or
 frame-selection backend.
 
-## Try the room
+## Explore the simulator
 
-Run `npm run sandbox:native` and open `/simulator` in the playground.
+Run `npm run sandbox:native` and open `/simulator` in the playground. You can
+also choose **3D simulator** in the Cascade toolbar before starting a session.
+
+Choose a thumbnail to enter a space. Switching resets the viewpoint and keeps
+the conversation and frame history. End the session and start another for an
+independent test. The suggested questions fill the message field for editing.
+
+| Space | Try this |
+| --- | --- |
+| Sun Gallery | Read the year under the painting. Walk around the partition to find the hidden number. |
+| Glasshouse | Walk around the fountain, then ask what grows beside the path. |
+| Harbor | Look at the pier sign, turn toward the sailboats and ask for the pier number. |
+| Night Market | Run between the stalls and ask which food signs you passed. |
+| Orbital Lab | Compare the console labels on the left and right. Turn around to find the airlock. |
 
 1. Open **Session settings** to choose a vision-capable model and speech
    output. **Recent history** is selected by default; choose **Latest frame
    only** for comparison. Keys stay in the server's `.env`.
 2. Press **Start session**. The simulator sends the rendered view once per second.
    Capture continues during assistant speech. Nothing is sent before connecting.
-3. Click the room. Use W/A/S/D to move, drag to look, or left/right arrows to turn.
-   Visible buttons provide the same controls. **Reset view** restores the starting
-   camera; it does not erase the current session's captured history.
+3. Use W/A/S/D to move, hold Shift to run and drag to look. Focus the view
+   to use the arrow keys. Tap or hold the movement buttons on touchscreens.
+   **Reset view** returns to the entrance and preserves session history.
 4. Speak naturally, or type in the conversation panel. The microphone is on by
    default; the browser requests access only after **Start session**. Toggle
    **Mic on** off before starting if you want typed input only. The simulated
    camera needs no webcam permission. Speech input uses
    Deepgram; typed input does not need a transcription key.
-5. Expand **Turn timeline** under **Configure & inspect** to review response timing
+5. Expand **Turn timeline** below the conversation to review response timing
    alongside the selected frames. **Frames sent to the model** provides the
    dedicated image inspector. It displays the exact images attached to each Rust request, with IDs, capture times, selection counts and evictions.
    **End session** stops capture but retains the review. Starting again clears it.
    Click a frame thumbnail to inspect it at full size; Escape closes the preview.
 
-The room contains colored exhibits, readable labels and a partition that hides
-one view from another. Only pixels and your input reach the model: object lists,
-positions, collision geometry and hidden scene state are not included in prompts.
+The model sees pixels from the 3D view. The space picker, controls, scene names,
+object lists and collision geometry stay in the browser.
 Walk past something, turn away, then ask what you passed. One-FPS sampling can
 miss a brief view; the inspector makes that failure visible.
 
@@ -44,7 +56,7 @@ voice and room images on its live connection. For the Cascade pipeline, configur
 Deepgram for transcription and choose Deepgram Aura, OpenAI or ElevenLabs for speech output.
 Open `/simulator?tts=deepgram` to select Flux input and Aura output with the same key.
 
-The room requires WebGL 2; no downloaded models or external image assets are used.
+All spaces use WebGL 2. The browser builds one scene at a time from local geometry and textures.
 
 The same visual-input selector offers a webcam on `/cascade`. Gemini Live can
 also receive room images, but sends them continuously through the provider's live

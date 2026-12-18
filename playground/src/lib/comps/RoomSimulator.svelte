@@ -1,438 +1,520 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { RotateCcw } from 'lucide-svelte';
-	import * as THREE from 'three';
+	import {
+		ArrowDown,
+		ArrowLeft,
+		ArrowRight,
+		ArrowUp,
+		Check,
+		Maximize,
+		Minimize,
+		RotateCcw,
+		RotateCw,
+		Mouse,
+		Scan,
+		Undo2
+	} from 'lucide-svelte';
+	import * as T from 'three';
+	import { walk, type World } from '$lib/simulator/world';
+	import { spaces } from '$lib/simulator/spaces';
 
 	let {
 		canvas = $bindable(),
+		space = $bindable(spaces[0]),
 		active = false,
-		onfailure
+		onfailure,
+		onchange
 	}: {
 		canvas?: HTMLCanvasElement;
+		space?: (typeof spaces)[number];
 		active?: boolean;
 		onfailure: (message: string) => void;
+		onchange: () => void;
 	} = $props();
-	let surface: HTMLCanvasElement;
+	let surface: HTMLCanvasElement, viewport: HTMLDivElement;
+	let fullscreen = $state(false);
+	let canExpand = $state(false);
+	let drag: { id: number; x: number; y: number } | undefined;
+	function dragView(e: PointerEvent) {
+		if (!drag || drag.id !== e.pointerId || !surface.hasPointerCapture(e.pointerId)) return;
+		look(e.clientX - drag.x, e.clientY - drag.y);
+		drag.x = e.clientX;
+		drag.y = e.clientY;
+	}
 	let failure = $state('');
 	let reset = () => {};
-	let step = (_forward: number, _side: number, _turn: number) => {};
+	let select = (_next: typeof space) => {};
 	let look = (_dx: number, _dy: number) => {};
 	const keys = new Set<string>();
-	let dragging = false;
+	const pressed = new Map<string, number>();
+	function release(code: string) {
+		const start = pressed.get(code);
+		if (start == null) return;
+		pressed.delete(code);
+		if (performance.now() - start < 100) tap(code);
+		else keys.delete(code);
+	}
+	function tap(code: string) {
+		keys.add(code);
+		setTimeout(() => {
+			if (!pressed.has(code)) keys.delete(code);
+		}, 125);
+	}
+	const controls = [
+		{ key: 'ArrowLeft', label: 'Turn left', icon: RotateCcw },
+		{ key: 'KeyA', label: 'Step left', icon: ArrowLeft },
+		{ key: 'KeyW', label: 'Forward', icon: ArrowUp },
+		{ key: 'KeyS', label: 'Back', icon: ArrowDown },
+		{ key: 'KeyD', label: 'Step right', icon: ArrowRight },
+		{ key: 'ArrowRight', label: 'Turn right', icon: RotateCw }
+	];
+
+	function keyboard(e: KeyboardEvent) {
+		if (e.type === 'keyup') {
+			keys.delete(e.code);
+			return;
+		}
+		if (e.ctrlKey || e.metaKey || e.altKey || failure) return;
+		if (
+			e.target instanceof HTMLElement &&
+			e.target.closest('input,textarea,select,[contenteditable],dialog')
+		)
+			return;
+		if (
+			![
+				'KeyA',
+				'KeyD',
+				'KeyW',
+				'KeyS',
+				'ArrowLeft',
+				'ArrowRight',
+				'ArrowUp',
+				'ArrowDown',
+				'ShiftLeft',
+				'ShiftRight'
+			].includes(e.code)
+		)
+			return;
+		if (e.code.startsWith('Arrow') && document.activeElement !== surface) return;
+		if (!e.code.startsWith('Shift')) e.preventDefault();
+		keys.add(e.code);
+	}
+	function unavailable() {
+		failure =
+			'3D preview unavailable. Enable WebGL and reload, or choose a different visual input.';
+		canvas = undefined;
+		onfailure(failure);
+	}
 	onMount(() => {
-		let renderer: THREE.WebGLRenderer;
+		canExpand = document.fullscreenEnabled;
+		let renderer: T.WebGLRenderer;
 		try {
-			renderer = new THREE.WebGLRenderer({
+			renderer = new T.WebGLRenderer({
 				canvas: surface,
 				antialias: true,
 				preserveDrawingBuffer: true
 			});
 		} catch {
-			failure =
-				'The room needs WebGL 2. Enable browser graphics acceleration and reload, or change Visual input in Session settings.';
-			onfailure(failure);
+			unavailable();
 			return;
 		}
-		renderer.setSize(960, 540, false);
-		renderer.setPixelRatio(1);
-		renderer.outputColorSpace = THREE.SRGBColorSpace;
-		const scene = new THREE.Scene();
-		scene.background = new THREE.Color('#d8e1e6');
-		const camera = new THREE.PerspectiveCamera(65, 16 / 9, 0.05, 60);
+		renderer.setSize(1280, 720, false);
+		renderer.shadowMap.enabled = true;
+		renderer.shadowMap.type = T.PCFShadowMap;
+		renderer.shadowMap.autoUpdate = false;
+		const camera = new T.PerspectiveCamera(60, 16 / 9, 0.04, 120);
 		camera.rotation.order = 'YXZ';
-		scene.add(new THREE.HemisphereLight(0xffffff, 0x8b735b, 2.4));
-		const light = new THREE.DirectionalLight(0xffffff, 2);
-		light.position.set(3, 8, 4);
-		scene.add(light);
-		const obstacles: { x: number; z: number; width: number; depth: number }[] = [];
-		function box(
-			x: number,
-			y: number,
-			z: number,
-			width: number,
-			height: number,
-			depth: number,
-			color: string,
-			solid = false
-		) {
-			const mesh = new THREE.Mesh(
-				new THREE.BoxGeometry(width, height, depth),
-				new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
-			);
-			mesh.position.set(x, y, z);
-			scene.add(mesh);
-			if (solid) obstacles.push({ x, z, width, depth });
-			return mesh;
-		}
-		function sign(text: string, x: number, y: number, z: number, width = 1.8, angle = 0) {
-			const image = document.createElement('canvas');
-			image.width = 768;
-			image.height = 160;
-			const ctx = image.getContext('2d')!;
-			ctx.fillStyle = '#faf7ef';
-			ctx.fillRect(0, 0, 768, 160);
-			ctx.fillStyle = '#232a2f';
-			ctx.font = 'bold 48px sans-serif';
-			ctx.textAlign = 'center';
-			ctx.textBaseline = 'middle';
-			ctx.fillText(text, 384, 80);
-			const texture = new THREE.CanvasTexture(image);
-			texture.colorSpace = THREE.SRGBColorSpace;
-			const mesh = new THREE.Mesh(
-				new THREE.PlaneGeometry(width, (width * 160) / 768),
-				new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-			);
-			mesh.position.set(x, y, z);
-			mesh.rotation.y = angle;
-			scene.add(mesh);
-		}
-		box(0, -0.1, 0, 12, 0.2, 12, '#c5b59c');
-		const grid = new THREE.GridHelper(12, 12, '#a69883', '#baab94');
-		grid.position.y = 0.005;
-		scene.add(grid);
-		box(0, 2, -6, 12, 4, 0.2, '#eee9dc');
-		box(-6, 2, 0, 0.2, 4, 12, '#e3e8e5');
-		box(6, 2, 0, 0.2, 4, 12, '#ece2d9');
-		box(0, 2, 6, 12, 4, 0.2, '#eee9dc');
-		sign('NORTH GALLERY', 0, 3.2, -5.86, 4);
-		box(0, 1.9, -5.8, 2.5, 1.8, 0.15, '#3d3431');
-		box(0, 1.9, -5.69, 2.25, 1.55, 0.04, '#f2ddba');
-		const sun = new THREE.Mesh(
-			new THREE.CircleGeometry(0.54, 48),
-			new THREE.MeshBasicMaterial({ color: '#d93729' })
-		);
-		sun.position.set(0, 1.95, -5.65);
-		scene.add(sun);
-		sign('RED SUN · 1924', 0, 0.72, -5.65, 2.4);
-		box(-3.4, 0.45, -2.4, 1.1, 0.9, 1.1, '#e9e6df', true);
-		const vase = new THREE.Mesh(
-			new THREE.SphereGeometry(0.42, 32, 24),
-			new THREE.MeshStandardMaterial({ color: '#1565c0', roughness: 0.25 })
-		);
-		vase.scale.y = 1.3;
-		vase.position.set(-3.4, 1.4, -2.4);
-		scene.add(vase);
-		const neck = new THREE.Mesh(
-			new THREE.CylinderGeometry(0.18, 0.22, 0.4, 32),
-			new THREE.MeshStandardMaterial({ color: '#1565c0' })
-		);
-		neck.position.set(-3.4, 1.94, -2.4);
-		scene.add(neck);
-		sign('BLUE VASE', -3.4, 0.65, -1.83, 1);
-		box(3.4, 0.45, -2.4, 1.2, 0.9, 1.2, '#e9e6df', true);
-		const cube = box(3.4, 1.45, -2.4, 0.85, 0.85, 0.85, '#e8b522');
-		cube.rotation.y = Math.PI / 6;
-		sign('GOLDEN CUBE', 3.4, 0.65, -1.78, 1.1);
-		box(0, 1.3, 0, 2.8, 2.6, 0.25, '#728c79', true);
-		sign('AROUND THE CORNER', 0, 1.7, 0.14, 2.6);
-		sign('SECRET NUMBER: 42', 0, 1.7, -0.14, 2.6, Math.PI);
-		box(4.2, 0.3, 2.5, 2, 0.6, 0.7, '#985632', true);
-		sign('REST HERE', 5.86, 1.7, 2.5, 1.8, -Math.PI / 2);
-		box(-4, 1.2, 5.85, 1.6, 2.4, 0.1, '#306d91');
-		sign('EXIT', -4, 2.65, 5.76, 1.2, Math.PI);
-		let yaw = 0,
-			pitch = 0;
-		function render() {
-			camera.rotation.set(pitch, yaw, 0);
-			renderer.render(scene, camera);
-		}
+		let world: World;
+		const draw = () => renderer.render(world.scene, camera);
 		reset = () => {
-			camera.position.set(0, 1.65, 4.7);
-			yaw = 0;
-			pitch = 0;
 			keys.clear();
-			render();
+			camera.position.set(...world.spawn);
+			camera.rotation.set(world.pitch, world.yaw, 0);
+			draw();
 		};
-		step = (forward, side, turn) => {
-			yaw += turn;
-			const x = camera.position.x + side * Math.cos(yaw) - forward * Math.sin(yaw);
-			const z = camera.position.z - forward * Math.cos(yaw) - side * Math.sin(yaw);
-			const free = (x: number, z: number) =>
-				Math.abs(x) < 5.6 &&
-				Math.abs(z) < 5.6 &&
-				!obstacles.some(
-					(o) => Math.abs(x - o.x) < o.width / 2 + 0.25 && Math.abs(z - o.z) < o.depth / 2 + 0.25
-				);
-			if (free(x, camera.position.z)) camera.position.x = x;
-			if (free(camera.position.x, z)) camera.position.z = z;
-			render();
+		select = (next) => {
+			if (world && next === space) {
+				reset();
+				surface.focus({ preventScroll: true });
+				return;
+			}
+			world?.dispose();
+			world = next.build();
+			renderer.shadowMap.needsUpdate = true;
+			reset();
+			if (canvas) {
+				surface.focus({ preventScroll: true });
+				onchange();
+			}
+			space = next;
 		};
-		look = (dx, dy) => {
-			yaw -= dx * 0.004;
-			pitch = Math.max(-0.8, Math.min(0.8, pitch - dy * 0.004));
-			render();
-		};
-		reset();
+		select(space);
 		canvas = surface;
-		function contextLost() {
-			canvas = undefined;
-			keys.clear();
-			failure =
-				'The browser lost the room’s graphics context. Reload the simulator or change Visual input in Session settings.';
-			onfailure(failure);
+		look = (dx, dy) => {
+			camera.rotation.y -= dx * 0.004;
+			camera.rotation.x = T.MathUtils.clamp(camera.rotation.x - dy * 0.004, -1.45, 1.45);
+			draw();
+		};
+		let previous = performance.now(),
+			frame: number;
+		const held = (...codes: string[]) => Number(codes.some((code) => keys.has(code)));
+		function move(now: number) {
+			frame = requestAnimationFrame(move);
+			const dt = Math.min((now - previous) / 1000, 0.05);
+			previous = now;
+			if (!keys.size) return;
+			const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
+			const side = held('KeyD') - held('KeyA');
+			const turn = held('ArrowLeft') - held('ArrowRight');
+			if (!(forward || side || turn)) return;
+			camera.rotation.y += turn * dt * 1.95;
+			walk(
+				camera.position,
+				camera.rotation.y,
+				forward,
+				side,
+				!!held('ShiftLeft', 'ShiftRight'),
+				dt,
+				world.obstacles
+			);
+			draw();
 		}
-		function contextRestored() {
-			render();
-			canvas = surface;
-			failure = '';
-		}
-		surface.addEventListener('webglcontextlost', contextLost);
-		surface.addEventListener('webglcontextrestored', contextRestored);
-		let last = performance.now(),
-			animation = 0;
-		function tick(now: number) {
-			const dt = Math.min((now - last) / 1000, 0.05);
-			last = now;
-			if (canvas && keys.size)
-				step(
-					((keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0)) * dt * 2.4,
-					((keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0)) * dt * 2.4,
-					((keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0)) * dt * 1.5
-				);
-			animation = requestAnimationFrame(tick);
-		}
-		animation = requestAnimationFrame(tick);
+		frame = requestAnimationFrame(move);
+		surface.addEventListener('webglcontextlost', unavailable);
 		return () => {
-			cancelAnimationFrame(animation);
-			surface.removeEventListener('webglcontextlost', contextLost);
-			surface.removeEventListener('webglcontextrestored', contextRestored);
+			cancelAnimationFrame(frame);
+			surface.removeEventListener('webglcontextlost', unavailable);
 			canvas = undefined;
-			keys.clear();
-			scene.traverse((object) => {
-				if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
-					object.geometry.dispose();
-					for (const material of Array.isArray(object.material)
-						? object.material
-						: [object.material]) {
-						if ('map' in material && material.map instanceof THREE.Texture) material.map.dispose();
-						material.dispose();
-					}
-				}
-			});
+			world.dispose();
 			renderer.dispose();
 		};
 	});
 </script>
 
-<svelte:window onblur={() => keys.clear()} />
-<section class="room-card" aria-label="Room simulator">
-	<div class="room-heading">
-		<div><h2>Agent view <span>3D room</span></h2></div>
-		<div class="view-status">
-			<span class:active class="capture-dot"></span>{failure
-				? 'Room unavailable'
-				: active
-					? 'Sending · 1 frame / s'
-					: 'Preview only'}
+<svelte:window
+	onkeydown={keyboard}
+	onkeyup={keyboard}
+	onblur={() => {
+		keys.clear();
+		pressed.clear();
+	}}
+/>
+<svelte:document
+	onfullscreenchange={() => (fullscreen = document.fullscreenElement === viewport)}
+/>
+<section aria-label="Agent view">
+	<div class="viewport" bind:this={viewport}>
+		<div class="scene">
+			<canvas
+				bind:this={surface}
+				aria-label="Explore {space.name}. Use WASD to walk, Shift to run and drag to look."
+				tabindex="0"
+				onpointerdown={(e) => {
+					surface.focus({ preventScroll: true });
+					surface.setPointerCapture(e.pointerId);
+					drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+				}}
+				onpointermove={dragView}
+				onlostpointercapture={() => (drag = undefined)}
+			></canvas>
+			{#if failure}<p role="alert">{failure}</p>
+			{:else}
+				<div class="badge">
+					<Scan size={16} />{space.name}{#if active}<span>1 fps</span>{/if}
+				</div>
+				<div class="tools">
+					<button
+						title="Reset view"
+						aria-label="Reset view"
+						onclick={() => {
+							reset();
+							surface.focus({ preventScroll: true });
+						}}><Undo2 size={17} /></button
+					>
+					{#if canExpand}<button
+							title={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+							aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+							onclick={() =>
+								fullscreen ? document.exitFullscreen() : viewport.requestFullscreen()}
+							>{#if fullscreen}<Minimize size={17} />{:else}<Maximize size={17} />{/if}</button
+						>
+					{/if}
+				</div>
+			{/if}
+		</div>
+		<div class="controls">
+			<div class="hints">
+				<span><kbd>W A S D</kbd> Walk</span><span><kbd>Shift</kbd> Run</span><span
+					><Mouse size={15} /> Drag to look</span
+				>
+			</div>
+			<div class="pad">
+				{#each controls as c}
+					<button
+						aria-label={c.label}
+						title={c.label}
+						onpointerdown={(e) => {
+							e.currentTarget.setPointerCapture(e.pointerId);
+							pressed.set(c.key, performance.now());
+							keys.add(c.key);
+						}}
+						onlostpointercapture={() => release(c.key)}
+						onclick={(e) => {
+							if (e.detail === 0) tap(c.key);
+						}}
+					>
+						<c.icon size={16} />
+					</button>
+				{/each}
+			</div>
 		</div>
 	</div>
-	{#if failure}<p role="alert">{failure}</p>{/if}
-	<div class="viewport">
-		<canvas
-			bind:this={surface}
-			class="room-canvas"
-			aria-label="Walkable gallery"
-			tabindex="0"
-			onkeydown={(e) => {
-				const key = e.key.toLowerCase();
-				if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright'].includes(key)) {
-					e.preventDefault();
-					keys.add(key);
-				}
-			}}
-			onkeyup={(e) => keys.delete(e.key.toLowerCase())}
-			onblur={() => {
-				keys.clear();
-				dragging = false;
-			}}
-			onpointerdown={(e) => {
-				surface.focus();
-				dragging = true;
-				surface.setPointerCapture(e.pointerId);
-			}}
-			onpointerup={() => (dragging = false)}
-			onpointercancel={() => (dragging = false)}
-			onpointermove={(e) => {
-				if (dragging) look(e.movementX, e.movementY);
-			}}
-		></canvas>
-	</div>
-	<div class="room-footer">
-		<div class="control-hint">
-			<span
-				><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk
-				<span class="hint-separator">·</span> Drag to look</span
-			><button class="reset" type="button" onclick={() => reset()}
-				><RotateCcw size={13} /> Reset view</button
+	<div class="spaces" role="group" aria-label="Choose a space">
+		{#each spaces as item}
+			<button
+				aria-pressed={item.id === space.id}
+				onclick={() => select(item)}
+				disabled={!!failure}
+				title={active ? 'Switch space and keep this conversation' : item.name}
 			>
-		</div>
-		<div class="move-controls" aria-label="Room movement">
-			<button type="button" onclick={() => step(0, 0, 0.3)}>↶ Turn left</button>
-			<button type="button" onclick={() => step(0.6, 0, 0)}>↑ Forward</button>
-			<button type="button" onclick={() => step(-0.6, 0, 0)}>↓ Back</button>
-			<button type="button" onclick={() => step(0, 0, -0.3)}>↷ Turn right</button>
-			<button type="button" onclick={() => step(0, -0.6, 0)}>← Step left</button>
-			<button type="button" onclick={() => step(0, 0.6, 0)}>→ Step right</button>
-		</div>
+				<img src={'/spaces/' + item.id + '.webp'} alt="" />
+				<span>{item.name}</span>
+				{#if item.id === space.id}<i><Check size={13} strokeWidth={3} /></i>{/if}
+			</button>
+		{/each}
 	</div>
 </section>
 
 <style>
-	.room-card {
-		display: flex;
-		flex-direction: column;
+	section {
 		min-width: 0;
-		height: 540px;
-		border: 1px solid #dfe5e7;
-		border-radius: 12px;
-		overflow: hidden;
-		background: white;
-	}
-	.room-heading {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 17px 20px;
-		border-bottom: 1px solid #edf0f1;
-	}
-	h2 {
-		font-size: 14px;
-		font-weight: 600;
-		color: #202a30;
-	}
-	h2 span {
-		font-size: 11px;
-		font-weight: 400;
-		color: #819097;
-		margin-left: 9px;
-	}
-	.view-status {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: #79878c;
-		font-size: 11px;
-	}
-	.capture-dot {
-		width: 5px;
-		height: 5px;
-		border-radius: 50%;
-		background: #adb7bb;
-	}
-	.capture-dot.active {
-		background: #27816a;
 	}
 	.viewport {
-		flex: 1;
-		min-height: 0;
-		background: #e9edeb;
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		border-radius: 16px;
+		overflow: hidden;
+		box-shadow: 0 0 0 1px #dce3e3;
+		background: white;
 	}
-	.room-canvas {
+	.scene {
+		position: relative;
+		background: #111c24;
+		aspect-ratio: 16/9;
+		width: 100%;
+	}
+	canvas {
 		width: 100%;
 		height: 100%;
-		object-fit: contain;
+		cursor: grab;
 		touch-action: none;
+		display: block;
 		outline-offset: -3px;
 	}
-	.room-canvas:focus-visible {
-		outline: 2px solid #24866c;
+	canvas:active {
+		cursor: grabbing;
 	}
-	.room-footer {
-		padding: 13px 16px 14px;
-		border-top: 1px solid #e6ebea;
-	}
-	.control-hint {
+	.viewport:fullscreen {
 		display: flex;
-		justify-content: space-between;
+		flex-direction: column;
+		justify-content: center;
+		background: #111c24;
+		border-radius: 0;
+	}
+	.viewport:fullscreen .scene {
+		max-height: calc(100dvh - 56px);
+	}
+	.viewport:fullscreen canvas {
+		object-fit: contain;
+	}
+	.badge,
+	.tools {
+		position: absolute;
+		top: 14px;
+		display: flex;
+		gap: 7px;
+		color: white;
+	}
+	.badge,
+	.tools button {
+		background: #0a1825b8;
+		backdrop-filter: blur(12px);
+		border: 1px solid #ffffff40;
+		border-radius: 9px;
 		align-items: center;
-		gap: 8px;
-		color: #73828a;
+		height: 35px;
+	}
+	.badge {
+		left: 14px;
+		padding: 0 12px;
+		font-weight: 550;
+		font-size: 13px;
+		pointer-events: none;
+	}
+	.badge span {
+		border-left: 1px solid #ffffff50;
+		padding-left: 9px;
 		font-size: 11px;
-		margin-bottom: 10px;
 	}
-	kbd {
-		display: inline-block;
-		border: 1px solid #dbe2e4;
-		border-bottom-width: 2px;
-		border-radius: 3px;
-		font-size: 10px;
-		padding: 0 4px;
-		line-height: 17px;
-		margin-right: 3px;
-		color: #5b6c74;
-	}
-	.hint-separator {
-		margin: 0 5px;
-		color: #b0babd;
-	}
-	.move-controls {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+	.tools {
+		right: 14px;
 	}
 	button {
-		border: 1px solid #dce3e5;
-		border-radius: 6px;
-		padding: 5px 9px;
-		font-size: 11px;
-		background: white;
-		color: #53656d;
+		display: grid;
+		place-items: center;
 		cursor: pointer;
+		touch-action: none;
+		user-select: none;
 	}
-	button:hover {
-		background: #f1f5f3;
+	.tools button {
+		width: 35px;
 	}
-	button:focus-visible {
-		outline: 2px solid #24866c;
+	.tools button:hover {
+		background: #112631;
+	}
+	p {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		color: white;
+		padding: 24px;
+	}
+	.controls,
+	.hints,
+	.hints span,
+	.pad {
+		display: flex;
+		align-items: center;
+	}
+	.controls {
+		padding: 11px 16px;
+		gap: 8px;
+		background: white;
+		justify-content: space-between;
+	}
+	.hints {
+		font-size: 12px;
+		color: #52616b;
+		gap: 18px;
+	}
+	.hints span {
+		gap: 6px;
+	}
+	kbd,
+	.pad button {
+		border: 1px solid #dce2e5;
+		border-radius: 6px;
+		color: #3d505a;
+		box-shadow: 0 1px 1px #2438420d;
+	}
+	kbd {
+		font-size: 11px;
+		font-weight: 600;
+		padding: 2px 6px;
+	}
+	.pad {
+		gap: 5px;
+	}
+	.pad button {
+		width: 32px;
+		height: 30px;
+	}
+	.pad button:hover,
+	.pad button:active {
+		background: #e1f4ee;
+		color: #007c69;
+	}
+	.spaces {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 12px;
+		margin: 17px 3px 3px;
+	}
+	.spaces button {
+		position: relative;
+		aspect-ratio: 1.7;
+		overflow: hidden;
+		border-radius: 10px;
+		background: #33434a;
+		touch-action: manipulation;
+	}
+	.spaces img {
+		position: absolute;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 0.2s;
+	}
+	.spaces button:hover img {
+		transform: scale(1.06);
+	}
+	.spaces button[aria-pressed='true'] {
+		outline: 2.5px solid #008572;
 		outline-offset: 2px;
 	}
-	button.reset {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 0;
-		border: 0;
+	.spaces span {
+		position: absolute;
+		inset: auto 0 0;
+		color: white;
+		font-size: 13px;
+		font-weight: 600;
+		text-align: left;
+		background: linear-gradient(transparent, #05121cde);
+		padding: 26px 10px 8px;
 	}
-	@media (min-width: 1600px) {
-		.room-card {
-			height: 600px;
+	i {
+		position: absolute;
+		top: 7px;
+		right: 7px;
+		background: #007a68;
+		color: white;
+		display: grid;
+		place-items: center;
+		width: 20px;
+		height: 20px;
+		border: 1.5px solid white;
+		border-radius: 50%;
+	}
+	@media (max-width: 1000px) {
+		.hints {
+			gap: 9px;
+		}
+		.controls {
+			flex-wrap: wrap;
+		}
+		.spaces {
+			gap: 9px;
+		}
+		.spaces span {
+			padding: 20px 5px 5px;
+			font-size: 11px;
 		}
 	}
-	@media (max-width: 900px) {
-		.room-card {
-			height: auto;
+	@media (max-width: 620px) {
+		.controls {
+			justify-content: center;
 		}
-		.viewport {
-			flex: auto;
-			aspect-ratio: 16/9;
+		.pad button {
+			width: 40px;
+			height: 36px;
 		}
-		.room-heading {
-			padding: 14px 16px;
+		.spaces {
+			display: flex;
+			overflow-x: auto;
+			margin: 6px -5px 0;
+			padding: 6px;
 		}
-	}
-	@media (max-width: 520px) {
-		.room-heading {
-			padding: 12px;
+		.spaces button {
+			min-width: 112px;
 		}
-		h2 span {
-			display: none;
+		.tools,
+		.badge {
+			top: 8px;
 		}
-		.room-footer {
-			padding: 10px;
+		.badge {
+			left: 8px;
 		}
-		.control-hint {
-			font-size: 10px;
-		}
-		.hint-separator {
-			margin: 0 2px;
-		}
-		button {
-			padding: 5px 7px;
-			font-size: 10px;
+		.tools {
+			right: 8px;
 		}
 	}
 </style>
