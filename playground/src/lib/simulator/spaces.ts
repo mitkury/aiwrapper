@@ -5,7 +5,12 @@ import { market } from './market';
 import { lab } from './lab';
 
 export const spaces = [
-	{ id: 'gallery', name: 'Sun Gallery', build: gallery, question: 'What year is on the painting?' },
+	{
+		id: 'gallery',
+		name: 'Sun Gallery',
+		build: gallery,
+		question: 'How do the two side walls differ?'
+	},
 	{
 		id: 'glasshouse',
 		name: 'Glasshouse',

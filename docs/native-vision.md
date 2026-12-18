@@ -16,7 +16,7 @@ independent test. The suggested questions fill the message field for editing.
 
 | Space | Try this |
 | --- | --- |
-| Sun Gallery | Read the year under the painting. Walk around the partition to find the hidden number. |
+| Sun Gallery | Compare the seven paintings. Turn away and ask which one hangs between the flowers and the sailboat. |
 | Glasshouse | Walk around the fountain, then ask what grows beside the path. |
 | Harbor | Look at the pier sign, turn toward the sailboats and ask for the pier number. |
 | Night Market | Run between the stalls and ask which food signs you passed. |

@@ -1,15 +1,12 @@
 import * as T from 'three';
 import { World, painted, pi, random } from './world';
+import { painting, sideWall } from './paintings';
 import { pot } from './garden';
 
-function print(index: number) {
+function redSun() {
 	return painted(1200, 800, (c, width, height) => {
-		const rand = random(index + 42);
-		const palette = [
-			['#ffe4b1', '#ec4324', '#c68c63', '#8b5951', '#22464c', '#152e34'],
-			['#fbcf98', '#ffffb8', '#e28c49', '#cc5633', '#882b29', '#481c30'],
-			['#b7e2e5', '#fff5ce', '#5f99b3', '#42728c', '#24475c', '#0c293e']
-		][index];
+		const rand = random(42);
+		const palette = ['#ffe4b1', '#ec4324', '#c68c63', '#8b5951', '#22464c', '#152e34'];
 		c.fillStyle = palette[0];
 		c.fillRect(0, 0, width, height);
 		c.fillStyle = palette[1];
@@ -21,7 +18,7 @@ function print(index: number) {
 			c.beginPath();
 			c.moveTo(0, 800);
 			for (let x = 0; x <= 1200; x += 6) {
-				const wave = Math.sin(x * 0.005 + 2.8 * i + index) * 110 + Math.sin(x * 0.014 + i) * 25;
+				const wave = Math.sin(x * 0.005 + 2.8 * i) * 110 + Math.sin(x * 0.014 + i) * 25;
 				const y = 400 + i * 100 + wave + rand() * 15;
 				c.lineTo(x, y);
 				if (i > 1) {
@@ -76,7 +73,10 @@ export function gallery() {
 		for (let j = 0; j < 3; j++) {
 			const z = -5 + j * 5;
 			w.box(s * 7.82, 2.38, z, 0.13, 2.61, 3.88, ink);
-			w.plane(s * 7.74, 2.38, z, 3.72, 2.48, print(1 + ((j + (s + 1) / 2) % 2)), (-s * pi) / 2);
+			const art = sideWall[j + (s < 0 ? 0 : 3)];
+			const angle = (-s * pi) / 2;
+			w.plane(s * 7.74, 2.38, z, 3.72, 2.48, painting(art), angle);
+			w.sign(art.title, s * 7.86, 0.84, z, 2.43, 0.36, '#fff9e8', ink, angle);
 		}
 		pot(w, s * 6.65, -7.5);
 	}
@@ -86,7 +86,7 @@ export function gallery() {
 		for (let i = 0; i < 12; i++) w.box(s * (3.66 + i * 0.13), 2.7, -8.46, 0.085, 5.4, 0.13, wood);
 	w.sign('N O R T H   G A L L E R Y', 0, 4.95, -8.47, 5, 0.49, ink, '#fff1cb');
 	w.box(0, 2.78, -8.42, 5.68, 3.82, 0.22, '#d5964e');
-	w.plane(0, 2.78, -8.3, 5.46, 3.64, print(0));
+	w.plane(0, 2.78, -8.3, 5.46, 3.64, redSun());
 	w.sign('RED SUN   ·   1924', 0, 0.52, -8.47, 3.3, 0.47, '#fff2d6', ink);
 	w.solid(0, -8.68, 10, 0.8);
 	for (const x of [-2.48, 2.48]) {
