@@ -18,6 +18,8 @@ function record(value: unknown): Record<string, unknown> {
 function fallback(status: number | undefined, quota: boolean, message: string) {
 	if (quota) return 'The provider has insufficient credits for this request.';
 	if (status === 401) return 'The service rejected the credentials. Check the API key.';
+	if (status === 403)
+		return 'The service denied access. Check the project permissions and selected model.';
 	if (status === 429) return 'The service is limiting requests. Try again later.';
 	return status ? 'The service returned HTTP ' + status + '.' : message;
 }
@@ -33,7 +35,11 @@ export function sessionError(packet: FailurePacket, services: Services): Session
 	const detail = record(cause);
 	const reason = typeof cause === 'string' ? cause : detail.message;
 	const code = detail.code ?? detail.status ?? detail.type;
-	const quota = code === 'quota_exceeded' || code === 'insufficient_quota';
+	const quota =
+		status === 402 ||
+		code === 'ASR_PAYMENT_REQUIRED' ||
+		code === 'quota_exceeded' ||
+		code === 'insufficient_quota';
 	const summary =
 		typeof reason === 'string' && reason.trim() ? reason : fallback(status, quota, message);
 	const technical = [

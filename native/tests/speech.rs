@@ -210,3 +210,75 @@ async fn elevenlabs_stream_preserves_original_utf8_offsets_and_audio_across_chun
     assert_eq!(points, vec![(1, 100), (3, 200), (4, 300)]);
     assert_eq!(samples, vec![1, -1, 0]);
 }
+
+#[tokio::test]
+async fn missing_alignment_cannot_shift_later_timing_onto_a_repeated_word() {
+    use aiwrapper::speech_stream::SpeechEvent;
+    for gap in [
+        "null",
+        r#"{"characters":[],"character_end_times_seconds":[]}"#,
+    ] {
+        let body = [
+            r#"{"audio_base64":"AQA=","alignment":{"characters":["a"," "],"character_end_times_seconds":[0.1,0.2]}}"#,
+            &format!(r#"{{"audio_base64":"AgA=","alignment":{gap}}}"#),
+            r#"{"audio_base64":"AwA=","alignment":{"characters":["a"],"character_end_times_seconds":[0.5]}}"#,
+        ].join("\n");
+        let fixture = common::Fixture::new(vec![(200, body)]);
+        let speech = Speech::with_transport("key", "https://test/v1", fixture);
+        let mut stream = speech
+            .speak_elevenlabs_timed("a a a", "model", "voice", 24000, CancellationToken::new())
+            .await
+            .unwrap();
+        let mut samples = vec![];
+        let mut offsets = vec![];
+        while let Some(event) = stream.next().await {
+            match event.unwrap() {
+                SpeechEvent::Timing(points) => offsets.extend(points.iter().map(|p| p.text_end)),
+                SpeechEvent::Audio(frame) => samples.extend(frame.samples),
+            }
+        }
+        assert_eq!(samples, [1, 2, 3]);
+        assert_eq!(offsets, [1, 2]);
+    }
+}
+
+#[tokio::test]
+async fn cancellation_between_timing_and_audio_discards_the_queued_frame() {
+    let speech = Speech::with_transport("key", "https://test/v1", Arc::new(TimedFixture));
+    let cancel = CancellationToken::new();
+    let mut stream = speech
+        .speak_elevenlabs_timed("Hé!", "model", "voice", 24000, cancel.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(aiwrapper::speech_stream::SpeechEvent::Timing(_)))
+    ));
+    cancel.cancel();
+    assert!(matches!(stream.next().await, Some(Err(Error::Cancelled))));
+    assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
+async fn a_truncated_sample_ends_pcm_and_timed_streams_after_one_error() {
+    let fixture = common::Fixture::new(vec![
+        (200, "a".into()),
+        (
+            200,
+            "{\"audio_base64\":\"YQ==\"}\n{\"audio_base64\":\"AQI=\"}".into(),
+        ),
+    ]);
+    let speech = Speech::with_transport("key", "https://test/v1", fixture);
+    let mut pcm = speech
+        .speak("Hi", "tts", "voice", CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(matches!(pcm.next().await, Some(Err(Error::Protocol(_)))));
+    assert!(pcm.next().await.is_none());
+    let mut timed = speech
+        .speak_elevenlabs_timed("Hi", "model", "voice", 24000, CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(matches!(timed.next().await, Some(Err(Error::Protocol(_)))));
+    assert!(timed.next().await.is_none());
+}

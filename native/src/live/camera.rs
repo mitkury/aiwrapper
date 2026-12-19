@@ -194,7 +194,7 @@ impl CameraBuffer {
                 }
             })
             .collect();
-        let start = message.items.len();
+        let original_len = message.items.len();
         let mut selected = vec![];
         for i in chosen {
             let received = candidates[i];
@@ -215,8 +215,10 @@ impl CameraBuffer {
             selected
                 .push(json!({"id":f.id,"capturedAtMs":f.captured_at_ms,"clock":received.clock}));
         }
+        // Keep the user's own words last, after the timestamped observations.
+        message.items.rotate_left(original_len);
         let meta = json!({
-            "itemStart": start, "frames": selected, "policy": self.mode,
+            "itemStart": 0, "itemEnd": message.items.len() - original_len, "frames": selected, "policy": self.mode,
             "frameLimit": self.limit, "candidateCount": candidates.len(),
             "omittedCount": candidates.len() - selected.len(),
             "evictedSincePreviousTurn": self.evicted, "reusedLatest": reused,
@@ -234,9 +236,16 @@ pub(super) fn prune(message: &mut Message) {
         .meta
         .as_mut()
         .and_then(|m| m.get_mut("cascadeCamera"))
+        && meta["pruned"] != true
         && let Some(start) = meta["itemStart"].as_u64()
     {
-        message.items.truncate(start as usize);
+        // Older snapshots appended the camera batch through the end of the message.
+        let end = meta["itemEnd"]
+            .as_u64()
+            .unwrap_or(message.items.len() as u64);
+        if start <= end && end <= message.items.len() as u64 {
+            message.items.drain(start as usize..end as usize);
+        }
         meta["pruned"] = json!(true);
     }
 }
@@ -258,6 +267,38 @@ mod tests {
         let mut message = Message::user("What did we pass?");
         buffer.attach(&mut message, now);
         message.meta.unwrap()["cascadeCamera"].clone()
+    }
+    #[test]
+    fn camera_context_precedes_user_words_and_is_pruned_only_once() {
+        let mut buffer = CameraBuffer::new(CameraContext::Recent, MAX_FRAMES).unwrap();
+        buffer
+            .push(CameraInput::Frame(frame(7, 1250)), 1250)
+            .unwrap();
+        let mut message = Message::user("Can you hear me?");
+        let original = message.items.clone();
+        buffer.attach(&mut message, 1250);
+        assert!(matches!(&message.items[0], Item::Text { text } if text.contains("1.250s")));
+        assert!(matches!(message.items[1], Item::Image { .. }));
+        assert_eq!(message.items[2..], original);
+        prune(&mut message);
+        prune(&mut message);
+        assert_eq!(message.items, original);
+    }
+    #[test]
+    fn prune_handles_older_snapshots_with_trailing_frames() {
+        let mut message = Message::user("Keep me");
+        let original = message.items.clone();
+        message.items.push(Item::Text {
+            text: "Old caption".into(),
+        });
+        message.items.push(Item::Image {
+            url: None,
+            base64: Some("YWJj".into()),
+            mime_type: Some("image/jpeg".into()),
+        });
+        message.meta = Some(json!({"cascadeCamera": {"itemStart": 1}}));
+        prune(&mut message);
+        assert_eq!(message.items, original);
     }
     #[test]
     fn short_interval_includes_every_frame_then_only_new_frames() {

@@ -83,6 +83,7 @@
 	const playbackEnd = $derived(round?.end ?? round?.stopped ?? now);
 	const modelEnd = $derived(round?.modelEnd ?? round?.stopped ?? now);
 	const status = $derived.by(() => {
+		if (turn?.acknowledgement) return 'Agent continued · no request';
 		const phase = round && roundPhase(round);
 		if (phase === 'stopped' || (!round && turn?.stopped !== undefined)) {
 			const reason = round?.stopReason ?? turn?.stopReason;
@@ -147,7 +148,13 @@
 						>Provider JSON</button
 					>
 				</nav>
-				{#if view === 'provider'}
+				{#if turn.acknowledgement}
+					<p class="utterance">{turn.label || 'No words recognized'}</p>
+					<p class="note">
+						The agent kept speaking. This input was left out of the conversation sent to the model.
+					</p>
+					{#if view === 'timing'}<ActivityTimeline {turn} {now} />{/if}
+				{:else if view === 'provider'}
 					{#key round?.id}<ProviderRequestView
 							wire={request?.wire}
 							retained={Boolean(request)}

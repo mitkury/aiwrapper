@@ -43,6 +43,8 @@
 	import { resampleToPcm } from '$lib/realtime/pcm';
 	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
 	import { CascadePlayer, type Cursor } from '$lib/realtime/cascade-player';
+	import { SessionInput } from '$lib/realtime/session-input';
+	import { ListeningCue } from '$lib/realtime/listening-cue';
 	let timelineView = $state<{ inspect: (turnId: number) => void }>();
 	let { live = false, simulator = false }: { live?: boolean; simulator?: boolean } = $props();
 	let liveDefaults: Record<string, { model: string; voice: string }> = {};
@@ -51,28 +53,38 @@
 	let liveCursor: Cursor | undefined;
 	let ready = $state(false);
 	let instructions = $state('');
+	let listenerInstructions = $state('');
+	let listen = $state(false);
+	let cue: ListeningCue | undefined;
 	let offline = $state(true),
 		provider = $state<ProviderId>('anthropic'),
 		model = $state(''),
 		sttModel = $state('flux-general-en');
 	const languageProvider = $derived(getProviderConfig(provider));
 	const speechDefaults = {
-		elevenlabs: { label: 'ElevenLabs', model: 'eleven_flash_v2_5', voice: 'CwhRBWXzGAHq8TQ4Fs17' },
+		elevenlabs: { label: 'ElevenLabs', model: 'eleven_v4_turbo', voice: 'CwhRBWXzGAHq8TQ4Fs17' },
 		openai: { label: 'OpenAI', model: 'gpt-4o-mini-tts', voice: 'alloy' },
 		deepgram: { label: 'Deepgram Aura', model: 'aura-2-thalia-en', voice: '' }
 	};
 	let tts = $state<keyof typeof speechDefaults>('elevenlabs'),
 		ttsModel = $state(speechDefaults.elevenlabs.model),
 		voice = $state(speechDefaults.elevenlabs.voice);
+	let deliveryProfiles = $state.raw<{ provider: string; models: string[]; prompt: string }[]>([]);
+	const speechProfile = $derived(deliveryProfiles.find((profile) => profile.provider === tts));
+	const deliveryPrompt = $derived(
+		!live && !offline && instructions.trim() && speechProfile?.models.includes(ttsModel)
+			? speechProfile.prompt
+			: ''
+	);
 	let muted = $state(false);
 	let micStatus = $state('Waiting for microphone'),
 		micLevel = $state(0);
 	type Session =
 		| { kind: 'Disconnected' | 'Disconnecting' }
 		| { kind: 'Connecting'; controller: AbortController }
-		| { kind: 'Starting' | 'Active'; controller: AbortController; id: string };
+		| { kind: 'Starting' | 'Active'; controller: AbortController; id: string; input: SessionInput };
 	let session = $state.raw<Session>({ kind: 'Disconnected' });
-	let reply = $state<'idle' | 'responding' | 'draining'>('idle');
+	let reply = $state<'idle' | 'responding'>('idle');
 	const id = $derived('id' in session ? session.id : '');
 	const connection = $derived('controller' in session ? session.controller : undefined);
 	const phase = $derived(
@@ -132,7 +144,16 @@
 	);
 	const frameCount = $derived(frameRequests.reduce((count, r) => count + r.frames.length, 0));
 	let configured = $state<Record<string, { configured: boolean; model: string }>>({});
-	let keys = $state({ deepgram: false, elevenlabs: false, openai: false });
+	let adaptive = $state(true);
+	const englishMic = $derived(!live && !offline && mic && sttModel === 'flux-general-en');
+	const useListener = $derived(englishMic && listen && !!listenerInstructions.trim());
+	let keys = $state({
+		deepgram: false,
+		elevenlabs: false,
+		openai: false,
+		adaptiveInterruptions: false
+	});
+	const useDetector = $derived(englishMic && adaptive && keys.adaptiveInterruptions);
 	let entries = $state<{ time: string; label: string; detail: string }[]>([]);
 	let transcripts = $state<TranscriptRow[]>([]);
 	let selected = $state<number | null>(null);
@@ -143,9 +164,7 @@
 		processor: ScriptProcessorNode | undefined;
 	let cameraTimer: ReturnType<typeof setInterval> | undefined;
 	let micTimer: ReturnType<typeof setInterval> | undefined;
-	let tail = Promise.resolve(),
-		queued = 0,
-		started = 0;
+	let started = 0;
 	const connected = $derived(Boolean(id));
 	let turns = $state.raw<TurnTiming[]>([]);
 	let timeline = new TurnTimeline((value) => (turns = value));
@@ -194,35 +213,24 @@
 		void disconnect();
 	}
 	async function command(value: unknown) {
-		if (!id) return;
-		if (++queued > 32) {
-			queued--;
-			throw new Error('Browser input queue overflow');
-		}
-		const target = id;
-		const controller = connection;
-		const task = tail.then(async () => {
-			if (id !== target || connection !== controller) return;
-			const response = await fetch(`/api/cascade/${target}`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(value),
-				signal: controller?.signal
-			});
-			if (!response.ok) throw new Error((await response.json()).error || 'Input failed');
-		});
-		tail = task.catch(() => {});
+		if (!('input' in session)) return;
+		const { input, controller } = session;
 		try {
-			await task;
+			await input.push(value);
 		} catch (error) {
-			// A retired session cannot fail (and disconnect) the current one.
-			if (id === target && connection === controller) throw error;
-		} finally {
-			queued--;
+			if (!controller.signal.aborted) throw error;
 		}
 	}
 	function event(packet: Record<string, any>) {
 		if (!id) return;
+		if (packet.type === 'listening-cue') {
+			const { frame, ...detail } = packet;
+			log(`Listener · ${packet.decision}`, detail);
+			if (frame && cue && cue.inputId === packet.inputId && !muted) {
+				cue.offer({ text: packet.text, frame }, performance.now());
+			}
+			return;
+		}
 		if (packet.type === 'error') {
 			report({
 				stage: packet.stage,
@@ -240,6 +248,9 @@
 		const e = packet.event;
 		const at = elapsed();
 		if (!live) {
+			if (useListener && e.type === 'speech-started' && e.id) cue = new ListeningCue(e.id);
+			if (e.type === 'response-started' || (e.type === 'transcript' && e.input && e.final_result))
+				cue = undefined;
 			if (e.type === 'speech-started') timeline.begin('speech', at, e.id);
 			if (e.type === 'transcript' && (e.text || e.final_result)) {
 				if (e.input) timeline.input(e.id, e.text, e.final_result, at);
@@ -248,7 +259,7 @@
 			if (e.type === 'response-ended') timeline.mark(undefined, 'modelEnd', at);
 		}
 		if (e.type === 'audio') {
-			if (reply !== 'idle') {
+			if (reply === 'responding') {
 				const item = e.item_id || `live-${responseIndex}`;
 				if (!live && e.frame.samples.length) timeline.mark(item, 'audio', at);
 				const index = e.content_index ?? 0;
@@ -267,7 +278,15 @@
 			clearPlayback();
 			if (!live) timeline.stop(at, false);
 		}
-		if (live && e.type === 'response-ended' && reply === 'responding') reply = 'draining';
+		// Cascade keeps sending audio after the language model finishes.
+		if (
+			live
+				? e.type === 'response-ended'
+				: e.type === 'provider-state' && e.state.kind === 'synthesis-complete'
+		) {
+			reply = 'idle';
+			player?.finishReply();
+		}
 		if (e.type === 'closed') {
 			report({
 				stage: live ? 'live' : undefined,
@@ -308,6 +327,28 @@
 		if (e.type === 'provider-state') {
 			if (!live) {
 				const state = e.state;
+				if (state.kind === 'stt' && state.event?.kind === 'overlap') {
+					const overlap = state.event;
+					if (overlap.decision === 'checking') timeline.begin('speech', at, overlap.id);
+					if (overlap.decision === 'continue') {
+						timeline.input(overlap.id, overlap.text, true, at, true);
+						transcripts = updateTranscript(
+							transcripts,
+							{
+								id: overlap.id,
+								text: overlap.text,
+								input: true,
+								final_result: true,
+								text_output: false
+							},
+							'cascade'
+						);
+						const row = transcripts.find((t) => t.id === `in:${overlap.id}`);
+						if (row) row.acknowledgement = true;
+					}
+					log(`overlap · ${overlap.decision}`, overlap);
+					return;
+				}
 				if (state.kind === 'request')
 					timeline.request(state.itemId, at, state.camera?.frames.length ?? 0);
 				if (state.kind === 'tts-input') timeline.mark(state.itemId, 'tts', at);
@@ -342,7 +383,6 @@
 					if (id === sessionId) fail(e);
 				});
 			}
-			if (e.state.kind === 'synthesis-complete' && reply === 'responding') reply = 'draining';
 			log(e.state.kind || 'provider-state', e.state);
 			return;
 		}
@@ -392,6 +432,8 @@
 					offline,
 					live,
 					microphone: mic,
+					adaptiveInterruptions: useDetector,
+					listenerInstructions: useListener ? listenerInstructions : undefined,
 					instructions: sessionInstructions,
 					cameraContext,
 					cameraFrameLimit: frameLimit,
@@ -414,7 +456,17 @@
 				throw new Error(
 					'The session host returned an incomplete response. Restart the playground and try again.'
 				);
-			session = { kind: 'Starting', controller: current, id: sessionId };
+			const input = new SessionInput(async (batch) => {
+				if (current.signal.aborted) return;
+				const response = await fetch(`/api/cascade/${sessionId}`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(batch.length === 1 ? batch[0] : batch),
+					signal: current.signal
+				});
+				if (!response.ok) throw new Error((await response.json()).error || 'Input failed');
+			});
+			session = { kind: 'Starting', controller: current, id: sessionId, input };
 			const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 			let pending = '';
 			while (true) {
@@ -495,7 +547,7 @@
 						trackState: track.readyState,
 						capturedSamples,
 						sentSamples,
-						queued
+						queued: 'input' in session ? session.input.queued : 0
 					});
 					micStatus = status;
 				}
@@ -518,7 +570,28 @@
 					Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length) /
 					32768;
 				micLevel = Math.max(0, Math.min(1, (20 * Math.log10(Math.max(rms, 0.00001)) + 60) / 60));
-				command({ type: 'audio', samples: Array.from(samples) })
+				if (cue && !muted && !track.muted) {
+					const next = cue.sample(rms, lastCaptured);
+					const inputId = cue.inputId;
+					if (next === 'expired') log('Listener · missed pause', { inputId });
+					else if (next) {
+						const at = elapsed();
+						const played = player?.playCue(
+							next.frame.samples,
+							next.frame.sampleRate,
+							(duration) => {
+								if (id === sessionId) timeline.cue(inputId, next.text, at, at + duration * 1000);
+							}
+						);
+						if (played) timeline.cue(inputId, next.text, at);
+						log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
+					}
+				}
+				command({
+					type: 'audio',
+					samples: Array.from(samples),
+					playing: useDetector && player?.playing
+				})
 					.then(() => {
 						if (id !== sessionId) return;
 						lastSent = performance.now();
@@ -577,10 +650,13 @@
 	}
 	async function mute() {
 		muted = !muted;
+		cue = undefined;
+		player?.stopCue();
 		media?.getAudioTracks().forEach((t) => (t.enabled = !muted));
 		if (muted && !live) await command({ type: 'end-audio' });
 	}
 	function clearPlayback() {
+		cue = undefined;
 		player?.clear();
 		if (live && provider === 'openai' && liveCursor) {
 			command(liveCursor).catch(fail);
@@ -606,6 +682,7 @@
 		await command({ type: 'text', text: value }).catch(fail);
 	}
 	async function disconnect() {
+		cue = undefined;
 		if (session.kind === 'Disconnecting' || session.kind === 'Disconnected') return;
 		const old = id;
 		connection?.abort();
@@ -664,6 +741,10 @@
 			.then((r) => r.json())
 			.then((v) => {
 				instructions = live ? v.instructions.live : v.instructions.cascade;
+				listenerInstructions = v.instructions.listener;
+				deliveryProfiles = v.instructions.delivery;
+				const params = new URLSearchParams(window.location.search);
+				listen = params.get('listen') === '1';
 				configured = v.language;
 				ready = true;
 				keys = v;
@@ -676,7 +757,8 @@
 				chooseProvider();
 				if (live && simulator) cameraSource = 'room';
 				if (!live) {
-					const requested = new URLSearchParams(window.location.search).get('tts');
+					if (params.get('stt') === 'flux-general-multi') sttModel = 'flux-general-multi';
+					const requested = params.get('tts');
 					if (requested === 'deepgram' || requested === 'openai' || requested === 'elevenlabs') {
 						tts = requested;
 					} else if (!keys.elevenlabs && (keys.openai || keys.deepgram)) {
@@ -706,9 +788,14 @@
 				{#if !ready}Loading providers…
 				{:else if offline}Offline test · Text only
 				{:else}
-					{#if !live && mic}Deepgram <ArrowRight size={13} />{/if}
+					{#if !live && mic}Deepgram{sttModel === 'flux-general-multi' ? ' Multilingual' : ''}
+						<ArrowRight size={13} />{/if}
 					{languageProvider.label}
 					{#if !live}<ArrowRight size={13} /> {speechDefaults[tts].label}{/if}
+					{#if useListener}
+						· Listening cues{/if}
+					{#if useDetector}
+						· Adaptive interruptions{/if}
 				{/if}
 			</div>
 		</div>
@@ -911,8 +998,12 @@
 				}}
 			>
 				{#each transcripts as t}
+					{@const heard =
+						t.input && t.turnId ? turns.find((turn) => turn.id === t.turnId)?.cues : undefined}
 					<article class:user-message={t.input} class="message">
-						<p class="speaker">{t.input ? 'You' : 'Agent'}</p>
+						<p class="speaker">
+							{t.input ? 'You' : 'Agent'}{t.acknowledgement ? ' · Agent continued' : ''}
+						</p>
 						{#if t.cut}
 							{#if t.cut.retainedText}<p class="message-text">{t.cut.retainedText}</p>{/if}
 							<p class="interruption-marker">
@@ -935,7 +1026,12 @@
 										</p>{/if}
 								</details>{/if}
 						{:else}<p class="message-text">{t.text}</p>{/if}
-						{#if !live && t.input && t.turnId && turns.some((turn) => turn.id === t.turnId)}<button
+						{#if heard}<p class="listener-note">
+								<AudioLines size={14} /> While you spoke · {heard
+									.map((c) => `“${c.text}”`)
+									.join(' · ')}
+							</p>{/if}
+						{#if !live && t.input && !t.acknowledgement && t.turnId && turns.some((turn) => turn.id === t.turnId)}<button
 								class="inspect-request"
 								onclick={() => timelineView?.inspect(t.turnId!)}>Inspect request</button
 							>{/if}
@@ -1026,8 +1122,47 @@
 					Edits stay on this page and apply to the next session. Reloading resets them to the
 					defaults.
 				</p>
+				{#if deliveryPrompt}
+					<details class="delivery">
+						<summary>Automatic voice instructions · {ttsModel}</summary>
+						<p>{deliveryPrompt}</p>
+					</details>
+				{/if}
 			</div>
 			<fieldset disabled={!ready || phase !== 'Disconnected'} class="settings-fields space-y-5">
+				{#if !live}
+					<div class="listener-settings">
+						<label class="flex items-center gap-2">
+							<input
+								type="checkbox"
+								disabled={!englishMic}
+								checked={englishMic && listen}
+								onchange={(event) => (listen = event.currentTarget.checked)}
+							/>
+							Listening cues · Experimental
+						</label>
+						<p>
+							{englishMic
+								? 'The agent can acknowledge you during brief pauses. It checks again as you keep talking, at most once every 4 seconds. Each check sends recent words to the selected model and may use extra speech credits.'
+								: 'Enable the microphone and English transcription in a live Cascade session to try listening cues.'}
+						</p>
+						{#if englishMic && listen}
+							<details>
+								<summary>Listener prompt <ChevronDown size={14} /></summary>
+								<textarea
+									aria-label="Listener prompt"
+									rows="5"
+									maxlength="1000"
+									bind:value={listenerInstructions}
+								></textarea>
+								<p>
+									Use short cues such as “Mm-hmm”, “Uh-huh”, “Okay”, “Got it” or “I see”. Longer
+									replies are filtered out. Edits last until reload.
+								</p>
+							</details>
+						{/if}
+					</div>
+				{/if}
 				{#if live}
 					<div class="grid gap-4 md:grid-cols-3">
 						<label
@@ -1069,6 +1204,23 @@
 									value="flux-general-multi">Deepgram Flux · Multilingual</option
 								></select
 							>
+							{#if sttModel === 'flux-general-multi'}
+								<small
+									>Switch languages as you speak. Choose a voice that supports both languages.
+									Interruptions are immediate and listening cues are off.</small
+								>
+							{:else if keys.adaptiveInterruptions}
+								<label for="interruptions">Interruptions</label>
+								<select id="interruptions" bind:value={adaptive}>
+									<option value={true}>Adaptive · Pipecat</option>
+									<option value={false}>Immediate</option>
+								</select>
+								<small
+									>{adaptive
+										? 'Brief acknowledgments can pass while the agent speaks. Evaluated locally in English.'
+										: 'Stop the reply as soon as speech is detected.'}</small
+								>
+							{/if}
 						</div>
 						<div class="space-y-2">
 							<label for="llm">Language model</label><select
@@ -1104,7 +1256,19 @@
 									>
 								{/each}
 							</select>
-							<input aria-label="Speech model ID" bind:value={ttsModel} />
+							<input aria-label="Speech model ID" list="speech-models" bind:value={ttsModel} />
+							<datalist id="speech-models">
+								{#if tts === 'elevenlabs'}
+									<option value="eleven_flash_v2_5">Flash v2.5</option>
+								{/if}
+								{#each new Set([speechDefaults[tts].model, ...(speechProfile?.models ?? [])]) as id}
+									<option value={id}
+										>{speechProfile?.models.includes(id)
+											? 'Expressive voice'
+											: speechDefaults[tts].label}</option
+									>
+								{/each}
+							</datalist>
 							{#if tts === 'deepgram'}
 								<p class="text-xs text-neutral-500">
 									The Aura model ID selects the voice and language.
@@ -1761,6 +1925,52 @@
 	}
 	.instruction-editor {
 		padding: 20px 20px 0;
+	}
+	.listener-note {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: #096956;
+		font-size: 12px;
+		margin-top: 8px;
+	}
+	.listener-settings {
+		background: #f4f9f8;
+		padding: 14px 16px;
+		border-radius: 10px;
+	}
+	.listener-settings p {
+		font-size: 12px;
+		color: #50656a;
+		margin: 5px 0;
+	}
+	.listener-settings summary {
+		cursor: pointer;
+		padding: 5px 0;
+		font-size: 13px;
+		color: #096956;
+	}
+	.listener-settings textarea {
+		width: 100%;
+		padding: 10px;
+		border: 1px solid #c7d8d8;
+		border-radius: 6px;
+		font-size: 13px;
+	}
+	.delivery {
+		background: #f4f9f8;
+		padding: 10px 12px;
+		border-radius: 8px;
+		margin-top: 10px;
+	}
+	.delivery summary {
+		cursor: pointer;
+		font-size: 13px;
+		color: #096956;
+	}
+	.instruction-editor .delivery p {
+		color: #34454d;
+		line-height: 1.5;
 	}
 	.instruction-editor label {
 		display: block;

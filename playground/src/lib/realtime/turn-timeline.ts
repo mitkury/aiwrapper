@@ -21,6 +21,8 @@ export type TurnTiming = {
 	label: string;
 	start: number;
 	ready?: number;
+	acknowledgement?: boolean;
+	cues?: { text: string; start: number; end?: number }[];
 	stopped?: number;
 	stopReason?: StopReason;
 	rounds: RoundTiming[];
@@ -62,7 +64,7 @@ export class TurnTimeline {
 		];
 		this.change(this.turns);
 	}
-	input(id: string | undefined, text: string, final: boolean, at: number) {
+	input(id: string | undefined, text: string, final: boolean, at: number, acknowledgement = false) {
 		let turn = id ? this.turns.find((t) => t.inputId === id) : undefined;
 		const latest = this.turns.at(-1);
 		if (!turn && latest && latest.ready === undefined && latest.stopped === undefined)
@@ -74,10 +76,18 @@ export class TurnTimeline {
 		turn.inputId ??= id;
 		turn.label = text.slice(0, 200);
 		if (final) turn.ready ??= at;
+		if (acknowledgement) turn.acknowledgement = true;
+		this.publish(turn);
+	}
+	cue(inputId: string, text: string, start: number, end?: number) {
+		const turn = this.turns.find((t) => t.inputId === inputId);
+		if (!turn) return;
+		const cues = turn.cues ?? [];
+		turn.cues = [...cues.filter((c) => c.start !== start), { text, start, end }];
 		this.publish(turn);
 	}
 	request(id: string, at: number, frames: number) {
-		const turn = this.turns.at(-1);
+		const turn = this.turns.findLast((t) => !t.acknowledgement);
 		if (!turn || turn.rounds.some((r) => r.id === id) || turn.rounds.length >= 12) return;
 		turn.rounds.push({ id, request: at, frames });
 		this.currentRound = id;
@@ -112,6 +122,7 @@ export class TurnTimeline {
 	}
 	stop(at: number, includePending = true, reason: StopReason = 'interrupted') {
 		for (const turn of this.turns) {
+			if (turn.acknowledgement) continue;
 			if (!includePending && !turn.rounds.length) continue;
 			// A finalized empty transcript has no model request to wait for or stop.
 			if (!turn.rounds.length && turn.ready !== undefined && !turn.label.trim()) continue;

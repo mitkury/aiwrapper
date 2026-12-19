@@ -39,6 +39,54 @@ describe('cascade playback bursts', () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
+	it('keeps cues separate from reply cursors and gives the reply priority', () => {
+		const report = vi.fn();
+		const ended = vi.fn();
+		const player = new CascadePlayer(report);
+		expect(player.playCue(Array(8000).fill(1), 16000, ended)).toBe(true);
+		context.currentTime = 0.2;
+		expect(player.playing).toBe(false);
+		player.enqueue('reply', 0, Array(8000).fill(0), 8000);
+		context.sources[0].onended?.();
+		expect(ended).toHaveBeenCalledWith(0.2);
+		expect(player.playCue([1], 16000, ended)).toBe(false);
+		expect(report).not.toHaveBeenCalled();
+	});
+
+	it('reports actual overlap only while the audio clock renders a chunk', () => {
+		const player = new CascadePlayer(vi.fn());
+		player.enqueue('reply', 0, Array(8000).fill(0), 8000);
+		expect(player.playing).toBe(false);
+		context.currentTime = 0.25;
+		expect(player.playing).toBe(true);
+		context.state = 'suspended';
+		expect(player.playing).toBe(false);
+		context.state = 'running';
+		context.currentTime = 1.05;
+		expect(player.playing).toBe(false);
+	});
+
+	it('keeps a continuation gapless when less than 15 ms of audio remains', () => {
+		const player = new CascadePlayer(vi.fn());
+		player.enqueue('reply', 0, Array(800).fill(0), 8000);
+		context.currentTime = 0.11;
+		player.enqueue('reply', 0, Array(800).fill(0), 8000);
+		expect(context.sources[1].start).toHaveBeenCalledWith(0.015 + 0.1);
+	});
+
+	it('finishes queued cursors while the next reply starts with a fresh offset', () => {
+		const report = vi.fn();
+		const player = new CascadePlayer(report);
+		const samples = Array(800).fill(0);
+		player.enqueue('item', 0, samples, 8000);
+		player.enqueue('item', 0, samples, 8000);
+		player.finishReply();
+		player.enqueue('item', 0, samples, 8000);
+		context.currentTime = 0.32;
+		for (const source of context.sources) source.onended?.();
+		expect(report.mock.calls.map(([c]) => c.ms)).toEqual([200, 100]);
+	});
+
 	it('plays a thirty-second reply delivered faster than real time in order', () => {
 		const report = vi.fn();
 		const player = new CascadePlayer(report);
@@ -49,6 +97,46 @@ describe('cascade playback bursts', () => {
 		context.currentTime = 30.015;
 		for (const source of context.sources) source.onended?.();
 		expect(report).toHaveBeenLastCalledWith({ type: 'played', item: 'reply', index: 0, ms: 30000 });
+	});
+
+	it('coalesces tiny audio chunks and immediately sends the last cursor per segment', () => {
+		const report = vi.fn();
+		const player = new CascadePlayer(report);
+		for (let i = 0; i < 100; i++)
+			player.enqueue('reply', Math.floor(i / 50), Array(160).fill(0), 16000);
+		context.currentTime = 0.215;
+		for (const source of context.sources.slice(0, 20)) source.onended?.();
+		expect(report).not.toHaveBeenCalled();
+		player.poll();
+		expect(report).toHaveBeenCalledExactlyOnceWith({
+			type: 'played',
+			item: 'reply',
+			index: 0,
+			ms: 200
+		});
+		context.currentTime = 1.02;
+		for (const source of context.sources.slice(20)) source.onended?.();
+		expect(report.mock.calls.map(([c]) => [c.index, c.ms])).toEqual([
+			[0, 200],
+			[0, 500],
+			[1, 500]
+		]);
+	});
+
+	it('flushes the interruption point between polls, including a partial chunk', () => {
+		const report = vi.fn();
+		const player = new CascadePlayer(report);
+		for (let i = 0; i < 3; i++) player.enqueue('reply', 0, Array(1600).fill(0), 16000);
+		context.currentTime = 0.166;
+		context.sources[0].onended?.();
+		player.clear();
+		player.poll();
+		expect(report).toHaveBeenCalledExactlyOnceWith({
+			type: 'played',
+			item: 'reply',
+			index: 0,
+			ms: 151
+		});
 	});
 
 	it('checks incoming duration before allocating and can play again after clearing', () => {

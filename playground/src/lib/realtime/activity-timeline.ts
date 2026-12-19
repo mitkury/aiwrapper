@@ -67,6 +67,19 @@ export function activityTimeline(turn: TurnTiming, round: RoundTiming | undefine
 			'First audio played through the last audio played or interruption. This is the full reply span, including any streaming gaps.'
 		)
 	];
+	turn.cues?.forEach((cue, i) => {
+		lanes.splice(
+			i + 1,
+			0,
+			lane(
+				`Listening cue ${i + 1}`,
+				'#148678',
+				cue.start,
+				cue.end,
+				`“${cue.text}” played while the microphone stayed open. This is separate from the main reply.`
+			)
+		);
+	});
 	const end = Math.max(turn.start, ...lanes.map((l) => l.to ?? turn.start), stop ?? turn.start);
 	return {
 		lanes,

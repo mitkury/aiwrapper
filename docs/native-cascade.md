@@ -25,6 +25,8 @@ OpenAI/Gemini audio models are available at `/speech-to-speech`.
 When the default language provider and Deepgram are configured, the page starts
 with real speech and Microphone selected. The initial synthesis choice prefers
 ElevenLabs, then OpenAI, then Deepgram Aura, according to configured keys.
+Cascade and Simulator default to Eleven v4 Turbo (`eleven_v4_turbo`) for
+ElevenLabs. Select `eleven_flash_v2_5` under **Speech output** to try Flash.
 Capture begins only on **Start session**.
 Otherwise it starts in **Offline test** mode. Start a session and send
 `tool: add {"a":2,"b":3}` to exercise real local tool execution and PCM playback.
@@ -79,14 +81,41 @@ failures use summarized diagnostics.
 Edit model IDs to test models available to your account.
 Changing `.env` restarts the development server; reconnect afterward.
 
-The playground's Cascade, Simulator and Live voice instructions request plain
-text meant to be spoken aloud: natural sentences without Markdown, headings,
-lists, tables, code blocks or emphasis markers. Edit **System instructions** in
-**Session settings** to replace those instructions. Edits update page state
+The default Cascade, Simulator and Live voice prompts ask for short, natural
+spoken replies in plain text. They favor everyday words, contractions where
+natural, and one thought per breath. Follow-up questions are optional.
+They ask the agent to use the camera only for
+questions or requests about the view. You can test this by switching rooms,
+saying “I’m heading over there” and then asking “What’s in front of me?” Only the
+question should prompt a description.
+
+Edit **System instructions** in **Session settings** to replace the defaults.
+Edits update page state
 immediately, with no Save button, cookies or browser storage. They are used by
 the next session; an active session keeps the instructions it started with.
 Reloading the page restores defaults. An empty field sends empty instructions.
 The Rust host and editor share defaults from `native/examples/voice-instructions.json`.
+
+### Voice delivery
+
+For Cascade and Simulator, the Rust host appends guidance to a nonempty prompt
+when the speech provider and model ID match a supported entry. Expand
+**Automatic voice instructions** below the editor to preview it. **Sent to model**
+shows the combined instructions for a turn. Switching voices leaves edits intact.
+
+- ElevenLabs `eleven_v4_turbo`, `eleven_v4`, `eleven_v3` and
+  `eleven_v3_conversational` receive [inline audio tags](https://elevenlabs.io/docs/eleven-creative/playground/text-to-speech)
+  such as `[laughs]`.
+- OpenAI `gpt-4o-mini-tts` and its March and December 2025 snapshots receive
+  [separate instructions](https://developers.openai.com/api/docs/guides/text-to-speech)
+  for cues such as `[amused]`.
+- Aura-2, Flash v2.5, unknown model IDs, offline sessions and native Live voice
+  receive no additional guidance.
+
+The model can choose one leading cue for the first speech segment. Inspect
+`tts-input` in Session events to see the actual speech text and any separate
+instructions. Recognized cues stay out of transcripts and playback cutoffs.
+The separate listening cue experiment is unchanged.
 
 **Stop reply** clears playback and cancels current inference, synthesis, and any reply
 waiting for a playback acknowledgement or tool result. The next turn can still use
@@ -118,6 +147,70 @@ shows browser-reported echo cancellation and noise suppression settings. The
 browser is asked to enable both at capture; effectiveness against speaker
 playback still depends on the browser/device and is not measured by this event.
 The event list does not show the provider's final wire payload or record microphone audio.
+
+### Adaptive interruptions
+
+Cascade and Simulator offer **Session settings → Interruptions** with English
+Flux and the optional [Pipecat backchannel detector](https://huggingface.co/pipecat-ai/backchannel-detector).
+When installed, Adaptive runs the model in the Rust playground process on
+40 ms chunks of 16 kHz microphone audio and browser playback state. The same
+microphone stream still goes to Deepgram. No additional API key is required.
+
+During playback, the host checks for a short acknowledgment such as “yeah”.
+It keeps speaking only when the final words and audio agree, or when Flux
+returns an empty turn. A correction, high interruption score or 1.2 second
+timeout releases the normal interrupt. **Session events** shows the decision
+and peak scores. Acknowledgments marked **Agent continued** stay out of model
+history. Typed messages and **Stop reply** bypass the detector. Choose
+**Immediate** to compare. Multilingual Flux keeps immediate interruption.
+
+To enable this experiment on another machine, set these absolute paths in the
+root `.env` and restart the playground.
+
+- `ORT_DYLIB_PATH` points to a trusted [ONNX Runtime 1.24.4](https://github.com/microsoft/onnxruntime/releases/tag/v1.24.4) CPU shared library for your platform.
+- `AIWRAPPER_BACKCHANNEL_MODEL` points to the pinned [FP32 ONNX file](https://huggingface.co/pipecat-ai/backchannel-detector/resolve/4896f4774cdf1a9c5b581b0cd4a0c4000e8bb854/backchannel-fp32.onnx) (SHA-256 `3e5d47740e5f75211cc78c5df701be9afe7b76c4115144212a18598766909240`).
+
+The playground also checks for `target/backchannel-fp32.onnx` and
+`target/libonnxruntime.dylib` (Linux `libonnxruntime.so`, Windows
+`onnxruntime.dll`). These local build files disappear on `cargo clean`.
+Run `cargo test --locked -p aiwrapper --example cascade` for the policy tests.
+
+### Agent listening cues
+
+In **Session settings**, enable **Listening cues** for English Flux with the mic
+on, or open `/simulator?listen=1`. The experiment is off by default. The editable
+listener prompt is separate from the main agent's instructions. A cue is meant
+to let the speaker continue. The normal reply still waits for the final transcript.
+
+After two seconds and six words, the Rust host can ask the selected model
+whether to acknowledge the speaker. It checks again after at least six more
+words and four seconds since the last check. A synthesized cue delays the next
+check by five seconds. A timeout or provider error delays it by twelve.
+Each check can incur model and synthesis charges. It includes up to 600 of the
+most recent transcript characters and the previous suggested cue when available.
+It omits conversation history, tools and images.
+
+The model can choose silence or a short acknowledgment such as “Mm-hmm”,
+“Okay” or “Got it”. The host abandons unfinished work after four seconds or
+when the turn ends. The browser waits up to two seconds for a dip in microphone
+volume. Cues play more quietly than replies and stay out of conversation
+history and the reply playback cursor.
+
+**Turn timeline** shows each played cue alongside its input. In **Session
+events**, select **Listener · checking** to see the prompt and partial transcript.
+**Silent** means the model chose silence. **Filtered** means the text or audio
+fell outside the allowed cues. **Missed pause** means the browser found no
+suitable gap before the cue expired.
+
+### Switching languages
+
+Choose **Deepgram Flux · Multilingual** to switch between languages such as
+English and Russian during one session. The default Cascade prompt follows
+the latest clear statement or question. Names and short ambiguous phrases
+should keep the current language. The voice stays fixed, so choose a speech
+model that supports both languages. For example, use
+`/simulator?stt=flux-general-multi&tts=elevenlabs` with Eleven v4 Turbo.
+Multilingual mode uses immediate interruptions and disables English listening cues.
 
 ### Choosing silence
 
@@ -172,7 +265,8 @@ Image byte strings are shortened by default, preserving the JSON keys and all
 text. Enable **Include image bytes in preview** or **Download full JSON** for the
 complete body. This is also where to inspect timestamp placement: the runtime
 inserts a text item such as `Camera frame 7 at 12.345s (capture clock,
-session-relative).` immediately before each image. Adapters map these ordered
+session-relative).` immediately before each image. The user’s words follow the
+camera frames in the same message. Adapters map these ordered
 text/image items to the provider's content format. Camera selection metadata stays
 in the neutral diagnostic payload, not the model's image caption.
 
@@ -216,12 +310,13 @@ snapshots (`history`), and speech synthesis text (`tts-input`). These may
 contain tool results and camera images. Embedded sessions default to capture off
 and still deliver audio, transcripts, tool calls, and playback acknowledgements.
 
-Speech segmentation prefers sentence and clause boundaries. A 200 ms timer can
-release a complete-word prefix of at least 40 characters; the 160-character
-target also splits only at whitespace. Unfinished words wait for a boundary or
-model completion. Each segment remains a separate HTTP synthesis request, so
-prosody can still differ across segments. Incremental text-input synthesis with
-shared context is follow-up work.
+Cascade starts speech at a sentence boundary or when the language model
+finishes. A pause in streamed text alone never triggers synthesis. For longer
+sentences, a comma, semicolon or colon after at least 40 characters can start
+speech once four words of the next phrase have begun. At 160 characters,
+Cascade can also split at a word boundary, keeping four words for the next
+segment. Each segment uses a separate HTTP request. Inspect `tts-input` in
+**Session events** to see exactly where a reply split.
 
 Wrap the session in `LiveAgent` for tools. When interrupted during a tool, its
 actual result must resolve before a queued user turn starts. The cascade does
@@ -274,7 +369,9 @@ end times relative to that synthesis request. Existing implementations need no
 changes: the default wraps their PCM stream. `HttpSpeechOutput` uses ElevenLabs'
 [stream-with-timestamps endpoint](https://elevenlabs.io/docs/api-reference/text-to-speech/stream-with-timestamps)
 for original-text character alignment. Normalized-text offsets are not treated
-as original-text offsets. The cutoff backs out of a partial word where possible.
+as original-text offsets. If an audio chunk lacks alignment or the timestamps
+drift from the original text, only the verified prefix keeps provider timing.
+The cutoff backs out of a partial word where possible.
 
 Accuracy is `provider-timed` when alignment covers the cutoff, `estimated` when
 a completed segment's text is apportioned by audio duration, or `segment-boundary`
@@ -337,8 +434,7 @@ being replayed after interruption. Capture pause/resume checks verified the
 microphone status changes. Synthetic media cannot establish physical-device
 reliability or identify an earlier session's cause without its trace.
 
-Incremental text-input TTS, word alignment, context compression, nuanced
-interruption detection, full session recording/inspection, and measured latency
-comparison with native live models remain follow-up work. This version uses
-immediate interruption on Flux speech start. It does not classify backchannels,
-provide WebRTC, or implement automatic speech reconnect/replay.
+Incremental text-input TTS, word alignment, context compression, full session
+recording, WebRTC, automatic speech reconnect and measured latency comparisons
+remain follow-up work. The library still interrupts on speech start. The
+optional detector filters those events in the playground host.

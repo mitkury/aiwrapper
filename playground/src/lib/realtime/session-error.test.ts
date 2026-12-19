@@ -41,3 +41,16 @@ it('keeps local errors separate from provider failures', () => {
 	expect(error.title).toBe('Session error');
 	expect(error.details).toBeUndefined();
 });
+
+it('distinguishes Deepgram billing failures from throttling and access errors', () => {
+	const error = (status: number) =>
+		sessionError(
+			{ stage: 'transcription', status, message: 'HTTP ' + status, body: { request_id: 'abc' } },
+			services
+		);
+	expect(error(402).title).toBe('Deepgram · Transcription · Quota exceeded');
+	expect(error(402).message).toContain('credits');
+	expect(error(402).details).toContain('abc');
+	expect(error(429).message).toContain('limiting requests');
+	expect(error(403).message).toContain('permissions');
+});

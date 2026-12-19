@@ -46,6 +46,16 @@ impl CascadeConfig {
         }
     }
     pub fn connect(self) -> Result<LiveSession> {
+        self.connect_with_speech_cues(BTreeMap::new())
+    }
+
+    /// The host supplies the prompt and a map of leading cues such as `[laughs]`.
+    /// A `None` value forwards the cue inline. A `Some` value supplies the
+    /// separate voice instruction. Only the first speech segment gets the cue.
+    pub fn connect_with_speech_cues(
+        self,
+        cues: BTreeMap<String, Option<String>>,
+    ) -> Result<LiveSession> {
         let camera = CameraBuffer::new(self.camera_context, self.camera_frame_limit)?;
         let seen_calls = self
             .conversation
@@ -80,6 +90,7 @@ impl CascadeConfig {
                 generation,
                 seen_calls,
                 camera,
+                cues,
             );
             let result = actor.run(rx).await;
             actor.cancel_work();
@@ -251,7 +262,7 @@ enum Work {
     Audio(usize, PcmFrame),
     SegmentDone(usize),
     Timing(usize, Vec<SpeechTiming>),
-    SynthesisText(usize, String),
+    SynthesisText(usize, String, Option<String>),
     Synthesized,
     Failed(Error),
 }
@@ -267,15 +278,38 @@ enum SegmentAudio {
     Streaming { samples: u64, rate: u32 },
     Finished { duration_ms: u64 },
 }
-enum GenerationPhase {
-    Generating(mpsc::Sender<(usize, String)>),
-    DrainingSpeech,
-    Synthesized,
-    Cancelled,
+enum Delivery {
+    Inline(String),
+    Instructions(String),
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PlaybackPhase {
-    Open,
+
+// The provider streams cumulative snapshots. Hold a partial cue until we can
+// distinguish it from ordinary bracketed text, before emitting any transcript.
+fn split_cue<'a>(
+    text: &'a str,
+    cues: &BTreeMap<String, Option<String>>,
+    finished: bool,
+) -> (Option<Delivery>, &'a str) {
+    let start = text.trim_start();
+    for (cue, instruction) in cues {
+        if let Some(rest) = start.strip_prefix(cue) {
+            let delivery = match instruction {
+                Some(direction) => Delivery::Instructions(direction.clone()),
+                None => Delivery::Inline(cue.clone()),
+            };
+            return (Some(delivery), rest.trim_start());
+        }
+        if !finished && cue.starts_with(start) {
+            return (None, "");
+        }
+    }
+    (None, text)
+}
+
+enum RoundPhase {
+    Generating(mpsc::Sender<(usize, String, Option<Delivery>)>),
+    DrainingSpeech,
+    Playing,
     AwaitingStop { since: Duration },
     Stopped,
 }
@@ -308,9 +342,9 @@ struct Round {
     message: usize,
     text: String,
     segmented: usize,
+    delivery: Option<Delivery>,
     segments: Vec<Segment>,
-    generation: GenerationPhase,
-    playback: PlaybackPhase,
+    phase: RoundPhase,
 }
 /// The same cutoff is used for conversation history and host transcript display.
 /// `provider-timed` refers to provider alignment, not proof of human perception.
@@ -347,9 +381,13 @@ impl Segment {
     }
 }
 impl Round {
-    fn playback_complete(&self) -> bool {
-        matches!(self.generation, GenerationPhase::Synthesized)
+    // The last playback report can arrive before or after synthesis finishes.
+    fn finish_if_played(&mut self) {
+        if matches!(self.phase, RoundPhase::Playing)
             && self.segments.iter().all(Segment::played_in_full)
+        {
+            self.phase = RoundPhase::Stopped;
+        }
     }
 
     fn update_text(&mut self, text: &str, trigger: SegmentTrigger) -> Result<()> {
@@ -359,11 +397,8 @@ impl Round {
             ));
         }
         self.text.push_str(&text[self.text.len()..]);
-        self.segment(trigger)
-    }
 
-    fn segment(&mut self, trigger: SegmentTrigger) -> Result<()> {
-        let GenerationPhase::Generating(synthesis) = &self.generation else {
+        let RoundPhase::Generating(synthesis) = &self.phase else {
             return Ok(());
         };
         loop {
@@ -380,7 +415,7 @@ impl Round {
             }
             let index = self.segments.len();
             synthesis
-                .try_send((index, text.to_owned()))
+                .try_send((index, text.to_owned(), self.delivery.take()))
                 .map_err(|_| Error::Protocol("speech text queue overflow".into()))?;
             self.segments.push(Segment {
                 start,
@@ -477,6 +512,7 @@ struct Actor {
     seen_calls: HashSet<String>,
     queued: Vec<Message>,
     camera: CameraBuffer,
+    cues: BTreeMap<String, Option<String>>,
     started: tokio::time::Instant,
     last_committed_turn: Option<u64>,
     rounds: usize,
@@ -490,10 +526,12 @@ impl Actor {
         generation: Arc<AtomicU64>,
         seen_calls: HashSet<String>,
         camera: CameraBuffer,
+        cues: BTreeMap<String, Option<String>>,
     ) -> Self {
         let (work_tx, work_rx) = mpsc::channel(128);
         Self {
             camera,
+            cues,
             started: tokio::time::Instant::now(),
             config,
             output,
@@ -533,14 +571,19 @@ impl Actor {
         &mut self,
         mut commands: mpsc::Receiver<(Command, oneshot::Sender<Result<()>>)>,
     ) -> Result<()> {
+        let input_rate = self
+            .config
+            .transcription
+            .as_ref()
+            .map(|s| s.input.sample_rate());
         let mut transcription = self
             .config
             .transcription
             .take()
             .map(|session| session.events)
             .unwrap_or_else(|| futures_util::stream::pending().boxed());
-        let mut flush = tokio::time::interval(Duration::from_millis(200));
-        self.diagnostic(json!({"kind":"connected","runtime":"rust"}))?;
+        let mut tick = tokio::time::interval(Duration::from_millis(200));
+        self.diagnostic(json!({"kind":"connected","runtime":"rust","inputSampleRate":input_rate}))?;
         loop {
             tokio::select! {
                 biased;
@@ -558,7 +601,7 @@ impl Actor {
                 Some((generation,work)) = self.work_rx.recv() => {
                     if generation == self.generation.load(Ordering::SeqCst) { self.work(work)?; }
                 }
-                _ = flush.tick() => self.tick()?,
+                _ = tick.tick() => self.tick()?,
             }
         }
     }
@@ -571,13 +614,10 @@ impl Actor {
                 "playback acknowledgement timed out before tool continuation".into(),
             ));
         }
-        if let PlaybackPhase::AwaitingStop { since } = self.playback()
-            && now.saturating_sub(since) >= Duration::from_millis(500)
+        if let Some(RoundPhase::AwaitingStop { since }) = self.round.as_ref().map(|r| &r.phase)
+            && now.saturating_sub(*since) >= Duration::from_millis(500)
         {
             self.finish_cut(false)?;
-        }
-        if let Some(round) = &mut self.round {
-            round.segment(SegmentTrigger::Timer)?;
         }
         Ok(())
     }
@@ -645,7 +685,7 @@ impl Actor {
                 if self
                     .round
                     .as_ref()
-                    .is_some_and(|r| matches!(r.generation, GenerationPhase::Generating(_)))
+                    .is_some_and(|r| matches!(r.phase, RoundPhase::Generating(_)))
                     || !self.pending.is_empty()
                 {
                     return Err(Error::Invalid(
@@ -666,9 +706,9 @@ impl Actor {
             }
             Command::Interrupt => self.interrupt(),
             Command::PlaybackStopped(id) => {
-                if matches!(self.playback(), PlaybackPhase::AwaitingStop { .. })
-                    && self.round.as_ref().is_some_and(|r| r.id.to_string() == id)
-                {
+                if self.round.as_ref().is_some_and(|r| {
+                    matches!(r.phase, RoundPhase::AwaitingStop { .. }) && r.id.to_string() == id
+                }) {
                     self.finish_cut(true)?;
                 }
                 Ok(())
@@ -683,7 +723,7 @@ impl Actor {
                     }
                     return Err(Error::Invalid("unknown playback item".into()));
                 };
-                if round.playback == PlaybackPhase::Stopped {
+                if matches!(round.phase, RoundPhase::Stopped) {
                     return Ok(());
                 }
                 let segment = round
@@ -691,6 +731,7 @@ impl Actor {
                     .get_mut(index)
                     .ok_or_else(|| Error::Invalid("unknown audio segment".into()))?;
                 segment.record_playback(ms)?;
+                round.finish_if_played();
                 self.advance()
             }
             Command::Results(results) => {
@@ -764,31 +805,21 @@ impl Actor {
     fn interrupt(&mut self) -> Result<()> {
         self.next_reply = NextReply::None;
         self.cancel_work();
-        if let Some(round) = self
-            .round
-            .as_mut()
-            .filter(|r| r.playback == PlaybackPhase::Open)
-        {
-            if round.playback_complete() {
-                round.playback = PlaybackPhase::Stopped;
-                return Ok(());
-            }
-            if !matches!(round.generation, GenerationPhase::Synthesized) {
-                round.generation = GenerationPhase::Cancelled;
-            }
-            round.playback = PlaybackPhase::AwaitingStop {
-                since: self.started.elapsed(),
-            };
-            let id = round.id.to_string();
-            self.emit(None, vec![LiveEvent::Interrupted])?;
-            self.diagnostic(json!({"kind":"playback-stop-requested","itemId":id}))?;
+        let Some(round) = &mut self.round else {
+            return Ok(());
+        };
+        if matches!(
+            round.phase,
+            RoundPhase::AwaitingStop { .. } | RoundPhase::Stopped
+        ) {
+            return Ok(());
         }
-        Ok(())
-    }
-    fn playback(&self) -> PlaybackPhase {
-        self.round
-            .as_ref()
-            .map_or(PlaybackPhase::Stopped, |r| r.playback)
+        round.phase = RoundPhase::AwaitingStop {
+            since: self.started.elapsed(),
+        };
+        let id = round.id.to_string();
+        self.emit(None, vec![LiveEvent::Interrupted])?;
+        self.diagnostic(json!({"kind":"playback-stop-requested","itemId":id}))
     }
 
     fn finish_cut(&mut self, confirmed: bool) -> Result<()> {
@@ -796,7 +827,7 @@ impl Actor {
             let cut = round.playback_cut(confirmed);
             let message = &mut self.config.conversation.messages[round.message];
             replace_visible_text(message, &cut.retained_text)?;
-            round.playback = PlaybackPhase::Stopped;
+            round.phase = RoundPhase::Stopped;
             // Metadata is diagnostic, not provider replay content. The discarded
             // tail is emitted to the host, never retained in model history.
             if !cut.unplayed_text.is_empty() {
@@ -815,11 +846,7 @@ impl Actor {
         let playback_ready = self
             .round
             .as_ref()
-            .is_none_or(|round| match round.playback {
-                PlaybackPhase::Stopped => true,
-                PlaybackPhase::AwaitingStop { .. } => false,
-                PlaybackPhase::Open => round.playback_complete(),
-            });
+            .is_none_or(|r| matches!(r.phase, RoundPhase::Stopped));
         if !self.next_reply.take_ready(
             self.pending.is_empty(),
             playback_ready,
@@ -926,23 +953,42 @@ impl Actor {
             };
             let _ = tx.send((generation, Work::Done(result))).await;
         });
-        let (synthesis, mut segments) = mpsc::channel::<(usize, String)>(32);
+        let (synthesis, mut segments) = mpsc::channel::<(usize, String, Option<Delivery>)>(32);
         let speech = self.config.speech.clone();
         let tx = self.work_tx.clone();
         let cancel = self.work_cancel.clone();
         let task_cancel = cancel.clone();
         let synthesis_work = async move {
             let result: Result<()> = async {
-                while let Some((index, text)) = segments.recv().await {
-                    if capture_requests {
-                        tx.send((generation, Work::SynthesisText(index, text.clone())))
-                            .await
-                            .map_err(|_| Error::Cancelled)?;
+                while let Some((index, mut text, delivery)) = segments.recv().await {
+                    let mut prefix_len = 0;
+                    let mut instructions = None;
+                    match delivery {
+                        Some(Delivery::Inline(tag)) => {
+                            prefix_len = tag.len() + 1;
+                            text = format!("{tag} {text}");
+                        }
+                        Some(Delivery::Instructions(direction)) => instructions = Some(direction),
+                        None => {}
                     }
-                    let mut stream = tokio::time::timeout(
-                        Duration::from_secs(15),
-                        speech.synthesize_timed(&text, cancel.clone()),
-                    )
+                    if capture_requests {
+                        tx.send((
+                            generation,
+                            Work::SynthesisText(index, text.clone(), instructions.clone()),
+                        ))
+                        .await
+                        .map_err(|_| Error::Cancelled)?;
+                    }
+                    let mut stream = tokio::time::timeout(Duration::from_secs(15), async {
+                        match &instructions {
+                            Some(direction) => {
+                                speech
+                                    .synthesize_directed(&text, direction, cancel.clone())
+                                    .await
+                            }
+                            None => speech.synthesize_timed(&text, cancel.clone()).await,
+                        }
+                    })
                     .await
                     .map_err(|_| Error::Protocol("speech setup timed out".into()))??;
                     while let Some(frame) =
@@ -952,7 +998,13 @@ impl Actor {
                     {
                         let frame = match frame? {
                             SpeechEvent::Audio(frame) => frame,
-                            SpeechEvent::Timing(points) => {
+                            SpeechEvent::Timing(mut points) => {
+                                if prefix_len != 0 {
+                                    points.retain(|p| p.text_end > prefix_len);
+                                    for p in &mut points {
+                                        p.text_end -= prefix_len;
+                                    }
+                                }
                                 tx.send((generation, Work::Timing(index, points)))
                                     .await
                                     .map_err(|_| Error::Cancelled)?;
@@ -1003,9 +1055,9 @@ impl Actor {
             message,
             text: String::new(),
             segmented: 0,
+            delivery: None,
             segments: vec![],
-            generation: GenerationPhase::Generating(synthesis),
-            playback: PlaybackPhase::Open,
+            phase: RoundPhase::Generating(synthesis),
         });
         self.emit(Some(generation), vec![LiveEvent::ResponseStarted])
     }
@@ -1015,17 +1067,23 @@ impl Actor {
         };
         let id = round.id;
         match work {
-            Work::ProviderRequest(request) => self.diagnostic(json!({"kind":"provider-request","itemId":id.to_string(),"request":request})),
+            Work::ProviderRequest(request) => self.diagnostic(
+                json!({"kind":"provider-request","itemId":id.to_string(),"request":request}),
+            ),
             Work::Text(text) => {
+                let (delivery, text) = split_cue(&text, &self.cues, false);
                 if text == round.text {
                     return Ok(());
                 }
-                round.update_text(&text, SegmentTrigger::Update)?;
+                if round.segments.is_empty() {
+                    round.delivery = delivery;
+                }
+                round.update_text(text, SegmentTrigger::Update)?;
                 self.emit(
                     Some(id),
                     vec![LiveEvent::Transcript {
                         input: false,
-                        text,
+                        text: text.to_owned(),
                         final_result: false,
                         id: Some(id.to_string()),
                         text_output: true,
@@ -1033,10 +1091,24 @@ impl Actor {
                 )
             }
             Work::Done(result) => {
-                let message = result.map_err(|e| e.at_stage(ProviderStage::Language))?;
+                let mut message = result.map_err(|e| e.at_stage(ProviderStage::Language))?;
                 let calls = message.validated_calls(&mut self.seen_calls)?;
-                round.update_text(&message.answer(), SegmentTrigger::Finished)?;
-                round.generation = GenerationPhase::DrainingSpeech;
+                let answer = message.answer();
+                let (delivery, text) = split_cue(&answer, &self.cues, true);
+                if delivery.is_some() {
+                    // Preserve the signed provider replay verbatim. The visible
+                    // transcript still excludes the cue.
+                    if signed_text(&message) {
+                        set_text_items(&mut message, text);
+                    } else {
+                        replace_visible_text(&mut message, text)?;
+                    }
+                }
+                if round.segments.is_empty() {
+                    round.delivery = delivery;
+                }
+                round.update_text(text, SegmentTrigger::Finished)?;
+                round.phase = RoundPhase::DrainingSpeech;
                 let mut events = vec![LiveEvent::Transcript {
                     input: false,
                     text: round.text.clone(),
@@ -1049,7 +1121,11 @@ impl Actor {
                     if !self.config.tools.iter().any(|t| t.name == name && t.silent) {
                         self.next_reply = NextReply::AwaitingToolResults;
                     }
-                    events.push(LiveEvent::ToolCall { call_id, name, arguments });
+                    events.push(LiveEvent::ToolCall {
+                        call_id,
+                        name,
+                        arguments,
+                    });
                 }
                 self.config.conversation.messages[round.message] = message;
                 events.push(LiveEvent::ResponseEnded);
@@ -1060,10 +1136,25 @@ impl Actor {
                 let segment = &mut round.segments[index];
                 let count = frame.samples.len() as u64;
                 match &mut segment.audio {
-                    SegmentAudio::Pending => segment.audio = SegmentAudio::Streaming { samples: count, rate: frame.sample_rate },
-                    SegmentAudio::Streaming { samples, rate } if *rate == frame.sample_rate => *samples += count,
-                    SegmentAudio::Streaming { .. } => return Err(Error::Protocol("speech sample rate changed within a segment".into()).at_stage(ProviderStage::Speech)),
-                    SegmentAudio::Finished { .. } => return Err(Error::Protocol("audio after segment completion".into()).at_stage(ProviderStage::Speech)),
+                    SegmentAudio::Pending => {
+                        segment.audio = SegmentAudio::Streaming {
+                            samples: count,
+                            rate: frame.sample_rate,
+                        }
+                    }
+                    SegmentAudio::Streaming { samples, rate } if *rate == frame.sample_rate => {
+                        *samples += count
+                    }
+                    SegmentAudio::Streaming { .. } => {
+                        return Err(Error::Protocol(
+                            "speech sample rate changed within a segment".into(),
+                        )
+                        .at_stage(ProviderStage::Speech));
+                    }
+                    SegmentAudio::Finished { .. } => {
+                        return Err(Error::Protocol("audio after segment completion".into())
+                            .at_stage(ProviderStage::Speech));
+                    }
                 }
                 self.emit(
                     Some(id),
@@ -1074,16 +1165,26 @@ impl Actor {
                     }],
                 )
             }
-            Work::SynthesisText(index, text) => self.diagnostic(json!({"kind":"tts-input","itemId":id.to_string(),"contentIndex":index,"text":text})),
+            Work::SynthesisText(index, text, instructions) => {
+                let mut input = json!({"kind":"tts-input","itemId":id.to_string(),"contentIndex":index,"text":text});
+                if let Some(direction) = instructions {
+                    input["instructions"] = json!(direction);
+                }
+                self.diagnostic(input)
+            }
             Work::Timing(index, points) => {
                 let segment = &mut round.segments[index];
                 for point in points {
                     let previous = segment.timing.last();
                     if point.text_end > segment.end - segment.start
                         || !round.text.is_char_boundary(segment.start + point.text_end)
-                        || previous.is_some_and(|p| point.text_end <= p.text_end || point.end_ms < p.end_ms)
-                        || segment.timing.len() >= 65536 {
-                        return Err(Error::Protocol("invalid speech alignment".into()).at_stage(ProviderStage::Speech));
+                        || previous.is_some_and(|p| {
+                            point.text_end <= p.text_end || point.end_ms < p.end_ms
+                        })
+                        || segment.timing.len() >= 65536
+                    {
+                        return Err(Error::Protocol("invalid speech alignment".into())
+                            .at_stage(ProviderStage::Speech));
                     }
                     segment.timing.push(point);
                 }
@@ -1092,7 +1193,8 @@ impl Actor {
             Work::SegmentDone(index) => {
                 let segment = &mut round.segments[index];
                 if !matches!(segment.audio, SegmentAudio::Streaming { .. }) {
-                    return Err(Error::Protocol("speech provider returned no audio".into()).at_stage(ProviderStage::Speech));
+                    return Err(Error::Protocol("speech provider returned no audio".into())
+                        .at_stage(ProviderStage::Speech));
                 }
                 let duration_ms = segment.duration_ms();
                 segment.audio = SegmentAudio::Finished { duration_ms };
@@ -1100,7 +1202,8 @@ impl Actor {
                 self.diagnostic(state)
             }
             Work::Synthesized => {
-                round.generation = GenerationPhase::Synthesized;
+                round.phase = RoundPhase::Playing;
+                round.finish_if_played();
                 self.diagnostic(json!({"kind":"synthesis-complete","itemId":id.to_string()}))?;
                 self.advance()
             }
@@ -1112,41 +1215,47 @@ impl Actor {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SegmentTrigger {
     Update,
-    Timer,
     Finished,
 }
 
 fn segment_end(text: &str, trigger: SegmentTrigger) -> usize {
-    let mut whitespace = 0;
+    // Each split starts a new synthesis request. Keep enough words after a
+    // mid-sentence split for the voice to deliver the ending as a phrase.
+    let mut word_starts = [0; 4];
+    let mut after_space = false;
+    let mut clause = None;
     let mut chars = text.char_indices().peekable();
     let mut count = 0;
     while let Some((index, c)) = chars.next() {
         count += 1;
         let end = index + c.len_utf8();
-        if c.is_whitespace() {
-            whitespace = end;
-        }
         let followed_by_space = chars.peek().is_some_and(|(_, next)| next.is_whitespace());
         let final_character = trigger == SegmentTrigger::Finished && end == text.len();
-        // A trailing period in a streamed snapshot may still become a decimal,
-        // abbreviation or URL. Wait for the next character (or model completion).
-        if "。！？\n".contains(c)
-            || (".!?".contains(c) && (followed_by_space || final_character))
-            || (",;:".contains(c) && count >= 40 && followed_by_space)
+        // A trailing period can still become part of a decimal or URL.
+        if "。！？\n".contains(c) || (".!?".contains(c) && (followed_by_space || final_character))
         {
             return end;
         }
-        // 160 characters is a target, not permission to cut an unfinished word.
-        // A long unbroken token waits for its boundary or the final model result;
-        // the response's existing 64 KiB limit still bounds storage.
-        if count >= 160 && whitespace > 0 {
-            return whitespace;
+        if ",;:".contains(c) && count >= 40 && followed_by_space {
+            clause.get_or_insert(end);
+        }
+        if after_space && !c.is_whitespace() {
+            word_starts.rotate_left(1);
+            word_starts[3] = index;
+        }
+        after_space = c.is_whitespace();
+        if let Some(boundary) = clause
+            && word_starts[0] >= boundary
+        {
+            return boundary;
+        }
+        if count >= 160 && word_starts[0] > 0 {
+            return word_starts[0];
         }
     }
     match trigger {
         SegmentTrigger::Finished => text.len(),
-        SegmentTrigger::Timer if text[..whitespace].trim().chars().count() >= 40 => whitespace,
-        _ => 0,
+        SegmentTrigger::Update => 0,
     }
 }
 
@@ -1157,18 +1266,12 @@ fn replace_visible_text(message: &mut Message, text: &str) -> Result<()> {
     if !text.is_empty() && message.answer() == text {
         return Ok(());
     }
+    if signed_text(message) {
+        return Err(Error::Invalid(
+            "cannot truncate signed Gemini text; reconnect the session".into(),
+        ));
+    }
     if let Some(meta) = message.meta.as_mut() {
-        if meta["googleParts"].as_array().is_some_and(|blocks| {
-            blocks.iter().any(|b| {
-                b["thought"] != true
-                    && b.get("text").is_some()
-                    && b.get("thoughtSignature").is_some()
-            })
-        }) {
-            return Err(Error::Invalid(
-                "cannot truncate signed Gemini text; reconnect the session".into(),
-            ));
-        }
         for key in ["anthropicContent", "googleParts", "openaiOutput"] {
             if let Some(blocks) = meta.get_mut(key).and_then(Value::as_array_mut) {
                 match key {
@@ -1194,16 +1297,48 @@ fn replace_visible_text(message: &mut Message, text: &str) -> Result<()> {
             }
         }
     }
+    set_text_items(message, text);
+    Ok(())
+}
+
+fn signed_text(message: &Message) -> bool {
+    message
+        .meta
+        .as_ref()
+        .and_then(|meta| meta["googleParts"].as_array())
+        .is_some_and(|blocks| {
+            blocks.iter().any(|b| {
+                b["thought"] != true
+                    && b.get("text").is_some()
+                    && b.get("thoughtSignature").is_some()
+            })
+        })
+}
+
+fn set_text_items(message: &mut Message, text: &str) {
     message.items.retain(|i| !matches!(i, Item::Text { .. }));
     if !text.is_empty() {
         message.items.push(Item::Text { text: text.into() });
     }
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cue_prefix_is_hidden_across_stream_updates_and_literal_brackets_survive() {
+        let cues = BTreeMap::from([("[laughs]".into(), None)]);
+        for partial in [" ", " [", " [lau", " [laughs]", " [laughs] "] {
+            assert_eq!(split_cue(partial, &cues, false).1, "");
+        }
+        assert_eq!(split_cue(" [laughs] Добро!", &cues, true).1, "Добро!");
+        assert_eq!(split_cue("[law]", &cues, false).1, "[law]");
+        assert_eq!(split_cue("[la", &cues, true).1, "[la");
+        assert_eq!(
+            split_cue("[laughs] Hi", &BTreeMap::new(), true).1,
+            "[laughs] Hi"
+        );
+    }
     #[test]
     fn playback_edit_preserves_opaque_reasoning_and_tool_replay() {
         for (key, raw) in [
@@ -1241,23 +1376,23 @@ mod tests {
         assert_eq!(message, original);
     }
     #[test]
-    fn segmentation_waits_for_whole_words_on_timer_and_length_limit() {
-        let text = "This is a complete opening phrase and you look contempl";
-        let end = segment_end(text, SegmentTrigger::Timer);
-        assert_eq!(
-            &text[..end],
-            "This is a complete opening phrase and you look "
-        );
-        assert_eq!(segment_end("contempl", SegmentTrigger::Timer), 0);
-        assert_eq!(
-            segment_end("contemplative.", SegmentTrigger::Finished),
-            "contemplative.".len()
-        );
+    fn short_endings_stay_with_the_sentence_even_after_a_comma() {
+        let text = "Those are the food stalls you're standing in front of, right now.";
+        for (index, _) in text.char_indices() {
+            assert_eq!(segment_end(&text[..index], SegmentTrigger::Update), 0);
+        }
+        assert_eq!(segment_end(text, SegmentTrigger::Finished), text.len());
+        let clause = "Those are the food stalls you're standing in front of,";
+        let longer = format!("{clause} and the bakery is just around the corner");
+        assert_eq!(segment_end(&longer, SegmentTrigger::Update), clause.len());
+    }
+    #[test]
+    fn long_unpunctuated_speech_keeps_a_tail_without_splitting_words() {
         let long = format!("{}contemplative", "word ".repeat(31));
         let end = segment_end(&long, SegmentTrigger::Update);
-        assert_eq!(&long[end..], "contemplative");
+        assert_eq!(&long[end..], "word word word contemplative");
         let token = "x".repeat(300);
-        assert_eq!(segment_end(&token, SegmentTrigger::Timer), 0);
+        assert_eq!(segment_end(&token, SegmentTrigger::Update), 0);
         assert_eq!(segment_end(&token, SegmentTrigger::Finished), token.len());
     }
     #[test]
@@ -1271,7 +1406,10 @@ mod tests {
             segment_end("It costs 3.14. Next", SegmentTrigger::Update),
             "It costs 3.14.".len()
         );
-        assert_eq!(segment_end("It's thought-provok", SegmentTrigger::Timer), 0);
+        assert_eq!(
+            segment_end("It's thought-provok", SegmentTrigger::Update),
+            0
+        );
         let text = "界".repeat(300);
         assert_eq!(segment_end(&text, SegmentTrigger::Finished), text.len());
     }

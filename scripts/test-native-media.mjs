@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 // Real Rust processes and transports, with local protocol fixtures only.
 const binary = name => fileURLToPath(new URL(`../target/debug/examples/${name}${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url));
 const pcm = Buffer.from([0, 0, 1, 0, 255, 127, 0, 128]);
+let spoken;
 const http = createServer(async (request, response) => {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
@@ -16,15 +17,17 @@ const http = createServer(async (request, response) => {
   if (request.url === '/v1/chat/completions' || request.url === '/v1/api/chat') {
     assert.equal(request.headers.authorization, undefined, 'Local language endpoints may be keyless');
     const messages = JSON.parse(body).messages;
+    const prompt = messages.find(m => m.role === 'system')?.content ?? '';
+    const cue = prompt.includes('[laughs]') ? '[laughs] ' : prompt.includes('[amused]') ? '[amused] ' : '';
     const speak = messages.some(message => message.role === 'tool') && messages.at(-1).role === 'user';
     const call = { function: { name: 'keep_silent', arguments: {} } };
     if (request.url === '/v1/api/chat') {
       response.setHeader('Content-Type', 'application/x-ndjson');
-      const reply = speak ? { content: 'Hello.' } : { content: '', tool_calls: [call] };
+      const reply = speak ? { content: cue + 'Hello.' } : { content: '', tool_calls: [call] };
       response.end(JSON.stringify({ message: { role: 'assistant', ...reply }, done: true }) + '\n');
     } else {
       response.setHeader('Content-Type', 'text/event-stream');
-      const delta = speak ? { content: 'Hello.' } : {
+      const delta = speak ? { content: cue + 'Hello.' } : {
         tool_calls: [{ index: 0, id: 'quiet', function: { name: 'keep_silent', arguments: '{}' } }]
       };
       const choice = { delta, finish_reason: speak ? 'stop' : 'tool_calls' };
@@ -36,13 +39,14 @@ const http = createServer(async (request, response) => {
     response.end(JSON.stringify({ text: 'Recorded speech.' }));
   } else {
     const input = JSON.parse(body);
+    spoken = input;
     if (input.input === 'fail') {
       response.writeHead(429);
       response.end('fixture rate limit');
     } else if (request.url.startsWith('/v1/text-to-speech/voice/stream/with-timestamps?')) {
       response.end(JSON.stringify({ audio_base64: pcm.toString('base64') }) + '\n');
     } else {
-      assert(request.url.startsWith('/v1/audio/speech') || request.url.startsWith('/v1/text-to-speech/voice/stream'));
+      assert(request.url.startsWith('/v1/speak?') || request.url.startsWith('/v1/audio/speech') || request.url.startsWith('/v1/text-to-speech/voice/stream'));
       response.write(pcm.subarray(0, 3));
       response.end(pcm.subarray(3));
     }
@@ -61,16 +65,17 @@ async function speech(body) {
   try { await once(child, 'close'); return output.trim().split('\n').map(JSON.parse); }
   finally { clearTimeout(timeout); child.kill(); }
 }
-async function localCascade(provider, tts) {
+async function localCascade(provider, tts, ttsModel = 'fixture', expectedCue = '', instructions = 'Test voice.') {
+  spoken = undefined;
   const child = spawn(binary('cascade'), [], {
-    env: { ...process.env, OPENAI_API_KEY: 'fixture', OPENAI_BASE_URL: base, ELEVENLABS_API_KEY: 'fixture', ELEVENLABS_BASE_URL: base, OPENAI_COMPATIBLE_API_KEY: '', OPENAI_COMPATIBLE_BASE_URL: base, OLLAMA_API_KEY: '', OLLAMA_BASE_URL: '', OLLAMA_URL: base },
+    env: { ...process.env, OPENAI_API_KEY: 'fixture', OPENAI_BASE_URL: base, ELEVENLABS_API_KEY: 'fixture', ELEVENLABS_BASE_URL: base, DEEPGRAM_API_KEY: 'fixture', DEEPGRAM_BASE_URL: base, OPENAI_COMPATIBLE_API_KEY: '', OPENAI_COMPATIBLE_BASE_URL: base, OLLAMA_API_KEY: '', OLLAMA_BASE_URL: '', OLLAMA_URL: base },
     stdio: ['pipe', 'pipe', 'pipe']
   });
   child.stderr.resume();
   const closed = once(child, 'close');
   const timeout = setTimeout(() => child.kill(), 10_000);
   const send = value => child.stdin.write(JSON.stringify(value) + '\n');
-  send({ offline: false, provider, model: 'fixture', sttModel: '', tts, ttsModel: 'fixture', voice: 'voice' });
+  send({ offline: false, provider, model: 'fixture', sttModel: '', tts, ttsModel, instructions, voice: 'voice' });
   let completed = false;
   let inspectedRequest = false;
   const samples = [];
@@ -82,8 +87,20 @@ async function localCascade(provider, tts) {
       if (packet.event?.state?.kind === 'provider-request') {
         const { request } = packet.event.state;
         assert.equal(request.provider, provider);
-        assert.ok(request.body.messages.length);
+        const prompt = request.body.messages.find(m => m.role === 'system')?.content ?? '';
+        if (expectedCue) {
+          assert.ok(prompt.startsWith(instructions + '\n\n'));
+          assert.equal(prompt.split(expectedCue).length, 2);
+        } else {
+          assert.equal(prompt, instructions);
+        }
         inspectedRequest = true;
+      }
+      if (packet.event?.type === 'transcript' && !packet.event.input) {
+        assert(!packet.event.text.includes('['));
+      }
+      if (packet.event?.state?.kind === 'history' && expectedCue) {
+        assert(!JSON.stringify(packet.event.state.conversation.messages).includes(expectedCue));
       }
       if (packet.type === 'tool-result') {
         assert.equal(packet.result.name, 'keep_silent');
@@ -98,6 +115,13 @@ async function localCascade(provider, tts) {
     }
     assert.equal((await closed)[0], 0);
     assert.deepEqual(samples, [0, 1, 32767, -32768], tts + ' should synthesize through its configured endpoint');
+    if (expectedCue === '[amused]') {
+      assert.equal(spoken.input, 'Hello.');
+      assert.match(spoken.instructions, /amusement/);
+    } else {
+      assert.equal(spoken.text ?? spoken.input, expectedCue ? '[laughs] Hello.' : 'Hello.');
+      assert.equal(spoken.instructions, undefined);
+    }
     assert.ok(inspectedRequest, "The playground host should emit the provider request");
     assert(completed, `${provider} did not reach the configured keyless endpoint`);
   } finally { clearTimeout(timeout); child.kill(); }
@@ -178,6 +202,14 @@ try {
   assert.match((await speech({ operation: 'speak', provider: 'openai', text: 'fail', model: 'fixture', voice: 'voice' })).at(-1).error, /429.*fixture rate limit/);
   await localCascade('openai-compatible', 'openai');
   await localCascade('ollama', 'elevenlabs');
+  await localCascade('openai-compatible', 'elevenlabs', 'eleven_v4_turbo', '[laughs]');
+  await localCascade('openai-compatible', 'elevenlabs', 'eleven_v3', '[laughs]');
+  await localCascade('openai-compatible', 'elevenlabs', 'eleven_flash_v2_5');
+  await localCascade('openai-compatible', 'elevenlabs', 'eleven_v4_turbo_custom');
+  await localCascade('openai-compatible', 'deepgram', 'aura-2-thalia-en');
+  await localCascade('openai-compatible', 'openai', 'gpt-4o-mini-tts', '[amused]');
+  await localCascade('openai-compatible', 'openai', 'gpt-4o-mini-tts', '', '');
+  await localCascade('openai-compatible', 'openai', 'eleven_v3');
   await live('google');
   await live('openai');
   console.log('Native media: transcription, speech, keyless Cascade endpoints, Ollama URL alias, live protocols, tools, PCM and errors passed.');

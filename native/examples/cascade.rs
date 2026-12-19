@@ -1,4 +1,8 @@
 //! Persistent development host: one process per browser session, bounded NDJSON I/O.
+#[path = "support/backchannel.rs"]
+mod backchannel;
+#[path = "support/listener.rs"]
+mod listener;
 #[path = "support/speech.rs"]
 mod speech_config;
 mod support;
@@ -7,7 +11,7 @@ use aiwrapper::{live::*, speech::*, speech_stream::*, *};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use speech_config::SpeechProvider;
-use std::{sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use support::{env, language_config};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -22,6 +26,9 @@ struct Config {
     live: bool,
     #[serde(default)]
     microphone: bool,
+    #[serde(default)]
+    adaptive_interruptions: bool,
+    listener_instructions: Option<String>,
     provider: Provider,
     model: String,
     stt_model: String,
@@ -39,6 +46,8 @@ enum Command {
     },
     Audio {
         samples: Vec<i16>,
+        #[serde(default)]
+        playing: bool,
     },
     Image {
         data: String,
@@ -66,10 +75,13 @@ fn key(name: &str) -> Result<String> {
 async fn write(value: Value) -> Result<()> {
     let mut bytes = serde_json::to_vec(&value)?;
     bytes.push(b'\n');
-    tokio::io::stdout()
-        .write_all(&bytes)
-        .await
-        .map_err(|e| Error::Protocol(e.to_string()))
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::io::stdout().write_all(&bytes),
+    )
+    .await
+    .map_err(|_| Error::Protocol("browser stopped reading events".into()))?
+    .map_err(|e| Error::Protocol(e.to_string()))
 }
 async fn line(reader: &mut BufReader<tokio::io::Stdin>) -> Result<Option<String>> {
     let mut bytes = vec![];
@@ -112,13 +124,17 @@ fn error_packet(error: &Error) -> Value {
         other => (None, other),
     };
     match cause {
-        Error::Http { status, body } => json!({
-            "type": "error",
-            "stage": stage,
-            "message": format!("HTTP {status}"),
-            "status": status,
-            "body": serde_json::from_str::<Value>(body).unwrap_or_else(|_| json!(body)),
-        }),
+        Error::Http { status, body } => {
+            let mut body = serde_json::from_str::<Value>(body).unwrap_or_else(|_| json!(body));
+            // Some authentication failures echo part of the credential in the message.
+            if body["error"]["code"] == "invalid_api_key" {
+                body["error"]["message"] = json!("The service rejected the configured API key.");
+            }
+            json!({
+                "type": "error", "stage": stage, "message": format!("HTTP {status}"),
+                "status": status, "body": body
+            })
+        }
         _ => json!({"type":"error", "stage":stage, "message":cause.to_string()}),
     }
 }
@@ -157,7 +173,19 @@ async fn run() -> Result<()> {
     ];
     let live = config.live;
     let definitions = tools.iter().map(|tool| tool.definition.clone()).collect();
-    let session = connect(config, definitions, cancel.clone()).await?;
+    let mut detector =
+        if config.adaptive_interruptions && config.microphone && !live && !config.offline {
+            if config.stt_model != "flux-general-en" {
+                return Err(Error::Invalid(
+                    "Adaptive interruptions require English transcription".into(),
+                ));
+            }
+            Some(backchannel::Detector::load()?)
+        } else {
+            None
+        };
+    let (session, mut listener) =
+        connect(config, definitions, cancel.clone(), detector.as_ref()).await?;
     let mut agent = LiveAgent::new(session, tools, Default::default())?;
     let sender = agent.sender();
     let input_sample_rate = sender.input_sample_rate();
@@ -173,7 +201,10 @@ async fn run() -> Result<()> {
             let command: Command = serde_json::from_str(&text)?;
             let result = match command {
                 Command::Text { text } => sender.send_realtime_text(&text).await,
-                Command::Audio { samples } => {
+                Command::Audio { samples, playing } => {
+                    if let Some(detector) = &mut detector {
+                        detector.feed(&samples, playing)?;
+                    }
                     sender
                         .append_audio(&PcmFrame {
                             samples,
@@ -223,12 +254,19 @@ async fn run() -> Result<()> {
                 biased;
                 result = &mut input => return result.map_err(|_| Error::Protocol("host input task failed".into()))?,
                 events = agent.next_events() => events.map_err(|e| if live { e.at_stage(ProviderStage::Live) } else { e })?,
+                packet = listener::next(&mut listener) => {
+                    write(packet).await?;
+                    continue;
+                }
                 _ = tokio::time::sleep(Duration::from_secs(1800)) => return Err(Error::Protocol("session idle timeout".into())),
             };
             let Some(events) = events else { return Ok(()) };
             for event in events {
-                tokio::time::timeout(Duration::from_secs(5), write(serde_json::to_value(event)?))
-                    .await.map_err(|_| Error::Protocol("browser stopped reading events".into()))??;
+                if let (Some(listener), LiveAgentEvent::Model { event }) = (&mut listener, &event)
+                    && let Some(info) = listener.observe(event) {
+                    write(info).await?;
+                }
+                write(serde_json::to_value(event)?).await?;
             }
         }
     }.await;
@@ -238,21 +276,34 @@ async fn run() -> Result<()> {
     result
 }
 
+#[derive(Deserialize)]
+struct VoiceInstructions {
+    cascade: String,
+    live: String,
+    delivery: Vec<Delivery>,
+}
+
+#[derive(Deserialize)]
+struct Delivery {
+    provider: SpeechProvider,
+    models: Vec<String>,
+    prompt: String,
+    cues: BTreeMap<String, Option<String>>,
+}
+
 async fn connect(
     config: Config,
     tools: Vec<ToolDefinition>,
     cancel: CancellationToken,
-) -> Result<LiveSession> {
-    let instructions = match config.instructions {
-        Some(text) => text,
-        None => {
-            let defaults: Value = serde_json::from_str(include_str!("voice-instructions.json"))?;
-            defaults[if config.live { "live" } else { "cascade" }]
-                .as_str()
-                .ok_or_else(|| Error::Invalid("default instructions missing".into()))?
-                .to_owned()
-        }
-    };
+    detector: Option<&backchannel::Detector>,
+) -> Result<(LiveSession, Option<listener::Listener>)> {
+    let defaults: VoiceInstructions =
+        serde_json::from_str(include_str!("voice-instructions.json"))?;
+    let mut instructions = config.instructions.unwrap_or(if config.live {
+        defaults.live
+    } else {
+        defaults.cascade
+    });
     if instructions.encode_utf16().count() > 16000 {
         return Err(Error::Invalid(
             "system instructions exceed 16000 characters".into(),
@@ -284,7 +335,20 @@ async fn connect(
         return live
             .connect()
             .await
+            .map(|session| (session, None))
             .map_err(|e| e.at_stage(ProviderStage::Live));
+    }
+    let mut cues = BTreeMap::new();
+    if !config.offline
+        && !instructions.trim().is_empty()
+        && let Some(delivery) = defaults
+            .delivery
+            .into_iter()
+            .find(|d| d.provider == config.tts && d.models.contains(&config.tts_model))
+    {
+        instructions.push_str("\n\n");
+        instructions.push_str(&delivery.prompt);
+        cues = delivery.cues;
     }
     let mut cascade = if config.offline {
         CascadeConfig::new(
@@ -330,16 +394,50 @@ async fn connect(
     cascade.conversation.instructions = instructions;
     cascade.tools = tools;
     if !config.offline && config.microphone {
-        cascade.transcription = Some(
-            DeepgramFlux {
-                api_key: key("DEEPGRAM_API_KEY")?,
-                model: config.stt_model,
-                sample_rate: 24000,
-            }
-            .connect(cancel.clone())
-            .await
-            .map_err(|e| e.at_stage(ProviderStage::Transcription))?,
-        );
+        let mut transcription = DeepgramFlux {
+            api_key: key("DEEPGRAM_API_KEY")?,
+            model: config.stt_model.clone(),
+            sample_rate: if detector.is_some() { 16000 } else { 24000 },
+        }
+        .connect(cancel.clone())
+        .await
+        .map_err(|e| e.at_stage(ProviderStage::Transcription))?;
+        if let Some(detector) = detector {
+            detector.filter(&mut transcription);
+        }
+        cascade.transcription = Some(transcription);
     }
-    cascade.connect()
+    let listener = match config.listener_instructions {
+        Some(prompt)
+            if !config.offline && config.microphone && config.stt_model == "flux-general-en" =>
+        {
+            if prompt.trim().is_empty() || prompt.len() > 4096 {
+                return Err(Error::Invalid(
+                    "Listener instructions must be 1–4096 bytes".into(),
+                ));
+            }
+            Some(listener::Listener::new(&cascade, prompt))
+        }
+        _ => None,
+    };
+    Ok((cascade.connect_with_speech_cues(cues)?, listener))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credential_errors_omit_echoed_key_but_keep_provider_diagnostics() {
+        let error = Error::Http {
+            status: 401,
+            body: json!({"error":{"code":"invalid_api_key","message":"bad key example-secret"}})
+                .to_string(),
+        }
+        .at_stage(ProviderStage::Speech);
+        let packet = error_packet(&error);
+        assert!(!packet.to_string().contains("example-secret"));
+        assert_eq!(packet["body"]["error"]["code"], "invalid_api_key");
+        assert_eq!(packet["stage"], "speech");
+    }
 }

@@ -22,6 +22,22 @@ const round: RoundTiming = {
 	frames: 0
 };
 describe('parallel activity timeline', () => {
+	it('tracks multiple listening cues within the same input without adding a response', () => {
+		const t = new TurnTimeline(() => {});
+		t.begin('speech', 0, 'a');
+		t.cue('a', 'Mm-hmm', 4000, 4600);
+		t.cue('a', 'Got it', 7200);
+		t.cue('a', 'Got it', 7200, 7700);
+		t.input('a', 'A full story', true, 8500);
+		t.request('response', 8600, 1);
+		const turn = t.turns[0];
+		expect(turn.rounds).toHaveLength(1);
+		const chart = activityTimeline(turn, turn.rounds[0], 8800);
+		expect(chart.lanes[1]).toMatchObject({ label: 'Listening cue 1', from: 4000, to: 4600 });
+		expect(chart.lanes[2]).toMatchObject({ label: 'Listening cue 2', from: 7200, to: 7700 });
+		expect(chart.lanes[3].label).toBe('Wait for AI');
+		expect(chart.lanes[0].to).toBe(8500);
+	});
 	it('shows a one-second AI response and five-second spoken reply on a shared axis', () => {
 		const chart = activityTimeline(turn, round, 10000);
 		const model = chart.lanes[2],

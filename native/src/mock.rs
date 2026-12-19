@@ -136,11 +136,18 @@ fn interactive_reply(conversation: &Conversation, options: &ChatOptions) -> Resu
         return Ok(Message::assistant(output.join("\n\n")));
     }
     let text = last.answer();
-    // A multimodal message can contain image captions after the command. Keep
-    // those separate from the explicit offline command's JSON arguments.
+    // Skip the camera captions when looking for the user's offline command.
+    let user_start = last
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.get("cascadeCamera"))
+        .filter(|camera| camera["pruned"] != true)
+        .and_then(|camera| camera["itemEnd"].as_u64())
+        .unwrap_or(0) as usize;
     let command_text = if last.items.iter().any(|i| matches!(i, Item::Image { .. })) {
         last.items
             .iter()
+            .skip(user_start)
             .find_map(|i| match i {
                 Item::Text { text } => Some(text.as_str()),
                 _ => None,

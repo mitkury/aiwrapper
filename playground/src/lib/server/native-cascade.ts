@@ -1,14 +1,28 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { env } from '$env/dynamic/private';
 import { isProviderId } from '$lib/provider-config';
+import { maxPendingInputs } from '$lib/realtime/session-input';
 import { languageConfig } from './language';
 import defaultInstructions from '../../../../native/examples/voice-instructions.json';
 
 type Session = { child: ChildProcessWithoutNullStreams; stop: () => void };
 const sessions = new Map<string, Session>();
+const runtimeName =
+	process.platform === 'darwin'
+		? 'libonnxruntime.dylib'
+		: process.platform === 'win32'
+			? 'onnxruntime.dll'
+			: 'libonnxruntime.so';
+const detector = {
+	ORT_DYLIB_PATH: env.ORT_DYLIB_PATH || resolve('../target', runtimeName),
+	AIWRAPPER_BACKCHANNEL_MODEL:
+		env.AIWRAPPER_BACKCHANNEL_MODEL || resolve('../target/backchannel-fp32.onnx')
+};
 export function cascadeConfig() {
 	return {
+		adaptiveInterruptions: Object.values(detector).every((path) => existsSync(path)),
 		language: languageConfig(),
 		instructions: defaultInstructions,
 		deepgram: Boolean(env.DEEPGRAM_API_KEY),
@@ -71,7 +85,7 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 				'../target/debug/examples/cascade' + (process.platform === 'win32' ? '.exe' : '')
 			),
 		[],
-		{ env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] }
+		{ env: { ...process.env, ...env, ...detector }, stdio: ['pipe', 'pipe', 'pipe'] }
 	);
 	const encoder = new TextEncoder();
 	let finished = false;
@@ -141,22 +155,24 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 export async function cascadeCommand(id: string, value: unknown): Promise<void> {
 	const record = sessions.get(id);
 	if (!record) throw new Error('Session is closed');
-	if (
-		!value ||
-		typeof value !== 'object' ||
-		![
-			'text',
-			'audio',
-			'image',
-			'interrupt',
-			'played',
-			'playback-stopped',
-			'end-audio',
-			'close'
-		].includes(String(Reflect.get(value, 'type')))
-	)
-		throw new Error('Invalid session command');
-	const line = JSON.stringify(value) + '\n';
+	const commands = Array.isArray(value) ? value : [value];
+	if (!commands.length || commands.length > maxPendingInputs)
+		throw new Error('Invalid number of session commands');
+	const allowed = [
+		'text',
+		'audio',
+		'image',
+		'interrupt',
+		'played',
+		'playback-stopped',
+		'end-audio',
+		'close'
+	];
+	for (const command of commands) {
+		if (!command || typeof command !== 'object' || !allowed.includes(command.type))
+			throw new Error('Invalid session command');
+	}
+	const line = commands.map((command) => JSON.stringify(command) + '\n').join('');
 	if (Buffer.byteLength(line) > 3 * 1024 * 1024) throw new Error('Command exceeds 3 MiB');
 	if (record.child.stdin.writableLength > 128 * 1024) {
 		record.stop();

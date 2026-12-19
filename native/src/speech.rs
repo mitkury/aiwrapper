@@ -1,5 +1,6 @@
 //! Batch transcription and PCM synthesis. Capture, resampling, playback and
 //! realtime media transports belong to the host.
+use crate::speech_stream::{SpeechEvent, SpeechTiming};
 use crate::*;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{StreamExt, stream::BoxStream};
@@ -280,11 +281,25 @@ impl Speech {
         voice: &str,
         cancellation: CancellationToken,
     ) -> Result<BoxStream<'static, Result<PcmFrame>>> {
+        self.speak_with_instructions(text, model, voice, None, cancellation)
+            .await
+    }
+    pub(crate) async fn speak_with_instructions(
+        &self,
+        text: &str,
+        model: &str,
+        voice: &str,
+        instructions: Option<&str>,
+        cancellation: CancellationToken,
+    ) -> Result<BoxStream<'static, Result<PcmFrame>>> {
         let headers = BTreeMap::from([
             ("authorization".into(), format!("Bearer {}", self.api_key)),
             ("content-type".into(), "application/json".into()),
         ]);
-        let body = json!({"model":model,"input":text,"voice":voice,"response_format":"pcm"});
+        let mut body = json!({"model":model,"input":text,"voice":voice,"response_format":"pcm"});
+        if let Some(instructions) = instructions {
+            body["instructions"] = json!(instructions);
+        }
         let response = self
             .send(
                 "/audio/speech",
@@ -346,7 +361,7 @@ impl Speech {
         voice: &str,
         sample_rate: u32,
         cancellation: CancellationToken,
-    ) -> Result<BoxStream<'static, Result<crate::speech_stream::SpeechEvent>>> {
+    ) -> Result<BoxStream<'static, Result<SpeechEvent>>> {
         let response = self
             .elevenlabs_response(text, model, voice, sample_rate, true, &cancellation)
             .await?;
@@ -423,119 +438,194 @@ fn pcm_stream(
     sample_rate: u32,
     cancellation: CancellationToken,
 ) -> BoxStream<'static, Result<PcmFrame>> {
-    futures_util::stream::unfold((response.body,Vec::<u8>::new(),false,cancellation),move |(mut body,mut pending,done,cancel)| async move {
-        if done { return None; }
+    let state = (response.body, Vec::new(), cancellation);
+    futures_util::stream::try_unfold(state, move |(mut body, mut pending, cancel)| async move {
         loop {
             let chunk = tokio::select! {
                 biased;
-                _ = cancel.cancelled() => return Some((Err(Error::Cancelled),(body,pending,true,cancel))),
+                _ = cancel.cancelled() => return Err(Error::Cancelled),
                 chunk = body.next() => chunk,
             };
-            match chunk {
-                Some(Ok(bytes)) => {
-                    pending.extend(bytes);
-                    let count = pending.len()/2*2;
-                    if count == 0 { continue; }
-                    let samples = pcm_samples(&pending[..count]);
-                    pending.drain(..count);
-                    return Some((Ok(PcmFrame { samples,sample_rate }),(body,pending,false,cancel)));
+            let Some(bytes) = chunk else {
+                if !pending.is_empty() {
+                    return Err(Error::Protocol("truncated PCM sample".into()));
                 }
-                Some(Err(error)) => return Some((Err(error),(body,pending,true,cancel))),
-                None if !pending.is_empty() => return Some((Err(Error::Protocol("truncated PCM sample".into())),(body,pending,true,cancel))),
-                None => return None,
+                return Ok(None);
+            };
+            pending.extend(bytes?);
+            if pending.len() >= 2 {
+                let samples = pcm_samples(&pending);
+                pending.drain(..samples.len() * 2);
+                return Ok(Some((
+                    PcmFrame {
+                        samples,
+                        sample_rate,
+                    },
+                    (body, pending, cancel),
+                )));
             }
         }
-    }).boxed()
+    })
+    .boxed()
 }
 
-// Decode NDJSON without a background producer: dropping the stream drops the
-// HTTP body, and backpressure stays with the consumer.
+enum Alignment {
+    Tracking {
+        text: String,
+        offset: usize,
+        last_ms: u64,
+    },
+    Unavailable,
+}
+
+impl Alignment {
+    fn advance(&mut self, alignment: &Value, has_audio: bool) -> Result<Vec<SpeechTiming>> {
+        let Self::Tracking {
+            text,
+            offset,
+            last_ms,
+        } = self
+        else {
+            return Ok(vec![]);
+        };
+        // After a gap, even matching characters could belong to a later word.
+        if alignment.is_null() {
+            if has_audio {
+                *self = Self::Unavailable;
+            }
+            return Ok(vec![]);
+        }
+        let chars = alignment["characters"]
+            .as_array()
+            .ok_or_else(|| Error::Protocol("ElevenLabs alignment characters missing".into()))?;
+        let ends = alignment["character_end_times_seconds"]
+            .as_array()
+            .ok_or_else(|| Error::Protocol("ElevenLabs alignment times missing".into()))?;
+        if chars.len() != ends.len() {
+            return Err(Error::Protocol(
+                "ElevenLabs alignment lengths differ".into(),
+            ));
+        }
+        let mut points = Vec::with_capacity(chars.len());
+        for (ch, end) in chars.iter().zip(ends) {
+            let ch = ch
+                .as_str()
+                .ok_or_else(|| Error::Protocol("invalid alignment character".into()))?;
+            let seconds = end
+                .as_f64()
+                .filter(|n| (0.0..=3600.0).contains(n))
+                .ok_or_else(|| Error::Protocol("invalid alignment time".into()))?;
+            let ms = (seconds * 1000.0).ceil() as u64;
+            if ch.is_empty() || !text[*offset..].starts_with(ch) || ms < *last_ms {
+                *self = Self::Unavailable;
+                break;
+            }
+            *offset += ch.len();
+            *last_ms = ms;
+            points.push(SpeechTiming {
+                text_end: *offset,
+                end_ms: ms,
+            });
+        }
+        if has_audio && points.is_empty() {
+            *self = Self::Unavailable;
+        }
+        Ok(points)
+    }
+}
+
 fn timed_elevenlabs_stream(
     response: HttpResponse,
     text: String,
     rate: u32,
     cancel: CancellationToken,
-) -> BoxStream<'static, Result<crate::speech_stream::SpeechEvent>> {
-    use crate::speech_stream::{SpeechEvent, SpeechTiming};
+) -> BoxStream<'static, Result<SpeechEvent>> {
+    // An extra newline also terminates a final NDJSON record without a delimiter.
+    let body = response
+        .body
+        .chain(futures_util::stream::iter([Ok(vec![b'\n'])]));
+    let alignment = Alignment::Tracking {
+        text,
+        offset: 0,
+        last_ms: 0,
+    };
     struct State {
         body: BoxStream<'static, Result<Vec<u8>>>,
-        pending: Vec<u8>,
-        ready: std::collections::VecDeque<SpeechEvent>,
-        eof: bool,
-        failed: bool,
-        text: String,
+        chunk: Vec<u8>,
         offset: usize,
-        aligned: bool,
-        last_ms: u64,
+        line: Vec<u8>,
+        alignment: Alignment,
+        audio: Option<PcmFrame>,
         cancel: CancellationToken,
     }
     let state = State {
-        body: response.body,
-        pending: vec![],
-        ready: Default::default(),
-        eof: false,
-        failed: false,
-        text,
+        body: body.boxed(),
+        chunk: vec![],
         offset: 0,
-        aligned: true,
-        last_ms: 0,
+        line: vec![],
+        alignment,
+        audio: None,
         cancel,
     };
-    futures_util::stream::unfold(state, move |mut s| async move {
-        if s.failed { return None; }
-        let result: Result<Option<SpeechEvent>> = async {
-            loop {
-                crate::error::check_cancel(&s.cancel)?;
-                if let Some(event) = s.ready.pop_front() { return Ok(Some(event)); }
-                let end = s.pending.iter().position(|b| *b == b'\n').map(|i| i + 1)
-                    .or_else(|| (s.eof && !s.pending.is_empty()).then_some(s.pending.len()));
-                if let Some(end) = end {
-                    let line: Vec<u8> = s.pending.drain(..end).collect();
-                    if line.iter().all(u8::is_ascii_whitespace) { continue; }
-                    let v: Value = serde_json::from_slice(&line)?;
-                    if v.get("error").is_some() { return Err(Error::Protocol(format!("ElevenLabs: {}", v["error"]))); }
-                    // Only original-text alignment can safely index the model's
-                    // text. Normalized text (numbers, abbreviations) may differ.
-                    if s.aligned && let Some(a) = v.get("alignment").filter(|a| !a.is_null()) {
-                        let chars = a["characters"].as_array().ok_or_else(|| Error::Protocol("ElevenLabs alignment characters missing".into()))?;
-                        let ends = a["character_end_times_seconds"].as_array().ok_or_else(|| Error::Protocol("ElevenLabs alignment times missing".into()))?;
-                        if chars.len() != ends.len() { return Err(Error::Protocol("ElevenLabs alignment lengths differ".into())); }
-                        let mut points = vec![];
-                        for (ch, end) in chars.iter().zip(ends) {
-                            let ch = ch.as_str().ok_or_else(|| Error::Protocol("invalid alignment character".into()))?;
-                            let seconds = end.as_f64().filter(|n| n.is_finite() && *n >= 0.0 && *n <= 3600.0)
-                                .ok_or_else(|| Error::Protocol("invalid alignment time".into()))?;
-                            let ms = (seconds * 1000.0).ceil() as u64;
-                            if ch.is_empty() || !s.text[s.offset..].starts_with(ch) || ms < s.last_ms {
-                                // Do not invent an exact mapping when the provider
-                                // transforms text or returns an inconsistent timeline.
-                                s.aligned = false;
-                                break;
-                            }
-                            s.offset += ch.len();
-                            s.last_ms = ms;
-                            points.push(SpeechTiming { text_end: s.offset, end_ms: ms });
-                        }
-                        if !points.is_empty() { s.ready.push_back(SpeechEvent::Timing(points)); }
-                    }
-                    let audio = v["audio_base64"].as_str().ok_or_else(|| Error::Protocol("ElevenLabs audio missing".into()))?;
-                    let bytes = STANDARD.decode(audio).map_err(|_| Error::Protocol("invalid ElevenLabs audio base64".into()))?;
-                    if bytes.len() % 2 != 0 { return Err(Error::Protocol("truncated PCM sample".into())); }
-                    if !bytes.is_empty() { s.ready.push_back(SpeechEvent::Audio(PcmFrame { samples: pcm_samples(&bytes), sample_rate: rate })); }
-                    continue;
-                }
-                if s.eof { return Ok(None); }
-                let chunk = tokio::select! { biased; _ = s.cancel.cancelled() => return Err(Error::Cancelled), chunk = s.body.next() => chunk };
-                match chunk {
-                    Some(bytes) => { s.pending.extend(bytes?); if s.pending.len() > 8 * 1024 * 1024 { return Err(Error::Protocol("speech event exceeds 8 MiB".into())); } }
-                    None => s.eof = true,
-                }
+    futures_util::stream::try_unfold(state, move |mut s| async move {
+        loop {
+            crate::error::check_cancel(&s.cancel)?;
+            if let Some(frame) = s.audio.take() {
+                return Ok(Some((SpeechEvent::Audio(frame), s)));
             }
-        }.await;
-        match result {
-            Ok(Some(event)) => Some((Ok(event), s)),
-            Ok(None) => None,
-            Err(e) => { s.failed = true; Some((Err(e), s)) }
+            if s.offset == s.chunk.len() {
+                let chunk = tokio::select! {
+                    biased;
+                    _ = s.cancel.cancelled() => return Err(Error::Cancelled),
+                    chunk = s.body.next() => chunk,
+                };
+                let Some(bytes) = chunk else { return Ok(None) };
+                s.chunk = bytes?;
+                s.offset = 0;
+                continue;
+            }
+            let rest = &s.chunk[s.offset..];
+            let end = rest
+                .iter()
+                .position(|b| *b == b'\n')
+                .map_or(rest.len(), |i| i + 1);
+            if s.line.len() + end > 8 * 1024 * 1024 {
+                return Err(Error::Protocol("speech event exceeds 8 MiB".into()));
+            }
+            s.line.extend_from_slice(&rest[..end]);
+            s.offset += end;
+            if s.line.last() != Some(&b'\n') {
+                continue;
+            }
+            if s.line.iter().all(u8::is_ascii_whitespace) {
+                s.line.clear();
+                continue;
+            }
+            let v: Value = serde_json::from_slice(&s.line)?;
+            s.line.clear();
+            if let Some(error) = v.get("error") {
+                return Err(Error::Protocol(format!("ElevenLabs: {error}")));
+            }
+            let audio = v["audio_base64"]
+                .as_str()
+                .ok_or_else(|| Error::Protocol("ElevenLabs audio missing".into()))?;
+            let bytes = STANDARD
+                .decode(audio)
+                .map_err(|_| Error::Protocol("invalid ElevenLabs audio base64".into()))?;
+            if bytes.len() % 2 != 0 {
+                return Err(Error::Protocol("truncated PCM sample".into()));
+            }
+            if !bytes.is_empty() {
+                s.audio = Some(PcmFrame {
+                    samples: pcm_samples(&bytes),
+                    sample_rate: rate,
+                });
+            }
+            let points = s.alignment.advance(&v["alignment"], s.audio.is_some())?;
+            if !points.is_empty() {
+                return Ok(Some((SpeechEvent::Timing(points), s)));
+            }
         }
-    }).boxed()
+    })
+    .boxed()
 }

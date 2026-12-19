@@ -132,9 +132,9 @@ struct GatedLanguage {
     gate: CancellationToken,
 }
 
-struct PartialWordLanguage(CancellationToken);
+struct PausingLanguage;
 #[async_trait]
-impl LanguageProvider for PartialWordLanguage {
+impl LanguageProvider for PausingLanguage {
     async fn complete(
         &self,
         _: &Conversation,
@@ -142,11 +142,14 @@ impl LanguageProvider for PartialWordLanguage {
         update: &mut (dyn for<'m> FnMut(&'m Message) + Send),
     ) -> Result<Message> {
         update(&Message::assistant(
-            "This is a complete opening phrase and you look contempl",
+            "Those are the food stalls you're standing in front of no",
         ));
-        tokio::select! {_=self.0.cancelled()=>{},_=options.cancellation.cancelled()=>return Err(Error::Cancelled)};
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_millis(350)) => {},
+            _ = options.cancellation.cancelled() => return Err(Error::Cancelled),
+        }
         Ok(Message::assistant(
-            "This is a complete opening phrase and you look contemplative.",
+            "Those are the food stalls you're standing in front of now.",
         ))
     }
 }
@@ -163,11 +166,10 @@ impl SpeechOutput for RecordedSpeech {
     }
 }
 #[tokio::test]
-async fn timer_streams_complete_words_and_reports_exact_synthesis_input() {
-    let gate = CancellationToken::new();
+async fn a_pause_before_the_last_word_keeps_the_sentence_in_one_speech_request() {
     let inputs = Arc::new(Mutex::new(vec![]));
     let mut config = CascadeConfig::new(
-        Arc::new(PartialWordLanguage(gate.clone())),
+        Arc::new(PausingLanguage),
         Arc::new(RecordedSpeech(inputs.clone())),
     );
     config.capture_requests = true;
@@ -176,33 +178,20 @@ async fn timer_streams_complete_words_and_reports_exact_synthesis_input() {
     let mut reported = vec![];
     loop {
         let events = next(&mut session).await;
-        let mut done = false;
-        for event in events {
-            if let LiveEvent::ProviderState { state } = event {
-                if state["kind"] == "tts-input" {
-                    reported.push(state["text"].as_str().unwrap().to_owned());
-                }
-                if state["kind"] == "segment-done" && state["contentIndex"] == 0 {
-                    assert_eq!(
-                        inputs.lock().unwrap().as_slice(),
-                        ["This is a complete opening phrase and you look "]
-                    );
-                    assert!(!gate.is_cancelled());
-                    gate.cancel();
-                }
-                done |= state["kind"] == "synthesis-complete";
+        for event in &events {
+            if let LiveEvent::ProviderState { state } = event
+                && state["kind"] == "tts-input"
+            {
+                reported.push(state["text"].as_str().unwrap().to_owned());
             }
         }
-        if done {
+        if events.iter().any(|e| matches!(e, LiveEvent::ProviderState {state} if state["kind"] == "synthesis-complete")) {
             break;
         }
     }
     assert_eq!(
-        inputs.lock().unwrap().as_slice(),
-        [
-            "This is a complete opening phrase and you look ",
-            "contemplative."
-        ]
+        reported,
+        ["Those are the food stalls you're standing in front of now."]
     );
     assert_eq!(reported, *inputs.lock().unwrap());
     session.sender.close().await.unwrap();
@@ -1159,11 +1148,12 @@ impl SpeechOutput for TimedSpeech {
         _: CancellationToken,
     ) -> Result<BoxStream<'static, Result<SpeechEvent>>> {
         // Deliberately uneven timing: duration ratios would put the cut elsewhere.
+        let first_word_end = text.find("world").unwrap_or(6);
         let points = text
             .char_indices()
             .map(|(i, ch)| SpeechTiming {
                 text_end: i + ch.len_utf8(),
-                end_ms: if i < 6 { 100 } else { 900 },
+                end_ms: if i < first_word_end { 100 } else { 900 },
             })
             .collect();
         Ok(futures_util::stream::iter(vec![
@@ -1175,6 +1165,29 @@ impl SpeechOutput for TimedSpeech {
         ])
         .boxed())
     }
+}
+
+#[tokio::test]
+async fn inline_speech_cue_does_not_shift_playback_cut() {
+    let language = MockLang::from_fn(|_, _| Ok(Message::assistant("[laughs] Hello world.")));
+    let mut config = CascadeConfig::new(Arc::new(language), Arc::new(TimedSpeech));
+    config.capture_requests = true;
+    let mut session = config
+        .connect_with_speech_cues([("[laughs]".into(), None)].into())
+        .unwrap();
+    session.sender.send_realtime_text("hello").await.unwrap();
+    let input = next_state(&mut session, "tts-input").await;
+    assert_eq!(input["text"], "[laughs] Hello world.");
+    let id = input["itemId"].as_str().unwrap();
+    synthesized(&mut session).await;
+    session.sender.interrupt().await.unwrap();
+    session.sender.truncate_audio(id, 0, 400).await.unwrap();
+    session.sender.playback_stopped(id).await.unwrap();
+    let cut = next_state(&mut session, "playback-cut").await;
+    assert_eq!(cut["cut"]["accuracy"], "provider-timed");
+    assert_eq!(cut["cut"]["retainedText"], "Hello ");
+    assert_eq!(cut["cut"]["unplayedText"], "world.");
+    session.sender.close().await.unwrap();
 }
 
 #[tokio::test]

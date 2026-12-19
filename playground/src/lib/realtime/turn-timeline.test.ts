@@ -1,6 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
 import { TurnTimeline, finished, roundPhase } from './turn-timeline';
 describe('bounded turn timeline', () => {
+	it('keeps tool continuations and playback on the original turn across acknowledgments', () => {
+		const t = new TurnTimeline(() => {});
+		t.begin('typed', 0, undefined, 'look up');
+		t.request('first', 10, 0);
+		t.begin('speech', 100, '2');
+		t.input('2', 'yeah', true, 300, true);
+		t.request('continuation', 320, 0);
+		t.stop(500, true, 'session-ended');
+		expect(t.turns[0].rounds.map((r) => r.id)).toEqual(['first', 'continuation']);
+		expect(t.turns[1].acknowledgement).toBe(true);
+		expect(t.turns[1].stopped).toBeUndefined();
+		expect(t.turns[1].rounds).toHaveLength(0);
+	});
 	it('finishes a sound-only turn without labeling it interrupted on later input or shutdown', () => {
 		const t = new TurnTimeline(() => {});
 		t.begin('speech', 100, 'sound');

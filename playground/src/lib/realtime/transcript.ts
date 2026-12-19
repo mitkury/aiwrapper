@@ -16,6 +16,7 @@ export type TranscriptRow = {
 	finished: boolean;
 	turnId?: number;
 	cut?: PlaybackCut;
+	acknowledgement?: boolean;
 };
 
 type Update = {
