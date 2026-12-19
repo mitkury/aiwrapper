@@ -1271,6 +1271,35 @@ var models = {
     "releasedAt": "2026-12-03",
     "creatorId": "black-forest-labs"
   },
+  "doubao-seed-evolving": {
+    "id": "doubao-seed-evolving",
+    "name": "Doubao Seed Evolving",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 262144
+    },
+    "creatorId": "bytedance"
+  },
+  "doubao-seedance-2-6-261215": {
+    "id": "doubao-seedance-2-6-261215",
+    "extends": "doubao-seedance-2-5-flash-261115",
+    "overrides": {
+      "name": "Seedance 2.6"
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "bytedance"
+  },
   "doubao-seed-2-2-turbo-261215": {
     "id": "doubao-seed-2-2-turbo-261215",
     "name": "Seed 2.2 Turbo",
@@ -2000,6 +2029,14 @@ var models = {
     },
     "creatorId": "decagon"
   },
+  "deepseek-v4-1-flash-economy-261214": {
+    "id": "deepseek-v4-1-flash-economy-261214",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Economy"
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast": {
     "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
     "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -2257,6 +2294,36 @@ var models = {
     "releasedAt": "2026-12-10",
     "creatorId": "elevenlabs"
   },
+  "drama-3": {
+    "id": "drama-3",
+    "name": "Fish Audio Drama 3",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "fish-audio"
+  },
+  "s2.1-pro": {
+    "id": "s2.1-pro",
+    "name": "Fish Audio S2.1 Pro",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "fish-audio"
+  },
   "fishaudio/realtime1-mini-thinker": {
     "id": "fishaudio/realtime1-mini-thinker",
     "name": "Fish Audio Realtime1-Mini Thinker",
@@ -2356,6 +2423,53 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "relic-y2k-20b-chat": {
+    "id": "relic-y2k-20b-chat",
+    "aliases": [
+      "GeneralReasoning/Relic-Y2K-20B-Chat"
+    ],
+    "name": "Relic Y2K 20B Chat",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "creatorId": "general-reasoning"
+  },
+  "gemini-helium": {
+    "id": "gemini-helium",
+    "extends": "gemini-4-hydrogen",
+    "overrides": {
+      "name": "Gemini Helium",
+      "context": {
+        "type": "token",
+        "total": 1048576,
+        "maxOutput": 1048576
+      }
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "google"
+  },
+  "gemini-helium:batch": {
+    "id": "gemini-helium:batch",
+    "extends": "gemini-helium",
+    "overrides": {
+      "name": "Gemini Helium Batch",
+      "context": {
+        "type": "token",
+        "total": 1048576,
+        "maxOutput": 65536
+      }
+    },
+    "creatorId": "google"
   },
   "google/embeddinggemma-biomed": {
     "id": "google/embeddinggemma-biomed",
@@ -4360,6 +4474,25 @@ var models = {
     },
     "creatorId": "krafton"
   },
+  "image/krea/krea-3": {
+    "id": "image/krea/krea-3",
+    "name": "Krea 3",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1K",
+        "2K"
+      ]
+    },
+    "releasedAt": "2026-10-15",
+    "creatorId": "krea"
+  },
   "kling-4.5-preview": {
     "id": "kling-4.5-preview",
     "name": "Kling 4.5 Preview",
@@ -4579,6 +4712,27 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "meta-models/Muse-Glimmer-1.5-30B": {
+    "id": "meta-models/Muse-Glimmer-1.5-30B",
+    "name": "Muse Glimmer 1.5 30B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "meta"
   },
   "muse-realtime-voice-1.0": {
     "id": "muse-realtime-voice-1.0",
@@ -5687,6 +5841,25 @@ var models = {
     ],
     "creatorId": "nace-ai"
   },
+  "nvidia/Nemotron-Labs-Cascade-3-30B-A3B": {
+    "id": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "name": "Nemotron-Labs Cascade-3 30B A3B",
+    "license": "openmdw-1.1",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "nvidia"
+  },
   "nvidia/nemotron-3.5-decision-8b": {
     "id": "nvidia/nemotron-3.5-decision-8b",
     "name": "NVIDIA Nemotron 3.5 Decision 8B",
@@ -5929,6 +6102,24 @@ var models = {
     },
     "releasedAt": "2026-04-28",
     "creatorId": "nvidia"
+  },
+  "gpt-live-1.2": {
+    "id": "gpt-live-1.2",
+    "extends": "gpt-live-1",
+    "overrides": {
+      "name": "GPT-Live 1.2",
+      "capabilities": [
+        "chat",
+        "txt-in",
+        "txt-out",
+        "audio-in",
+        "audio-out",
+        "video-in",
+        "fn-out"
+      ]
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "openai"
   },
   "gpt-6.3-astra": {
     "id": "gpt-6.3-astra",
@@ -7239,6 +7430,33 @@ var models = {
       "normalized": false
     },
     "creatorId": "perplexity"
+  },
+  "PrimeIntellect/INTELLECT-4": {
+    "id": "PrimeIntellect/INTELLECT-4",
+    "name": "INTELLECT-4",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 131072
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "prime-intellect"
+  },
+  "PrimeIntellect/INTELLECT-4-free": {
+    "id": "PrimeIntellect/INTELLECT-4-free",
+    "extends": "PrimeIntellect/INTELLECT-4",
+    "overrides": {
+      "name": "INTELLECT-4 Free"
+    },
+    "creatorId": "prime-intellect"
   },
   "prism-ml/Ternary-Bonsai-2.5-27B-GGUF": {
     "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
@@ -8632,6 +8850,80 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "soket"
+  },
+  "stepaudio-3-chat": {
+    "id": "stepaudio-3-chat",
+    "name": "StepAudio 3 Chat",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "audio-in",
+      "txt-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "stepfun"
+  },
+  "stepaudio-3-realtime": {
+    "id": "stepaudio-3-realtime",
+    "name": "StepAudio 3 Realtime",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "txt-out",
+      "audio-out",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "stepfun"
+  },
+  "stepaudio-3-gen": {
+    "id": "stepaudio-3-gen",
+    "name": "StepAudio 3 Gen",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "stepfun"
+  },
+  "stepaudio-3-music": {
+    "id": "stepaudio-3-music",
+    "name": "StepAudio 3 Music",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-18",
+    "creatorId": "stepfun"
   },
   "stepaudio-3-tts": {
     "id": "stepaudio-3-tts",
@@ -10806,13 +11098,25 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "deepseek-v4-1-flash-economy-261214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4-1-flash-261214"
+        }
+      },
+      {
         "creator": "bytedance",
         "include": [
+          "doubao-seedance-2-6-261215",
           "doubao-seed-audio-1-5-261128",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
+          "doubao-seedance-2-6-261215": "dreamina-seedance-2-6-261215",
           "doubao-seed-audio-1-5-261128": "dola-seed-audio-1-5-261128",
           "doubao-seedream-5-5-261028": "dola-seedream-5-5-261028",
           "doubao-seedance-2-5-flash-261115": "dreamina-seedance-2-5-flash-261115"
@@ -11045,9 +11349,25 @@ var providers = {
       {
         "creator": "fish-audio",
         "include": [
+          "s2.1-pro",
+          "drama-3",
           "s3-pro",
           "transcribe-2-pro",
           "transcribe-stream-2"
+        ]
+      }
+    ]
+  },
+  "general-reasoning": {
+    "id": "general-reasoning",
+    "name": "General Reasoning",
+    "apiUrl": "https://api.gr.inc/v1",
+    "apiDocsUrl": "https://www.gr.inc/releases/relic#api",
+    "models": [
+      {
+        "creator": "general-reasoning",
+        "include": [
+          "relic-y2k-20b-chat"
         ]
       }
     ]
@@ -11068,6 +11388,7 @@ var providers = {
       {
         "creator": "google",
         "include": [
+          "gemini-helium",
           "gemini-4-neon-cyber-permissive",
           "gemini-3.8-live",
           "gemini-nano-banana-3",
@@ -11095,6 +11416,7 @@ var providers = {
         "creator": "google",
         "include": "all",
         "exclude": [
+          "gemini-helium:batch",
           "google/embeddinggemma-biomed",
           "google/embeddinggemma-2",
           "gemini-3-pro-preview",
@@ -11177,6 +11499,23 @@ var providers = {
       }
     ]
   },
+  "inworld": {
+    "id": "inworld",
+    "name": "Inworld Inference",
+    "apiUrl": "https://api.inworld.ai/v1",
+    "apiDocsUrl": "https://docs.inworld.ai/router/responses",
+    "models": [
+      {
+        "creator": "meta",
+        "include": [
+          "meta-models/Muse-Glimmer-1.5-30B"
+        ],
+        "idOverrides": {
+          "meta-models/Muse-Glimmer-1.5-30B": "inworld/models/muse-glimmer-1.5"
+        }
+      }
+    ]
+  },
   "juice": {
     "id": "juice",
     "name": "Juice",
@@ -11233,6 +11572,20 @@ var providers = {
         "creator": "krafton",
         "include": [
           "raon-1-mini"
+        ]
+      }
+    ]
+  },
+  "krea": {
+    "id": "krea",
+    "name": "Krea",
+    "apiUrl": "https://api.krea.ai/generate",
+    "apiDocsUrl": "https://www.krea.ai/app/api/models/image/krea/krea-3/api",
+    "models": [
+      {
+        "creator": "krea",
+        "include": [
+          "image/krea/krea-3"
         ]
       }
     ]
@@ -11457,6 +11810,7 @@ var providers = {
         "creator": "nvidia",
         "include": "all",
         "exclude": [
+          "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
           "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
           "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4",
           "nvidia/nemotron-3.5-decision-8b:free",
@@ -11538,6 +11892,15 @@ var providers = {
     "id": "ollama",
     "name": "Ollama",
     "models": [
+      {
+        "creator": "meta",
+        "include": [
+          "meta-models/Muse-Glimmer-1.5-30B"
+        ],
+        "idOverrides": {
+          "meta-models/Muse-Glimmer-1.5-30B": "muse-glimmer-1.5"
+        }
+      },
       {
         "creator": "nvidia",
         "include": [
@@ -11680,6 +12043,17 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "prime-intellect",
+        "include": [
+          "PrimeIntellect/INTELLECT-4",
+          "PrimeIntellect/INTELLECT-4-free"
+        ],
+        "idOverrides": {
+          "PrimeIntellect/INTELLECT-4": "prime-intellect/intellect-4",
+          "PrimeIntellect/INTELLECT-4-free": "prime-intellect/intellect-4:free"
+        }
+      },
+      {
         "creator": "levanto",
         "include": [
           "levanto/sage2"
@@ -11767,6 +12141,7 @@ var providers = {
       {
         "creator": "openai",
         "include": [
+          "gpt-live-1.2",
           "gpt-6.3-astra",
           "gpt-6.3-astra:batch",
           "gpt-6.2-astra",
@@ -11839,6 +12214,8 @@ var providers = {
       {
         "creator": "google",
         "include": [
+          "gemini-helium",
+          "gemini-helium:batch",
           "gemini-4-neon",
           "gemini-4-neon:batch",
           "gemini-decision-1",
@@ -11895,11 +12272,13 @@ var providers = {
           "muse-spark-1.1",
           "muse-spark-1.2",
           "muse-spark-1.3",
+          "meta-models/Muse-Glimmer-1.5-30B",
           "meta-models/Muse-Glimmer-30B",
           "meta-llama/llama-guard-4-12b"
         ],
         "idPrefix": "meta/",
         "idOverrides": {
+          "meta-models/Muse-Glimmer-1.5-30B": "meta/muse-glimmer-1.5",
           "meta-models/Muse-Glimmer-30B": "meta/muse-glimmer-30b",
           "muse-image-2.0": "meta/muse-image-2",
           "muse-video-2.0": "meta/muse-video-2",
@@ -12227,12 +12606,14 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "doubao-seedance-2-6-261215",
           "doubao-seed-audio-1-5-261128",
           "doubao-seed-tts-3.0",
           "doubao-seedance-2-5-flash-261115",
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
+          "doubao-seedance-2-6-261215": "bytedance/seedance-2.6",
           "doubao-seed-audio-1-5-261128": "bytedance-seed/seed-audio-1-5",
           "doubao-seed-tts-3.0": "bytedance-seed/seed-tts-3-0",
           "doubao-seedream-5-5-261028": "bytedance-seed/seedream-5-5",
@@ -12323,6 +12704,21 @@ var providers = {
           "perplexity/hydra-1-flash",
           "pplx-decider-v1.3",
           "pplx-decider-flash-v1.3"
+        ]
+      }
+    ]
+  },
+  "prime-intellect": {
+    "id": "prime-intellect",
+    "name": "Prime Intellect",
+    "apiUrl": "https://api.pinference.ai/api/v1",
+    "apiDocsUrl": "https://docs.primeintellect.ai/inference",
+    "models": [
+      {
+        "creator": "prime-intellect",
+        "include": [
+          "PrimeIntellect/INTELLECT-4",
+          "PrimeIntellect/INTELLECT-4-free"
         ]
       }
     ]
@@ -12433,6 +12829,52 @@ var providers = {
           "recraftv2",
           "recraftv4_1_flash_v2"
         ]
+      }
+    ]
+  },
+  "runway": {
+    "id": "runway",
+    "name": "Runway Dev",
+    "apiUrl": "https://api.dev.runwayml.com/v1",
+    "apiDocsUrl": "https://docs.dev.runwayml.com/guides/models/",
+    "models": [
+      {
+        "creator": "bytedance",
+        "include": [
+          "doubao-seedance-2-6-261215"
+        ],
+        "idOverrides": {
+          "doubao-seedance-2-6-261215": "seedance2_6"
+        }
+      },
+      {
+        "creator": "alibaba-cloud",
+        "include": [
+          "happywan-prime"
+        ],
+        "idOverrides": {
+          "happywan-prime": "happywan_prime"
+        }
+      },
+      {
+        "creator": "krea",
+        "include": [
+          "image/krea/krea-3"
+        ],
+        "idOverrides": {
+          "image/krea/krea-3": "krea_image_3"
+        }
+      },
+      {
+        "creator": "fish-audio",
+        "include": [
+          "s2.1-pro",
+          "drama-3"
+        ],
+        "idOverrides": {
+          "s2.1-pro": "fish_s2_1_pro",
+          "drama-3": "fish_drama_3"
+        }
       }
     ]
   },
@@ -12723,6 +13165,22 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "bytedance",
+        "include": [
+          "doubao-seedance-2-6-261215"
+        ],
+        "idOverrides": {
+          "doubao-seedance-2-6-261215": "bytedance/seedance-2.6"
+        }
+      },
+      {
+        "creator": "langchain",
+        "include": [
+          "raven-1"
+        ],
+        "idPrefix": "langchain/"
+      },
+      {
         "creator": "mistral",
         "include": [
           "mistral-5-nano",
@@ -12765,6 +13223,7 @@ var providers = {
       {
         "creator": "google",
         "include": [
+          "gemini-helium",
           "gemini-nano-banana-3",
           "gemini-transcribe-1",
           "gemini-transcribe-live-1"
@@ -12895,8 +13354,20 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "deepseek-v4-1-flash-economy-261214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek-v4-1-flash-261214"
+        }
+      },
+      {
         "creator": "bytedance",
         "include": [
+          "doubao-seed-evolving",
+          "doubao-seedance-2-6-261215",
           "doubao-seed-2-2-turbo-261215",
           "coze-2-2-turbo-261215",
           "doubao-seed-audio-1-5-261128",
@@ -12985,6 +13456,24 @@ var providers = {
   }
 };
 var organizations = {
+  "prime-intellect": {
+    "name": "Prime Intellect",
+    "websiteUrl": "https://www.primeintellect.ai",
+    "country": "USA",
+    "founded": 2023
+  },
+  "general-reasoning": {
+    "name": "General Reasoning",
+    "websiteUrl": "https://www.gr.inc",
+    "country": "GBR",
+    "founded": 2025
+  },
+  "krea": {
+    "name": "Krea",
+    "websiteUrl": "https://www.krea.ai",
+    "country": "USA",
+    "founded": 2022
+  },
   "sabi": {
     "name": "Sabi",
     "websiteUrl": "https://www.sabi.com",
