@@ -1,4 +1,7 @@
 //! Gemini Live Interactions. Audio and each speaker's captions progress independently.
+//! The output audio stream opens once and may carry silence between replies,
+//! so a reply starts with the model's caption and ends with it, with the audio
+//! stream or when the interaction goes idle.
 use super::*;
 
 pub(super) const ENDPOINT: &str =
@@ -46,22 +49,14 @@ impl LiveState {
     pub(super) fn duplex_event(&mut self, value: Value) -> Result<()> {
         let kind = value["event_type"].as_str().unwrap_or_default();
         match kind {
-            "output.audio.start" | "output.audio.append" => {
-                if self.phase != ResponsePhase::Active {
-                    self.phase = ResponsePhase::Active;
-                    self.events.push_back(LiveEvent::ResponseStarted);
-                }
-                if kind == "output.audio.append" {
-                    let data = value["data"]
-                        .as_str()
-                        .ok_or_else(|| Error::Protocol("missing Duplex audio".into()))?;
-                    self.audio(data, &value)?;
-                }
+            "output.audio.append" => {
+                let data = value["data"]
+                    .as_str()
+                    .ok_or_else(|| Error::Protocol("missing Duplex audio".into()))?;
+                self.audio(data, &value)?;
             }
-            "output.audio.stop" if self.phase == ResponsePhase::Active => {
-                self.phase = ResponsePhase::Idle;
-                self.events.push_back(LiveEvent::ResponseEnded);
-            }
+            "output.audio.stop" => self.end_response(),
+            "interaction.status_update" if value["status"] == "idle" => self.end_response(),
             "output.transcript.start" | "output.transcript.delta" | "output.transcript.stop" => {
                 let id = value["transcript_id"]
                     .as_str()
@@ -73,6 +68,8 @@ impl LiveState {
                         self.events.push_back(LiveEvent::SpeechStarted {
                             id: Some(id.into()),
                         });
+                    } else {
+                        self.start_response();
                     }
                 } else if let Some(&input) = self.transcripts.get(id) {
                     let final_result = kind == "output.transcript.stop";
@@ -89,6 +86,12 @@ impl LiveState {
                         final_result,
                         text: value["text"].as_str().unwrap_or_default().into(),
                     });
+                    // The reply ends with its last caption, while the audio
+                    // stream goes on carrying silence.
+                    let speaking = self.transcripts.values().any(|&input| !input);
+                    if final_result && !input && !speaking {
+                        self.end_response();
+                    }
                 }
             }
             "function_call" => self.call(
@@ -112,5 +115,19 @@ impl LiveState {
             _ => {}
         }
         Ok(())
+    }
+
+    fn start_response(&mut self) {
+        if self.phase != ResponsePhase::Active {
+            self.phase = ResponsePhase::Active;
+            self.events.push_back(LiveEvent::ResponseStarted);
+        }
+    }
+
+    fn end_response(&mut self) {
+        if self.phase == ResponsePhase::Active {
+            self.phase = ResponsePhase::Idle;
+            self.events.push_back(LiveEvent::ResponseEnded);
+        }
     }
 }
