@@ -1463,6 +1463,7 @@ mod proofs {
     }
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn cumulative_playback_is_bounded_and_monotonic() {
         let duration_ms = kani::any();
         let previous: u64 = kani::any();
