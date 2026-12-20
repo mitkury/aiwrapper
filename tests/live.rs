@@ -482,13 +482,13 @@ async fn duplex_streams_pcm_and_jpeg_with_overlapping_captions() {
         receiver.next_event().await.unwrap(),
         Some(LiveEvent::SpeechStarted { .. })
     ));
+    assert!(
+        matches!(receiver.next_event().await.unwrap(),Some(LiveEvent::Audio{frame,..}) if frame.sample_rate==24000 && frame.samples==[1,-1])
+    );
     assert!(matches!(
         receiver.next_event().await.unwrap(),
         Some(LiveEvent::ResponseStarted)
     ));
-    assert!(
-        matches!(receiver.next_event().await.unwrap(),Some(LiveEvent::Audio{frame,..}) if frame.sample_rate==24000 && frame.samples==[1,-1])
-    );
     for (id, expected, finished) in [
         ("m", "Hello", false),
         ("u", "Hey!", false),
@@ -530,6 +530,56 @@ async fn duplex_streams_pcm_and_jpeg_with_overlapping_captions() {
         json!({"event_type":"input.video.append","mime_type":"image/jpeg","data":"AQI="})
     );
     assert_eq!(sent[3], json!({"event_type":"interaction.cancel"}));
+}
+
+#[tokio::test]
+async fn duplex_replies_end_with_their_caption_while_audio_streams_on() {
+    let reply = |id: &str| {
+        vec![
+            json!({"event_type":"output.transcript.start","transcript_id":id,"source":"model"}),
+            json!({"event_type":"output.transcript.delta","transcript_id":id,"text":"Yes."}),
+            json!({"event_type":"output.audio.append","data":"AQD//w=="}),
+            json!({"event_type":"output.transcript.stop","transcript_id":id}),
+            json!({"event_type":"output.audio.append","data":"AAAAAA=="}),
+        ]
+    };
+    let mut events = vec![
+        json!({"event_type":"interaction.created","interaction_id":"session"}),
+        json!({"event_type":"output.audio.start","stream_id":"s"}),
+        json!({"event_type":"output.audio.append","data":"AAAAAA=="}),
+    ];
+    events.extend(reply("m1"));
+    events.push(json!({"event_type":"interaction.status_update","status":"idle"}));
+    events.extend(reply("m2"));
+    let fixture = SocketFixture::new(events);
+    let mut session = LiveConfig::new(LiveProvider::Google, "models/gemini-live-duplex-1", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let mut kinds = Vec::new();
+    while kinds.len() < 13 {
+        let event = session.receiver.next_event().await.unwrap().unwrap();
+        kinds.push(match event {
+            LiveEvent::ResponseStarted => "started",
+            LiveEvent::ResponseEnded => "ended",
+            LiveEvent::Audio { .. } => "audio",
+            LiveEvent::Transcript {
+                final_result: true, ..
+            } => "caption end",
+            LiveEvent::Transcript { .. } => "caption",
+            _ => continue,
+        });
+    }
+    let reply = [
+        "started",
+        "caption",
+        "audio",
+        "caption end",
+        "ended",
+        "audio",
+    ];
+    assert_eq!(kinds, [&["audio"][..], &reply, &reply].concat());
+    session.sender.close().await.unwrap();
 }
 
 #[cfg(feature = "catalog")]
