@@ -10,9 +10,12 @@ storage, media devices and the connection to the frontend.
 
 ## Choose a dependency
 
-This guide describes `main`. For the tagged crate, see the
-[0.2.1 API reference](https://docs.rs/aiwrapper/0.2.1/aiwrapper/).
-Cascade, `speech_stream` and the simulator examples were added after that tag.
+[Version 0.3](https://docs.rs/aiwrapper/0.3.0/aiwrapper/) adds Cascade,
+streaming transcription, Gemini Live Duplex and timestamped camera input.
+When upgrading from 0.2, update exhaustive matches on `Error` to handle
+`Error::Provider { stage, source }`. Inspect `source` for the underlying failure.
+If you construct `ChatOptions` with every field specified, add `on_request: None`
+or supply a callback to inspect requests.
 
 To use the checkout, initialize `aimodels` as described in the
 [build guide](dev/build.md#rust). For an application beside the `aiwrapper`
@@ -25,7 +28,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
 ```
 
-For the registry release, replace the path line with `aiwrapper = "0.2"`.
+For the registry release, replace the path line with `aiwrapper = "0.3"`.
 The host supplies model IDs and credentials. Only the examples read them from
 the environment. The default [catalog](#model-catalog) supplies model metadata.
 
@@ -271,24 +274,36 @@ async fn example() -> aiwrapper::Result<()> {
 ```
 
 Connections wait for setup acknowledgement and have a bounded setup timeout.
-Clone the sender for a microphone task while another task reads events. Frames
-are mono signed 16-bit little-endian PCM: Gemini input is 16 kHz, OpenAI input
-24 kHz, and output is 24 kHz. The host resamples and owns device playback.
+Both `CascadeConfig::connect` and `LiveConfig::connect` return a `LiveSession`.
+The host can use one media loop across modes. Read `session.sender.input_profile()`
+on each connection, clone the sender for capture and keep polling the receiver.
+The host owns resampling, playback and transport. Gemini takes 16 kHz input
+and OpenAI takes 24 kHz. Both return 24 kHz audio.
+
+| Profile field | Host behavior |
+| --- | --- |
+| `sample_rate` | Send mono signed 16-bit PCM at this rate. Skip microphone setup for `None`. |
+| `continuous_audio` | When true, send zero samples during mute and skip `end_audio`. |
+| `text_input` | Enable typed turns only when true. |
+| `streaming_video` | When true, allow one independent camera upload. Otherwise keep frames ordered with the turn. |
+
+Pass [timestamped frames](native-vision.md#rust-integration) through
+`append_camera_frame` in every mode. To change modes, stop the old capture
+tasks, clear queued playback and close the session. Connect again and read
+the new profile. Each sender clone belongs to its original session.
 
 [Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1)
 uses `BidiGenerateContent`. Pass `gemini-live-duplex-1` to the same constructor
 for [Live Interactions](https://aistudio.google.com/docs/live-api/live-interactions).
 For [Duplex](https://aistudio.google.com/docs/live-api/duplex), feed
-`append_audio` continuously, including zero PCM during mute. Use `append_image`
-for one JPEG per second. Track overlapping captions by transcript ID. Each
-`ResponseEnded` marks an audio stream ending. Duplex accepts JSON tool results
+`append_audio` continuously, including zero PCM during mute. Send at most
+one JPEG per second. Track overlapping captions by transcript ID. Play audio independently of
+caption timing. `ResponseStarted` follows the first model caption and
+`ResponseEnded` follows the last one, audio stop or idle. The stream can
+carry silence across multiple replies. Duplex accepts JSON tool results
 and handles overlap itself. It has no typed turns, `end_audio`, silent tool
 scheduling or Bidi resumption. Call `close` to cancel the interaction.
 
-The public session handles delegate to a private socket backend. Gemini/OpenAI
-protocol state, pending-call transfer during resumption, and receive-task
-cancellation stay inside that backend; `LiveAgent` uses the shared handles.
-`CascadeConfig` also returns these handles for streaming STT → LLM → TTS.
 See the [Rust cascade guide](native-cascade.md) for the browser test path,
 provider setup, playback semantics, and current limits.
 

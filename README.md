@@ -14,7 +14,7 @@ Add these dependencies to `Cargo.toml`. The crate requires Rust 1.88 or later.
 
 ```toml
 [dependencies]
-aiwrapper = "0.2"
+aiwrapper = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
