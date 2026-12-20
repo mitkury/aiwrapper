@@ -1,4 +1,4 @@
-import { models } from '../../../src/aimodels/index.js';
+import { models } from '../../catalog/index.js';
 import { describe, expect, it } from 'vitest';
 import {
 	getModelIdForProvider,

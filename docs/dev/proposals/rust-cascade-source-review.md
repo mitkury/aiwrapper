@@ -154,14 +154,11 @@ The repository is dual licensed under
 [MIT](https://github.com/gradium-ai/gradbot/blob/5db5cc8823800c12e07baf10917164554489fc91/LICENSE-MIT)
 or [Apache-2.0](https://github.com/gradium-ai/gradbot/blob/5db5cc8823800c12e07baf10917164554489fc91/LICENSE-APACHE).
 
-## Changes to the proposal
+## Regression scenarios
 
-Add explicit turn ownership, capability-based pause support, bounded pending
-transcription/playback states, and control delivery that audio cannot starve.
-Later speculation needs a deadline, memory cap, and complete request identity.
-Add the upstream race and teardown scenarios to the test plan.
-
-Use LiveKit as the main playback/interruption reference, Pipecat as the main
-turn/speculation reference, and Gradbot as a smaller Rust concurrency reference.
-Keep the first deliverable a Rust-backed browser session with measured behavior.
-No source was copied into the runtime and no framework dependency was added.
+Use LiveKit’s playback tests to check late acknowledgements and interruption
+during synthesis. Use Pipecat’s turn tests to exercise revised transcripts
+and cancellation of provisional work. Use Gradbot’s concurrency cases to check
+whether a full audio queue can stall Stop or disconnect. Compare each case
+with [Cascade’s playback contract](../../native-cascade.md#playback-and-interruptions)
+before adopting framework-specific behavior.

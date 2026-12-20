@@ -1,109 +1,75 @@
 # AIWrapper playground
 
-The playground runs AI inference, speech providers, live sessions, and tools in
-Rust. TypeScript supplies browser UI/media, preferences, and a development bridge
-that launches native processes. There is no TypeScript inference fallback.
-The existing TypeScript library remains in the repository for now.
+Use the browser to test chat, speech and voice agents against the Rust examples.
+SvelteKit handles local HTTP routes and starts the Rust processes. The [browser SDK](../client/README.md)
+handles transport and media on Cascade, Simulator and Live voice.
 
-## Run
+## Run locally
 
-Install Node.js 20+ and Rust, then from the repository root:
+Install Rust 1.88+ and Node.js 22.12+ (the pinned Vite version also accepts
+Node 20.19+ on the 20.x line). From the repository root, follow the
+[playground setup](../README.md#run-the-playground). The dev command builds
+the Rust examples before starting Vite. Keep this development server on loopback.
 
-```sh
-npm ci
-npm ci --prefix playground
-npm run sandbox:native
-```
-
-`npm --prefix playground run dev` uses the same Rust backend. Its `predev` step
-builds the native examples. Put credentials in the root `.env`; they remain on
-the server. Open the URL printed by Vite. Editing source or `.env` may reload the
-development app; reconnect sessions after a rebuild.
-
-| Page | Route | Rust capability |
+| Page | Route | What to try |
 | --- | --- | --- |
-| Chat | `/` | Language providers, ChatAgent, local tools, message inspection |
-| Voice | `/speech` | Recorded OpenAI transcription; OpenAI or ElevenLabs synthesis |
-| Cascade | `/cascade` | Deepgram Flux → selected language provider → OpenAI/ElevenLabs speech |
-| Simulator | `/simulator` | Five walkable 3D spaces → Rust frame selection → Cascade |
-| Live voice | `/speech-to-speech` | OpenAI Realtime or Gemini Live through LiveSession/LiveAgent |
+| Chat | `/` | Stream a response, call a local tool and inspect messages |
+| Voice | `/speech` | Transcribe a recording or synthesize text |
+| Cascade | `/cascade` | Combine transcription, a language model and a voice |
+| Simulator | `/simulator` | Move through five rooms and inspect the images sent on each turn |
+| Live voice | `/speech-to-speech` | Use OpenAI Realtime or Gemini Live directly |
 
-`/realtime` redirects to Cascade. The duplicate TypeScript pipeline and its API
-routes are removed. xAI Voice, Azure Voice Live, Nova Sonic, and OpenAI/ElevenLabs
-realtime transcription are not exposed here until native adapters support them.
-The Voice page accepts a voice ID; the old account voice-list endpoint is removed.
+### Without keys
 
-The [visual simulator guide](../docs/native-vision.md) covers movement controls,
-latest-only versus recent frame history, exact request-frame previews, and limits.
-The simulator starts with the microphone on and session settings collapsed.
-**Start session** requests microphone access and begins sampling. The top bar
-shows microphone state, input level and playback status. Conversation stays beside
-the 3D view on desktop. Switch spaces using the thumbnails below the view. Offline
-mode visibly disables the microphone and tests plumbing without recognizing objects.
+In **Cascade** or **Simulator**, open **Session settings**, enable **Offline test**
+and select **Start offline test**. Send `tool: add {"a":2,"b":3}`. Look for the
+result in **Session events** and a short playback tone. A mock model handles
+typed messages. Frame selection and tool execution run in Rust. Microphone
+input and visual recognition require configured providers.
+
+For **Chat**, set `AIWRAPPER_NATIVE_MOCK=1` in the root `.env` and restart
+the playground. This flag affects Chat alone. Leave `AIWRAPPER_COMPRESSION_TOKENS`
+unset when using the interactive mock.
 
 ## Configuration
 
-Chat model precedence is browser selection, server `.env`, then the playground
-default. Chat preferences live in browser storage; model catalog data is used
-only for display/selection. Rust translates provider requests. See
-[provider-config.ts](src/lib/provider-config.ts) for display defaults.
+Copy [`.env.example`](../.env.example) to `.env` at the repository root if
+you have no local file. Add only the keys for the path you want. Restart the
+dev server after editing the file and start a new session. Real requests can
+incur provider charges.
 
-Chat and Cascade share Rust host provider configuration. Both accept keyless
-OpenAI-compatible endpoints and Ollama. `OLLAMA_BASE_URL` takes precedence over
-the `OLLAMA_URL` alias.
+| Path | Server settings |
+| --- | --- |
+| Chat | Selected language provider's key, a running Ollama server, or `OPENAI_COMPATIBLE_BASE_URL` and optional key |
+| Voice | `OPENAI_API_KEY` for recording transcription or OpenAI output. For ElevenLabs output, supply `ELEVENLABS_API_KEY` and a voice ID |
+| Cascade or Simulator with a microphone | `DEEPGRAM_API_KEY` for Flux and a language provider. Choose Aura to reuse the Deepgram key, or configure OpenAI or ElevenLabs output |
+| Cascade or Simulator with typed input | Turn the mic off and disable **Offline test**. Configure language and speech output only |
+| Live voice | `OPENAI_API_KEY` for OpenAI or `GOOGLE_API_KEY` for Gemini. Open `/speech-to-speech?input=room` to send the simulator view to Gemini |
 
-- Chat: the selected provider's API key; Ollama and a configured compatible
-  endpoint can operate without a key.
-- Voice: `OPENAI_API_KEY` for recorded transcription and OpenAI output;
-  `ELEVENLABS_API_KEY` and a voice ID for ElevenLabs output.
-- Cascade: `DEEPGRAM_API_KEY`, a language provider key, and a speech-output key.
-  Its explicit offline mode uses typed input, mock replies, real local tools,
-  and a short playback tone.
-- Live voice: `OPENAI_API_KEY` or `GOOGLE_API_KEY`. The respective model/voice
-  overrides are `OPENAI_SPEECH_TO_SPEECH_MODEL` / `OPENAI_SPEECH_TO_SPEECH_VOICE`
-  and `GEMINI_LIVE_MODEL` / `GEMINI_LIVE_VOICE`.
+For example, set `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` and open
+`/simulator?tts=deepgram`. Click **Start session**, allow microphone access,
+and ask “What’s in front of me?” Select **Inspect request** to see which
+views the agent received. See [Cascade settings](../docs/native-cascade.md)
+and [simulator controls](../docs/native-vision.md).
 
-The live page resamples input to the Rust session's rate: 24 kHz for OpenAI,
-16 kHz for Gemini. Gemini supports the optional camera. Speak to interrupt
-Gemini; its Stop playback button only silences browser output. OpenAI supports
-server cancellation and truncation at the browser's played cursor.
+Chat uses the browser's selected model, then server defaults, then
+[the built-in defaults](src/lib/provider-config.ts). Chat preferences persist
+in the browser. Voice session instructions reset on reload. For Ollama,
+`OLLAMA_BASE_URL` takes precedence over `OLLAMA_URL`.
 
-`AIWRAPPER_NATIVE_MOCK=1` enables offline Chat. Send
-`tool: add {"a":2,"b":3}` to exercise Rust tools. This flag does not mock Voice
-or native live providers. `AIWRAPPER_RUNTIME` is no longer used.
+## Playback and inspection
 
-## Transport and diagnostics
+- Cascade and Simulator show [timing and request snapshots](../docs/native-cascade.md#turn-timeline). End a session to keep reviewing it. Starting a new session clears the review.
+- Live voice sends 24 kHz input to OpenAI and 16 kHz to Gemini. Both return 24 kHz PCM. OpenAI supports cancellation and truncation at the played cursor. For Gemini, speak to interrupt. **Stop playback** only silences local audio.
+- Session events can contain transcripts, tool data and images. Review downloads before sharing them. Check the named service and error details when a request fails.
 
-Rust examples communicate through stdin/stdout. Chat and recorded-speech requests
-use one process per request; Cascade and Live voice use a persistent process per
-session. HTTP routes validate input and relay results; they do not call providers.
-This is a development bridge, not a production hosting service or WebRTC server.
+## Development bridge
 
-Cascade and Live voice share capture, playback, microphone health indicators,
-and a retained event list. Select `error` for provider/runtime errors. See the
-[cascade guide](../docs/native-cascade.md) for playback and diagnostic limits.
-Cancelling a request or disconnecting terminates its native process.
+Chat and recorded speech use one Rust process per request. Cascade and Live
+voice keep one process per session. The bridge relays data over stdin/stdout.
+After Rust source changes, restart the dev command to rebuild the examples.
 
-Trusted host settings can override example binaries with
-`AIWRAPPER_NATIVE_BINARY`, `AIWRAPPER_SPEECH_BINARY`, and
-`AIWRAPPER_CASCADE_BINARY`. `AIWRAPPER_LIVE_ENDPOINT` is a host-only WebSocket
-endpoint override for protocol fixtures; leave it unset for normal provider use.
-
-## Validate
-
-```sh
-npm run native:check
-npm run native:test:sandbox
-npm run native:test:cascade
-npm run native:test:media
-npm run check:playground
-```
-
-Media smoke tests run real native processes against local HTTP/WebSocket fixtures.
-They cover transcription, both synthesis providers, both live protocols, tool
-execution, PCM, and provider errors without credentials or remote calls.
-
-Cascade and Simulator mark interrupted replies at the Rust runtime's retained
-text boundary. Expand the generated remainder to compare it with the model's
-next request. ElevenLabs supplies speech timing; providers without alignment
-show an explicitly approximate boundary. See [playback handling](../docs/native-cascade.md#runtime-boundaries).
+A trusted host can override the executables with `AIWRAPPER_NATIVE_BINARY`,
+`AIWRAPPER_SPEECH_BINARY` and `AIWRAPPER_CASCADE_BINARY`. Leave
+`AIWRAPPER_LIVE_ENDPOINT` unset outside local protocol fixtures.
+See [build instructions](../docs/dev/build.md) and [test commands](../docs/dev/testing.md#commands).

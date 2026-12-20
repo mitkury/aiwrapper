@@ -1,39 +1,36 @@
-# Build
+# Build from source
 
-Initialize the pinned [agent guidance](../airul/README.md) when setting up a
-contributor checkout:
+Run commands from the repository root. Contributors can also initialize the
+[shared guidance](../airul/README.md) with `git submodule update --init docs/airul`.
 
-```sh
-git submodule update --init docs/airul
-```
+## Rust
 
-AIWrapper builds an ESM package for Node.js 20+ and modern browsers, plus an
-independent [Rust crate](../native.md). For the TypeScript package, install
-dependencies before the first build:
+Use Rust 1.88 or later. The workspace includes the pinned [AIModels](aimodels.md)
+crate even when the catalog feature is disabled.
 
 ```sh
-npm ci
-npm run build
+git submodule update --init aimodels
+cargo build --locked
+cargo test --locked
+cargo build --locked --examples
 ```
 
-The build compiles AIWrapper into a fresh `dist/` with TypeScript, then copies
-the committed catalog in `src/aimodels/` to `dist/aimodels/`. It needs neither
-the `aimodels/` submodule nor a shell, so it runs the same on Windows. See
-[AIModels](aimodels.md) for regenerating the catalog.
+Embed the [crate](../native.md) directly or run the [playground](../../README.md#run-the-playground).
 
-Only the catalog is bundled; AIWrapper uses TypeScript compilation without
-import rewriting. Keep explicit `.js` extensions in relative source imports.
+## Browser SDK
 
-Public runtime code uses standard web APIs. Avoid Node-only imports and
-unguarded Node globals. `npm run check:playground` checks browser compatibility
-by building the playground against local source.
+Use Node.js 22.12+ for the JavaScript tooling. The SDK builds independently
+of Cargo, the playground and the catalog.
 
-`npm run check` builds, runs unit tests, and installs a packed tarball into a
-clean temporary consumer to verify runtime imports and TypeScript declarations.
-It needs npm registry access for dependencies. The published package contains
-`dist/`, `LICENSE`, and npm's standard package files.
+```sh
+npm --prefix client ci
+npm --prefix client run check
+```
 
-For the native library, initialize the catalog with
-`git submodule update --init aimodels`, then use `cargo build --locked -p aiwrapper` and
-`npm run native:check`. The docs submodule is development guidance; neither the
-npm build nor the Rust build reads it.
+The check compiles `client/src/` to ESM and declarations, tests the source
+and installs the tarball in a temporary app offline.
+
+## Playground
+
+Run `npm --prefix playground ci`. The playground imports the SDK source
+and has its own lockfile. See [test commands](testing.md) for CI checks.

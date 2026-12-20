@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { LangMessage, LangMessages } from '../../../../src/lang/messages.js';
 	import ChatInput from './ChatInput.svelte';
 	import ChatMessages from './ChatMessages.svelte';
 	import ChatMessagesJson from './ChatMessagesJson.svelte';
@@ -12,8 +11,7 @@
 		clearStoredMessages,
 		ensurePersistentStorage,
 		loadStoredMessages,
-		saveStoredMessages,
-		type StoredMessage
+		saveStoredMessages
 	} from '$lib/storage/messages-store';
 	import {
 		getProviderModel,
@@ -22,7 +20,7 @@
 		type ProviderId
 	} from '$lib/provider-config';
 
-	import { runChat } from '$lib/chat';
+	import { runChat, type ChatMessage } from '$lib/chat';
 
 	let {
 		providers
@@ -31,7 +29,7 @@
 	} = $props();
 
 	let agentIsRunning = $state(false);
-	let messages: LangMessage[] = $state([]);
+	let messages: ChatMessage[] = $state.raw([]);
 	type Mode = 'chat' | 'inspect' | 'json';
 	let mode: Mode = $state('chat');
 	let error: Error | unknown | undefined = $state(undefined);
@@ -45,13 +43,7 @@
 		{ id: 'json', label: 'JSON' }
 	];
 
-	const waitForResponse = $derived.by(() => {
-		if (messages.length === 0) return false;
-
-		// We assume that we need to wait for a response either if the last message
-		// belongs to the user or if the agent is running
-		return agentIsRunning || messages[messages.length - 1].role === 'user';
-	});
+	const waitForResponse = $derived(agentIsRunning || messages.at(-1)?.role === 'user');
 
 	let tryAgain = $state(false);
 
@@ -77,7 +69,7 @@
 
 	async function handleSubmit(message: string) {
 		if (agentIsRunning || !providerReady) return;
-		messages = [...messages, new LangMessage('user', message)];
+		messages = [...messages, { role: 'user', items: [{ type: 'text', text: message }] }];
 		await generateResponse();
 	}
 
@@ -95,7 +87,7 @@
 				messages,
 				(event) => {
 					if (abortController === controller && Array.isArray(event.messages))
-						messages = Array.from(new LangMessages(event.messages));
+						messages = event.messages;
 				},
 				controller.signal
 			);
@@ -106,7 +98,7 @@
 				abortController = null;
 				agentIsRunning = false;
 				tryAgain = messages.at(-1)?.role === 'user' || Boolean(error);
-				await persistMessages();
+				await saveStoredMessages(messages);
 			}
 		}
 	}
@@ -146,52 +138,12 @@
 		mode = nextMode;
 	}
 
-	function cloneValue<T>(value: T): T {
-		if (value === undefined || value === null) {
-			return value;
-		}
-
-		const cloner = (globalThis as typeof globalThis & { structuredClone?: typeof structuredClone })
-			.structuredClone;
-		if (typeof cloner === 'function') {
-			try {
-				return cloner(value);
-			} catch (error) {
-				console.warn('Structured clone failed, falling back to JSON clone', error);
-			}
-		}
-
-		return JSON.parse(JSON.stringify(value)) as T;
-	}
-
-	async function persistMessages() {
-		const storedMessages = messages.map((message): StoredMessage => ({
-			role: message.role,
-			items: cloneValue(message.items),
-			meta: message.meta ? cloneValue(message.meta) : undefined
-		}));
-
-		const success = await saveStoredMessages(storedMessages);
-		if (!success) {
-			console.warn('Messages were not saved to IndexedDB');
-		}
-	}
-
-	async function hydrateMessagesFromStorage() {
-		const storedMessages = await loadStoredMessages();
-		if (!storedMessages || storedMessages.length === 0) {
-			return;
-		}
-
-		messages = Array.from(new LangMessages(storedMessages));
-	}
-
 	async function initializeStorage() {
 		await ensurePersistentStorage();
-		await hydrateMessagesFromStorage();
-
-		if (!agentIsRunning && waitForResponse) {
-			tryAgain = true;
+		const saved = await loadStoredMessages();
+		if (!messages.length && saved?.length) {
+			messages = saved;
+			tryAgain = messages.at(-1)?.role === 'user';
 		}
 	}
 </script>

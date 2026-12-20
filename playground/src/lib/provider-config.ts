@@ -1,4 +1,4 @@
-import { models, type Model } from '../../../src/aimodels/index.js';
+import { models, type Model } from '../../catalog/index.js';
 
 export type ProviderId =
 	| 'openai'

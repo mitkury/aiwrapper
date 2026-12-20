@@ -50,7 +50,7 @@ export function nativeProcess(
 					if ((controller.desiredSize ?? 0) <= 0) child.stdout.pause();
 				}
 			});
-			child.on('error', () => close('Native runtime could not start. Run npm run native:build.'));
+			child.on('error', () => close('Native runtime could not start. Run cargo build --examples.'));
 			child.on('close', (code) =>
 				close(code === 0 ? undefined : 'Native runtime exited unsuccessfully.')
 			);

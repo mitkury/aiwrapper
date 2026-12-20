@@ -1,36 +1,28 @@
-# How to publish
+# Publishing
 
-Follow these steps in order:
-
-Before tagging, confirm the `aiwrapper` package on npm has a GitHub Actions
-trusted publisher for `mitkury/aiwrapper`, workflow file `publish.yml`, with
-`npm publish` allowed. The workflow uses short-lived OIDC credentials and does
-not use an `NPM_TOKEN` secret. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
-
-1. Check the package: `npm run check`
-2. Commit changes with the right prefix
-3. Push changes: `git push`
-4. Create the patch release: `npm version patch`
-5. Push the release commit and tag: `git push --follow-tags`
-6. Let `.github/workflows/publish.yml` publish the tag to npm
-
-Use `npm publish` directly only as a manual recovery path.
-
-Automated catalog updates create a patch version and dispatch `publish.yml`
-explicitly at its tag. See [dependency updates](../dependency-updates.md) for
-triggers, permissions, and recovery.
+The crate and browser SDK release independently. Catalog updates publish neither.
 
 ## Rust crate
 
-The `native/` crate is published to crates.io by hand, separately from npm and
-with its own version. A release needs `cargo login` with a token that can
-publish `aiwrapper`.
+Run the [Rust checks](../testing.md), set the version in `Cargo.toml` and
+commit the change. For 0.x use a patch for fixes and additions and a minor
+for breaking changes. Check the [catalog dependency](../aimodels.md) first.
 
-1. Check the crate: `npm run native:check`
-2. Set `version` in `native/Cargo.toml` (0.x: patch for fixes and additions,
-   minor for breaking changes) and commit it with a `ci:` prefix
-3. Check the package: `cargo publish -p aiwrapper --dry-run`
-4. Publish: `cargo publish -p aiwrapper`
-5. Tag the commit `native-v<version>` and push the tag
+```sh
+cargo publish -p aiwrapper --dry-run
+cargo publish -p aiwrapper
+```
 
-A published version cannot be replaced. Use `cargo yank` to withdraw one.
+Use credentials authorized for the crate. Tag the release `native-v<version>`.
+A published crate version cannot be replaced.
+
+## Browser SDK
+
+Confirm [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for
+`mitkury/aiwrapper`, workflow `publish.yml`. The workflow uses OIDC.
+
+Set the release version in `client/package.json` and its lockfile. Run
+`npm --prefix client run check` and commit the verified changes. Push the
+release commit and matching `v<version>` tag to trigger the npm workflow.
+The first client-only release is a major version because it removes provider
+exports.

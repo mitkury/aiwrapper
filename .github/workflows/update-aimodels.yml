@@ -23,7 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,7 +34,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            package-lock.json
             playground/package-lock.json
             aimodels/js/package-lock.json
       - name: Advance the catalog
@@ -46,18 +44,15 @@ jobs:
         run: node scripts/update-aimodels.mjs "$CATALOG_REF"
       - name: Install dependencies
         if: steps.catalog.outputs.changed == 'true'
-        run: |
-          npm ci
-          npm ci --prefix playground
-      - name: Prepare patch version and verify
+        run: npm --prefix playground ci
+      - name: Verify the catalog
         if: steps.catalog.outputs.changed == 'true'
         run: |
-          npm version patch --no-git-tag-version
-          npm run aimodels:build
+          node scripts/build-aimodels.mjs
           cargo test -p aiwrapper --test catalog
-          npm run check
-          npm run check:playground
-      - name: Commit and tag the verified patch
+          npm --prefix playground run check
+          npm --prefix playground run build
+      - name: Commit the verified catalog
         if: steps.catalog.outputs.changed == 'true'
         env:
           CATALOG_REVISION: ${{ steps.catalog.outputs.revision }}
@@ -65,28 +60,6 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add aimodels src/aimodels Cargo.lock package.json package-lock.json
+          git add aimodels playground/catalog Cargo.lock
           git commit -m "deps: update catalog to $CATALOG_REVISION"
-          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")
-          git tag -a "v$VERSION" -m "Release v$VERSION"
-          # Fail without publishing either ref if main advanced while checks ran.
-          git push --atomic origin "HEAD:refs/heads/$DEFAULT_BRANCH" "refs/tags/v$VERSION"
-      - name: Request publication of the current release
-        # Also recover a previous successful push whose publish dispatch failed.
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")
-          TAG="v$VERSION"
-          if [ "$(git rev-parse "$TAG^{commit}" 2>/dev/null || true)" != "$(git rev-parse HEAD)" ]; then
-            exit 0
-          fi
-          if npm view "aiwrapper@$VERSION" version --registry=https://registry.npmjs.org > published-version.txt 2> registry-error.txt; then
-            exit 0
-          fi
-          if ! grep -q 'E404' registry-error.txt; then
-            cat registry-error.txt >&2
-            exit 1
-          fi
-          # GITHUB_TOKEN tag pushes do not trigger push workflows. Dispatch explicitly.
-          gh workflow run publish.yml --ref "$TAG"
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"

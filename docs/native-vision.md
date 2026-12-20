@@ -7,7 +7,7 @@ frame-selection backend.
 
 ## Explore the simulator
 
-Run `npm run sandbox:native` and open `/simulator` in the playground. You can
+[Start the playground](../README.md#run-the-playground) and open `/simulator`. You can
 also choose **3D simulator** in the Cascade toolbar before starting a session.
 
 Choose a thumbnail to enter a space. Switching resets the viewpoint and keeps
@@ -58,9 +58,9 @@ miss a brief view; the inspector makes that failure visible.
 **Offline test** runs real Rust selection and tools with mock language output and
 a short tone. It does not recognize objects. Use a configured vision model for
 actual visual understanding. `tool: add {"a":2,"b":3}` also works with frames.
-When `DEEPGRAM_API_KEY` is missing, Cascade starts in typed offline mode. To
-speak in the same room using `GOOGLE_API_KEY`, select **Talk in this room with
-Gemini Live**, then **Start session** and allow microphone access. Gemini handles
+When `DEEPGRAM_API_KEY` is missing, Cascade starts in typed offline mode.
+With `GOOGLE_API_KEY`, open `/speech-to-speech?input=room`, start a Gemini
+Live session and allow microphone access. Gemini handles
 voice and room images on its live connection. For the Cascade pipeline, configure
 Deepgram for transcription and choose Deepgram Aura, OpenAI or ElevenLabs for speech output.
 Open `/simulator?tts=deepgram` to select Flux input and Aura output with the same key.
@@ -99,7 +99,7 @@ turn, within the retention window:
 | Five minutes, 300 frames, 32 MiB encoded image data | Evict oldest buffered frames when any limit is reached |
 | 2 MiB encoded data per image | Reject oversized input |
 | Up to 12 selected images, 4 MiB encoded image data per request | Prefer newer selected frames when the byte budget is exhausted |
-| 8 inspected requests, 16 MiB image data in the browser | Remove oldest inspected requests and display a removed-request count |
+| 8 inspected requests, 16 MiB shared across text, images, tools and provider bodies | Remove oldest inspected requests and display a removed-request count |
 
 These budgets are starting points for experiments, not measured optima. Large
 images can shorten temporal coverage. The inspector distinguishes candidates
@@ -122,17 +122,25 @@ multiple JPEG attachments do not have the same accounting as a video-file API.
 ## Rust integration
 
 ```rust,no_run
-use aiwrapper::live::{CameraContext, CameraFrame, LiveImage};
+use aiwrapper::live::{CameraFrame, LiveImage};
 
-// Given a CascadeConfig and JPEG data supplied by your host:
-config.camera_context = CameraContext::Recent;
-let session = config.connect()?;
-session.sender.append_camera_frame(&CameraFrame {
-    id: 1,
-    captured_at_ms: 1_000,
-    image: LiveImage { data: jpeg_base64, mime_type: "image/jpeg".into() },
-}).await?;
+async fn send_view(
+    sender: &aiwrapper::live::LiveSender,
+    id: u64,
+    captured_at_ms: u64,
+    jpeg_base64: String,
+) -> aiwrapper::Result<()> {
+    let frame = CameraFrame {
+        id,
+        captured_at_ms,
+        image: LiveImage { data: jpeg_base64, mime_type: "image/jpeg".into() },
+    };
+    sender.append_camera_frame(&frame).await
+}
 ```
+
+Set `config.camera_context = aiwrapper::live::CameraContext::Recent` before `config.connect()`,
+then pass `&session.sender` to `send_view` for each capture.
 
 IDs must strictly increase. Capture timestamps must be nondecreasing and come
 from one host session clock; use a new session if that clock resets. Legacy
@@ -148,35 +156,16 @@ selection metadata when `config.capture_requests` is enabled.
 projection with images. This is not the provider's final wire encoding. Frame
 metadata is stored under the reserved `Message.meta.cascadeCamera` key.
 
-## Research and validation
+## Check a missed observation
 
-Reviewed November 17, 2026:
+1. Select **Inspect request** under the question. Check the times and contents
+   of the selected images. A brief view can fall between captures.
+2. Compare candidate, omission and eviction counts. A captured image can age out
+   or miss the selection budget. Reusing the latest image has its own marker.
+3. Open [Provider JSON](native-cascade.md#turn-timeline) for a real provider
+   request. Find the timestamp caption, image and user text in order. If the
+   image contains the detail and the answer misses it, compare a different
+   model with the same view and prompt.
 
-- [OpenAI's video example](https://developers.openai.com/cookbook/examples/gpt_with_vision_for_video_understanding)
-  demonstrates sampled images in a single request. It does not prescribe an
-  optimal sampling budget for conversational agents.
-- [Gemini Live](https://aistudio.google.com/docs/live-api/capabilities#send-video)
-  accepts individual JPEG/PNG frames at up to one FPS; its
-  [protocol](https://ai.google.dev/api/live#BidiGenerateContentRealtimeInput)
-  processes input incrementally before a turn ends. Cascade batches images at
-  turn commit; this does not reproduce Google's undisclosed model internals.
-- [Gemini video understanding](https://ai.google.dev/gemini-api/docs/video-understanding)
-  documents static one-FPS sampling and the risk of missing rapid action.
-- [SVMemAgent](https://arxiv.org/abs/2609.18540) explores learned online frame
-  replacement. That is a useful future comparison, not a dependency of this
-  deterministic baseline.
-
-Separate images keep individual frame references and detail. Contact sheets can
-reduce small-text readability and do not guarantee lower costs. Scene-change
-selection, retrieval and provider-managed state remain [future work](dev/proposals/visual-context.md).
-
-Run `npm run native:check`, `npm run native:test:cascade`, and
-`npm run check:playground`. Deterministic tests cover timestamp spacing, short and
-long gaps, age/count/byte limits, invalid input order, latest-frame behavior,
-freezing through tool calls and preserving unrelated images while pruning.
-
-Local Chrome checks exercised movement/reset, distinct rendered captures, exact
-request previews, disconnect retention, reconnect and switching selection modes.
-A real Anthropic/ElevenLabs smoke test on November 17, 2026 identified the blue
-vase and golden cube in earlier frames after the view turned away. This proves
-one end-to-end path, not comparative accuracy or long-term recall quality.
+See [visual context experiments](dev/proposals/visual-context.md) for proposed
+comparisons and [testing](dev/testing.md) for deterministic checks.

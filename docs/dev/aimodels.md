@@ -1,54 +1,26 @@
-# Working with the AIModels catalog
+# AIModels catalog
 
-`aimodels/` pins a commit of [mitkury/aimodels](https://github.com/mitkury/aimodels)
-as a Git submodule. `src/aimodels/` is its built runtime, declarations, and
-license, generated from the pinned commit and committed. The npm package uses that copy. CI checks it against a fresh build.
-
-Rust source builds use the `aimodels/rust` crate from the same submodule.
-Initialize it with `git submodule update --init aimodels` before running Cargo.
-For a crates.io release, first publish the corresponding AIModels catalog and
-set the minimum `aimodels` version in `native/Cargo.toml` to that release.
-Cargo uses the registry dependency when packaging AIWrapper.
-
-Import `models` and `Model` from `aiwrapper` to share the providers' catalog
-instance. A separately installed `aimodels` has its own instance and classes.
-
-## Checkout and edit
-
-Initialize with `git submodule update --init --recursive`. `npm run
-aimodels:build` installs the submodule's locked dependencies on first use and
-when its lockfile changes, validates data, runs its tests, and regenerates
-`src/aimodels/`.
-
-Read `aimodels/AGENTS.md` before editing canonical records in `aimodels/data/`
-or runtime code in `aimodels/js/src/`. Create a branch inside a detached
-submodule before editing. Then run:
-
-```sh
-npm run aimodels:build
-npm run check
-npm run check:playground
-```
-
-Never edit the generated copy by hand. Push catalog changes upstream first,
-then commit the submodule pointer and the regenerated copy together. Publish
-only pointers that other checkouts can fetch.
+The [AIModels](https://github.com/mitkury/aimodels) submodule pins the catalog.
+Cargo uses `aimodels/rust`. The playground model picker uses a generated copy
+of the catalog in `playground/catalog/`. The browser SDK ships neither.
 
 ## Update
 
 ```sh
-npm run aimodels:status
-npm run aimodels:update
-npm run aimodels:build
-npm run check
+git submodule update --init aimodels
+node scripts/update-aimodels.mjs
+node scripts/build-aimodels.mjs
+cargo test --test catalog
+npm --prefix playground ci
+npm --prefix playground run check
+npm --prefix playground run build
 ```
 
-The updater fetches upstream `main` and advances only for catalog, runtime,
-build-input, or license changes. It preserves local edits, refuses diverged
-history, and skips repeated or older revisions. Select an exact commit or
-stable tag with `npm run aimodels:update -- <ref>`.
+The updater accepts an optional stable tag or full commit on upstream `main`.
+The build installs locked catalog dependencies, runs upstream checks and
+replaces the generated copy. Commit the pin, generated files and any Cargo
+lockfile change together. See [automation](dependency-updates.md#catalog-automation).
 
-After pulling AIWrapper, inspect local submodule changes with
-`npm run aimodels:status`, then run `git submodule update --init --recursive`
-to use its recorded revision. See [dependency updates](dependency-updates.md)
-for automatic patch releases.
+Read `aimodels/AGENTS.md` before editing upstream data or code. Push upstream
+changes before committing the pin. For crates.io, publish the corresponding
+AIModels release and update the minimum version in the root `Cargo.toml`.

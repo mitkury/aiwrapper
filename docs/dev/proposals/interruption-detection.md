@@ -1,10 +1,8 @@
 # Pluggable interruption detection
 
-Status: proposed; no standalone detector API is implemented.
-
-STT adapters already expose speech-activity events, and `RealtimeAgent` can
-interrupt on user speech. This proposal concerns a replaceable detector that
-applications can use independently of those providers.
+The playground already tests [adaptive interruptions](../../native-cascade.md#adaptive-interruptions)
+with English Flux and an optional ONNX model. A standalone detector
+would let applications replace detection independently of transcription.
 
 ## Boundary
 
@@ -32,4 +30,4 @@ Use deterministic PCM fixtures for speech/noise/silence, sample offsets, format
 changes, reset, abort, and close. Application tests must cover false interruption,
 echo, shared cancellation, and history against the playback cursor.
 
-See [speech contracts](../../speech.md) and [realtime agents](../../realtime-agent.md).
+See [speech clients](../../native.md#speech-clients) and [live voice](../../native.md#live-voice-and-speech).

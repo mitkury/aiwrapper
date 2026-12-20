@@ -4,11 +4,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { fileURLToPath } from 'node:url';
 import { npm } from './npm.mjs';
 
-// Regenerates the committed src/aimodels/ from the aimodels submodule. Only
-// catalog edits and updates need this; the package build uses the committed copy.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const catalog = `${root}aimodels/js`;
-const generated = `${root}src/aimodels`;
+const generated = `${root}playground/catalog`;
 
 function run(command, args, options) {
   const result = spawnSync(command, args, options);

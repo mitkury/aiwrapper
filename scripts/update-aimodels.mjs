@@ -11,10 +11,13 @@ export function catalogRef(input = 'main') {
   throw new Error('Catalog ref must be main, a stable version such as v0.7.0, or a full commit SHA');
 }
 
+/** @param {string} root */
 export function updateCatalog(root, input = 'main') {
   const ref = catalogRef(input);
   const cwd = resolve(root, 'aimodels');
+  /** @param {...string} args */
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  /** @param {string} before @param {string} after */
   const ancestor = (before, after) => {
     const result = spawnSync('git', ['merge-base', '--is-ancestor', before, after], { cwd });
     if (result.error) throw result.error;

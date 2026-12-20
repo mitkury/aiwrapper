@@ -1,87 +1,77 @@
 # AIWrapper
 
-A small, npm-first AI wrapper for JavaScript and TypeScript. One message and
-tool-calling API across language providers, with separate interfaces for native
-live models, speech, and agents.
+Build text and voice agents in Rust. Connect a browser with the
+[JavaScript and TypeScript client](client/README.md) for streaming transcripts,
+microphone input, camera and screen sharing, playback and interruptions.
 
-```sh
-npm install aiwrapper
-```
-
-Requires Node.js 20+ or a modern browser. The package is ESM; browser requests
-also depend on provider CORS support. Keep long-lived API keys on your server.
-The API is evolving and may change between releases.
-
-The first [native Rust library](docs/native.md) supports backend embedding,
-streaming inference, tool agents, optional context compression and live voice.
-Run `npm run sandbox:native` to use it from the browser chat playground.
+- [Embed the Rust crate](#generate-text) · [Provider coverage](docs/native.md#compatibility-and-remaining-work)
+- [Connect the browser SDK](client/README.md) · [Cascade voice sessions](docs/native-cascade.md)
+- [Explore the simulator](docs/native-vision.md) · [Inspect requests and timing](docs/native-cascade.md#turn-timeline)
 
 ## Generate text
 
-```ts
-import { Lang } from "aiwrapper";
+Add these dependencies to `Cargo.toml`. The crate requires Rust 1.88 or later.
 
-const lang = Lang.openai({ apiKey: process.env.OPENAI_API_KEY! });
-const result = await lang.ask("Explain closures in one sentence.");
-console.log(result.answer);
-
-result.addUserMessage("Show a JavaScript example.");
-const followUp = await lang.chat(result);
-console.log(followUp.answer);
+```toml
+[dependencies]
+aiwrapper = "0.2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-See [language providers](docs/language-provider.md) for provider selection,
-streaming, structured output, images, custom endpoints, and AWS Bedrock.
+Set `OPENAI_API_KEY` in the environment. Save this as `src/main.rs` and run
+`cargo run` to print one model response.
 
-## Run an agent with tools
+```rust,no_run
+use aiwrapper::{ChatOptions, Lang, Provider, ProviderConfig};
 
-```ts
-import { ChatAgent, Lang, LangMessage } from "aiwrapper";
-
-const agent = new ChatAgent(
-  Lang.openai({ apiKey: process.env.OPENAI_API_KEY! }),
-  { tools: [{
-    name: "get_time",
-    description: "Get the current UTC time",
-    parameters: { type: "object", properties: {} },
-    handler: () => ({ now: new Date().toISOString() }),
-  }] },
-);
-
-const result = await agent.run([new LangMessage("user", "What time is it?")]);
-console.log(result.answer);
+#[tokio::main]
+async fn main() -> aiwrapper::Result<()> {
+    let key = std::env::var("OPENAI_API_KEY").expect("Set OPENAI_API_KEY");
+    let config = ProviderConfig::new(Provider::Openai, "gpt-4.1-mini").with_api_key(key);
+    let lang = Lang::new(config)?;
+    let result = lang.ask("What does a Rust borrow do?", &ChatOptions::default()).await?;
+    println!("{}", result.answer());
+    Ok(())
+}
 ```
 
-`ChatAgent` keeps history and handles the model/tool loop. See
-[agents and tools](docs/agent.md) for cancellation, events, and tool results.
+The application selects the model. The default `catalog` feature embeds
+[AIModels](https://github.com/mitkury/aimodels) for output limits and reasoning
+options. Query it with `aiwrapper::models()`.
 
-## Connect to a live model
+## Run the playground
 
-```ts
-import { LiveLang } from "aiwrapper";
+Install Rust 1.88+ and Node.js 22.12+. Run these commands from the repository root.
 
-const session = await LiveLang.openai({
-  apiKey: process.env.OPENAI_API_KEY!,
-}).connect({
-  instructions: "Keep spoken answers brief.",
-  onEvent: event => console.log(event),
-});
-
-// Supply PCM frames from your application's microphone transport.
-await session.appendAudio(microphoneFrame);
-await session.close();
+```sh
+git submodule update --init aimodels
+npm --prefix playground ci
+npm --prefix playground run dev
 ```
 
-See [live sessions](docs/live-sessions.md) for Gemini and other native voice
-providers, [speech](docs/speech.md) for transcription and synthesis, or
-[realtime agents](docs/realtime-agent.md) for an STT → LLM → TTS pipeline.
+Open the URL printed by Vite and choose **Simulator**. For a first run without
+API keys, enable **Offline test** in **Session settings**, start the test and send
+`tool: add {"a":2,"b":3}`. The Rust host runs the tool and plays a tone.
+Select **Inspect request** to see the frames. Check **Session events** for the tool
+result. Offline mode uses a mock model, so it cannot describe the room.
 
-## Try it and contribute
+For a spoken conversation, follow the [provider setup](playground/README.md#configuration).
+[Cascade](docs/native-cascade.md) lets you choose transcription, language and
+speech models separately. **Live voice** connects to OpenAI Realtime or Gemini
+Live. Both paths keep provider credentials on the server.
 
-The [browser playground](playground/README.md) runs chat, recorded speech,
-cascade agents, and OpenAI/Gemini live voice through the Rust backend. Start with the [documentation index](docs/README.md)
-for setup, tests, and development rules.
+## From TypeScript to Rust
 
-Contributors and coding agents use [shared guidance](docs/airul/README.md) with
-[local development rules](docs/dev/rules/README.md). Initialize the docs submodule
-with `git submodule update --init docs/airul` after cloning.
+AIWrapper started as a TypeScript library. Its author moved the runtime to Rust
+because his projects now compile Rust to WebAssembly or run it as native binaries.
+
+The next major npm release contains only the [browser SDK](client/README.md). If you
+use the old provider or agent APIs, pin your existing npm version until you
+move those calls to Rust.
+
+## Documentation and development
+
+- [Documentation index](docs/README.md)
+- [Build from source](docs/dev/build.md) and [run tests](docs/dev/testing.md)
+- [Development rules](docs/dev/rules/README.md) and [agent setup](AGENTS.md)
+- [MIT license](LICENSE)

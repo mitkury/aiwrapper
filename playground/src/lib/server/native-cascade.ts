@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { env } from '$env/dynamic/private';
 import { isProviderId } from '$lib/provider-config';
-import { maxPendingInputs } from '$lib/realtime/session-input';
+import { maxPendingInputs } from '../../../../client/src/session-input.js';
 import { languageConfig } from './language';
-import defaultInstructions from '../../../../native/examples/voice-instructions.json';
+import defaultInstructions from '../../../../examples/voice-instructions.json';
 
 type Session = { child: ChildProcessWithoutNullStreams; stop: () => void };
 const sessions = new Map<string, Session>();
@@ -121,7 +121,7 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 							encoder.encode(
 								JSON.stringify({
 									type: 'error',
-									message: 'Rust cascade host could not start. Run npm run sandbox:native.'
+									message: 'Rust cascade host could not start. Run npm --prefix playground run dev.'
 								}) + '\n'
 							)
 						);

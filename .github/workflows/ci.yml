@@ -7,41 +7,36 @@ on:
       - main
 
 jobs:
-  check:
+  client:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-        with:
-          submodules: recursive
       - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
-      - run: npm ci
-      - name: Committed catalog matches the submodule
-        run: |
-          npm run aimodels:build
-          test -z "$(git status --porcelain -- src/aimodels)" || {
-            git status --short -- src/aimodels
-            echo 'src/aimodels/ is stale; run npm run aimodels:build and commit it' >&2
-            exit 1
-          }
-      - run: npm run check
+          cache-dependency-path: client/package-lock.json
+      - run: npm --prefix client ci
+      - run: npm --prefix client run check
 
   playground:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          submodules: true
       - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: |
-            package-lock.json
             playground/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix playground
-      - run: npm run check:playground
+            aimodels/js/package-lock.json
+      - run: node scripts/build-aimodels.mjs
+      - run: test -z "$(git status --porcelain -- playground/catalog)"
+      - run: npm --prefix playground ci
+      - run: npm --prefix playground run check
+      - run: npm --prefix playground run build
 
   native:
     runs-on: ubuntu-latest
@@ -57,11 +52,11 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo clippy --locked -p aiwrapper --no-default-features --all-targets -- -D warnings
       - run: cargo test --locked -p aiwrapper --no-default-features
+      - run: cargo test --locked --example cascade
       - run: cargo package --locked --workspace
       - uses: actions/setup-node@v6
         with:
-          node-version: '20'
-      - run: npm ci
-      - run: npm run native:test:sandbox
-      - run: npm run native:test:cascade
-      - run: npm run native:test:media
+          node-version: '22'
+      - run: cargo build --locked --examples
+      - run: npm --prefix playground ci
+      - run: npm --prefix playground run test:hosts

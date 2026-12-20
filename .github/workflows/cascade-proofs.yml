@@ -5,8 +5,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/cascade-proofs.yml
-      - native/src/live/cascade.rs
-      - native/Cargo.toml
+      - src/live/cascade.rs
       - Cargo.toml
       - Cargo.lock
       - aimodels
