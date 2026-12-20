@@ -1,10 +1,13 @@
-# Live sessions
+# Live sessions for JavaScript and TypeScript
 
 `LiveLang` connects to native speech-to-speech models. Applications own media
 capture, playback, storage, and reconnect policy. For separate transcription
 and synthesis providers see [speech](speech.md).
 
 ## Connect
+
+Supply an async iterable of PCM frames from the microphone. Keep the stream
+open while listening for replies and end it when the user disconnects.
 
 ```ts
 import { LiveLang } from "aiwrapper";
@@ -20,13 +23,16 @@ const session = await live.connect({
     if (event.type === "error") console.error(event.error);
   },
 });
-await session.appendAudio(microphoneFrame);
-await session.close();
+try {
+  for await (const frame of microphoneFrames) await session.appendAudio(frame);
+} finally {
+  await session.close();
+}
 ```
 
-`microphoneFrame` and `speaker` belong to your application. Match the provider's
-`inputFormat` and play its `outputFormat`; the shared [PCM contract](speech.md#pcm-contract)
-does not resample audio.
+Your application supplies `microphoneFrames` and `speaker`. Capture audio in
+the provider's `inputFormat` and play its `outputFormat`. Resample if needed
+before passing frames through the [PCM interface](speech.md#pcm-contract).
 
 | Factory | Credentials/options | Input → output |
 | --- | --- | --- |
@@ -137,11 +143,10 @@ const session = await live.connect({
 await session.sendToolResults!([{ callId, name: "lookup", result: { found: true } }]);
 ```
 
-A result can carry pictures the model should see as part of it (a map, a photo):
-`images: [{ data, mimeType }]`, base64 JPEG or PNG. Gemini Live puts them inside the
-function response, where the model reads them as that result's own; a frame on the
-video input reads as the camera and is often missed. OpenAI-compatible providers,
-whose function output is text only, follow the output with an image message.
+To attach a map or photo to a manual result, add `images: [{ data, mimeType }]`
+alongside `result`. Use raw base64 and `image/jpeg` or `image/png`. Gemini includes
+the image in the function response. OpenAI follows the function output with
+a separate user image message. Use `appendImage()` for independent camera input.
 
 Manual mode emits `tool-call` without executing it; replayed calls are delivered
 again. The host owns ordering, authorization, result caching, and cancellation
@@ -155,8 +160,8 @@ accept results from earlier connections without receiving another call.
 Automatic Gemini results use `{ result: value }`. Manual result objects are
 preserved; primitives and arrays are wrapped in `{ result: value }`. Manual
 submission emits no `tool-result`, so the host keeps its own execution timeline.
-Image content parts are not supported in live tool results. A host can serialize
-`appendImage()` before its JSON result, but those are separate, non-atomic messages.
+
+### OpenAI playback and interruption
 
 OpenAI inserts silent text/images as conversation items. Completed text requests
 a response, cancelling active generation first. Manual results must match calls

@@ -1,4 +1,4 @@
-# Speech
+# Speech for JavaScript and TypeScript
 
 `SpeechToText` and `TextToSpeech` are available from `aiwrapper` and
 `aiwrapper/speech`. For native speech-to-speech models use

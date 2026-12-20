@@ -1,4 +1,4 @@
-# Realtime agents
+# Realtime agents for JavaScript and TypeScript
 
 `RealtimeAgent` composes streaming STT, a `ChatAgent`, and TTS. Native models
 such as Gemini Live use the separate [LiveLang interface](live-sessions.md).
@@ -26,13 +26,16 @@ agent.subscribe(event => {
   if (event.type === "interrupted") speaker.clear();
 });
 await agent.connect();
-await agent.sendAudio(microphoneFrame);
-agent.setImage({ kind: "blob", blob: latestCameraFrame });
-// Later:
-await agent.close();
+try {
+  agent.setImage({ kind: "blob", blob: latestCameraFrame });
+  for await (const frame of microphoneFrames) await agent.sendAudio(frame);
+} finally {
+  await agent.close();
+}
 ```
 
-The application supplies `speaker`, microphone PCM, and optional camera images.
+Supply `speaker` for playback, `microphoneFrames` as an async iterable of PCM
+frames and `latestCameraFrame` as a Blob. Omit `setImage` for audio alone.
 Choose speech providers with compatible formats or resample at that boundary.
 Pass `signal` to `connect()` to cancel the session. Calling `close()` waits for
 the transcription provider to close and for the current response to settle.
@@ -56,9 +59,7 @@ turns, errors, and latency milestones. Latencies are wall-clock intervals;
 LLM generation and TTS overlap. Audio delivery means queued audio, so durable
 interrupted history still requires the application's actual playback cursor.
 
-## Playground
+## Browser playground
 
-The [playground](../playground/README.md) now uses the [Rust cascade](native-cascade.md)
-at `/cascade`; `/realtime` redirects there. The TypeScript agent documented above
-remains a library API but no longer runs behind the playground. Rust owns
-providers, tools, and conversation state; the browser captures media and plays PCM.
+The [/cascade page](native-cascade.md) runs Rust's `CascadeConfig`. It handles
+segmentation and playback acknowledgements separately from `RealtimeAgent`.

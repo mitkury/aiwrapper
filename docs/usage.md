@@ -1,5 +1,7 @@
 # Usage callbacks
 
+## JavaScript and TypeScript
+
 Set `onUsage` on a provider to receive its usage reports. The same handler can
 collect reports from several instances. There is no global listener or storage.
 
@@ -9,7 +11,7 @@ import { Lang, type UsageEvent } from "aiwrapper";
 const recordUsage = (event: UsageEvent) => {
   console.log(event.provider, event.model, event.usage, event.rawUsage);
 };
-const lang = Lang.openai({ apiKey: "...", onUsage: recordUsage });
+const lang = Lang.openai({ apiKey: process.env.OPENAI_API_KEY!, onUsage: recordUsage });
 await lang.ask("Hello");
 ```
 
@@ -17,28 +19,31 @@ The option is also available on language calls (`ask`/`chat`), live providers an
 connections, speech transcription providers, OpenAI images and ElevenLabs HTTP
 synthesis. A call/connection override replaces its provider's callback.
 
-For Rust, share an `Arc` callback. The library reads no application configuration:
+## Rust
+
+Share one `UsageHandler` across providers using `Arc`.
 
 ```rust,no_run
 use aiwrapper::*;
 use std::sync::Arc;
 
-# async fn example() -> Result<()> {
-let record: UsageHandler = Arc::new(|event| {
-    println!("{} {} {:?}", event.provider, event.model, event.usage);
-});
-let lang = Lang::new(
-    ProviderConfig::new(Provider::Openai, "gpt-4.1-mini")
-        .with_api_key("...")
-        .with_usage_handler(record.clone()),
-)?;
-lang.ask("Hello", &ChatOptions::default()).await?;
-let mut live = live::LiveConfig::new(live::LiveProvider::Google, "live-model", "...");
-live.on_usage = Some(record.clone());
-let speech = speech::Speech::new("...", Provider::Google.base_url())?
-    .with_usage_handler(record);
-# let _ = (live, speech);
-# Ok(()) }
+async fn example(openai_key: String, google_key: String) -> Result<()> {
+    let record: UsageHandler = Arc::new(|event| {
+        println!("{} {} {:?}", event.provider, event.model, event.usage);
+    });
+    let lang = Lang::new(
+        ProviderConfig::new(Provider::Openai, "gpt-4.1-mini")
+            .with_api_key(openai_key)
+            .with_usage_handler(record.clone()),
+    )?;
+    lang.ask("Hello", &ChatOptions::default()).await?;
+    let mut live = live::LiveConfig::new(live::LiveProvider::Google, "gemini-3.8-live", &google_key);
+    live.on_usage = Some(record.clone());
+    let speech = speech::Speech::new(google_key, Provider::Google.base_url())?
+        .with_usage_handler(record);
+    let _ = (live, speech);
+    Ok(())
+}
 ```
 
 ## Event contract

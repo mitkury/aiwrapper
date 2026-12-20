@@ -1,20 +1,8 @@
 # Session debugging: existing tools and useful patterns
 
-Status: research for the proposed inspector; no integration implemented.
-Reviewed: November 17, 2026.
-
-## Recommendation
-
-Build the first inspector in the existing browser playground, with Rust emitting
-correlated events and the browser contributing device and playback observations.
-Borrow LiveKit's synchronized session view and Whisker's selectable event paths
-and shared live/file format. Consider Langfuse as an optional trace destination
-later. A new voice framework or hosted runtime is unnecessary for this milestone.
-
-The reviewed material does not establish a ready-made solution for our whole
-requirement: live I/O, retained review after Stop, exact model requests, camera
-sampling decisions, and browser playback acknowledgements. This is a limit of
-this review, not a claim that no product can support those features.
+The playground now includes a [turn timeline](../../native-cascade.md#turn-timeline)
+and a request inspector. This November 2026 review compares options for sharing
+traces and investigating sessions outside the running playground.
 
 ## What exists
 
@@ -76,51 +64,12 @@ layer. Use the [supported OTel ingestion path](https://langfuse.com/docs/api-and
 not a new integration with the deprecated legacy trace-ingestion API. No Rust
 exporter or media-upload integration was tested in this research.
 
-## Proposed first inspector
+## Evaluate trace export
 
-Keep the acceptance criteria in the [cascade proposal](rust-cascade-agent.md#session-inspector-after-the-first-working-pipeline).
-The following choices make those criteria concrete without expanding the UI:
+Before adopting a hosted debugger, compare it with a recorded local session.
+Include two spoken turns, changing camera input, a skipped frame, a tool result,
+interrupted speech, a missing playback acknowledgement and a manual stop.
 
-1. **One event model for live and review.** Append versioned events with session,
-   turn, request, response, tool, frame, and audio-part identifiers where relevant.
-   Stop closes the session but retains its events. Import/export uses the same
-   representation. Reviewing a session must never re-execute tools or API calls.
-2. **A timeline, event list, and detail pane.** Filter by input/output or stage;
-   clicking an event exposes its payload and linked events. Start with these
-   controls, not a worker graph, evaluation dashboard, or administrative console.
-3. **Exact request snapshots.** Capture the actual projected model input before
-   dispatch: instructions, history, tools, and image references. Keep this apart
-   from later mutated history. Optional provider-wire inspection must redact
-   credentials; truncated or missing content must be visibly labelled.
-4. **An explicit image trail.** Store source/frame IDs, capture and sampling
-   times, dimensions, artifact hashes/previews, replacement/skipping decisions,
-   and the request IDs that included each frame. A thumbnail alone does not
-   explain why a frame was selected. Distinguish camera and tool-result images.
-5. **Separate synthesis from playback.** Track text submitted to TTS, generated
-   audio, delivery, queueing, browser-reported played offsets, cancellation,
-   and unresolved acknowledgements. Keep microphone and assistant recordings
-   separate. A generated recording or provider alignment is not playback proof.
-6. **Honest timing and retention.** Use monotonic times within each process;
-   record clock origins and correlation uncertainty across browser/server.
-   Bound artifact/event storage and show dropped-event or evicted-artifact gaps.
-   Keep payload capture opt-in and make Clear and Export explicit.
-
-The Rust runtime supplies request and orchestration evidence; the host supplies
-capture, transport, and player evidence. Keep telemetry optional and bounded so
-inspection cannot stall the voice path. An OTel adapter can later export stage
-spans and artifact references, while the local event stream retains device-level
-details that general tracing UIs do not automatically understand.
-
-## What to defer and how to validate
-
-Defer adopting a hosted debugger, porting Whisker's worker model, and adding
-multiple observability backends. This loses their existing graphs, sharing, and
-analytics initially, but keeps the first deliverable focused on explaining a
-single local session with the providers already supported.
-
-Before selecting any integration, compare it with one recorded fixture: two
-spoken turns, changing camera input, a skipped frame, a tool result, interrupted
-speech, missing playback acknowledgement, and Stop. Verify that review identifies
-the exact image/model request and unplayed audio, including missing evidence.
-That exercise should decide whether an existing UI saves work; documentation
-and source inspection alone do not establish that it meets these requirements.
+Check that another developer can identify the request, the selected images,
+the unplayed audio and any unknown playback position without rerunning the
+session. Verify the export still works with media and transcripts withheld.

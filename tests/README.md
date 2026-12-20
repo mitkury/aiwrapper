@@ -1,5 +1,7 @@
 # Tests
 
+For setup, see [Build from source](../docs/dev/build.md). Commands run from the repository root.
+
 `npm test` builds the package and runs deterministic unit tests. Live provider
 checks end in `.integration.test.ts` and are excluded from that default suite.
 
@@ -13,10 +15,26 @@ checks end in `.integration.test.ts` and are excluded from that default suite.
 | `npm run test:lang`, `test:tools`, `test:agents`, `test:speech` | Build, then the named suite, including live tests |
 | `npm run test:img-in`, `test:img-out` | Image input or output checks |
 | `npm run check` | Build, unit tests, and a clean package-consumer check |
-| `npm run check:playground` | Playground type check and production build |
-| `npm run native:check` | Rust formatting, Clippy and all deterministic Rust tests |
+| `npm run check:playground` | Svelte diagnostics, Vitest unit tests and production build |
+| `npm run native:check` | Rust formatting, Clippy and workspace tests. Run the Cascade example tests separately |
 | `cargo test --locked -p aiwrapper --test mock --test mock_compression` | Offline replies, tools, streaming, compression and restart scenarios |
 | `npm run native:test:sandbox` | Native example process, loopback HTTP and interactive mock tool loops |
+| `cargo test --locked -p aiwrapper --example cascade` | Adaptive interruptions, listening cues and host errors |
+| `npm run native:test:cascade` | Offline host, tools, PCM, playback acknowledgements and interruption history |
+| `npm run native:test:media` | Rust processes against local speech and live protocol fixtures |
+
+## Rust provider tests
+
+These tests make billable requests. Export `OPENAI_API_KEY` and `GOOGLE_API_KEY`
+for live voice. The language suite also requires `ANTHROPIC_API_KEY`.
+Run only the suite you intend to exercise.
+
+```sh
+cargo test --locked -p aiwrapper --test provider_live -- --ignored
+cargo test --locked -p aiwrapper --test live_provider -- --ignored
+```
+
+## JavaScript provider tests
 
 Integration tests use real, potentially billable calls. Missing credentials
 skip the corresponding tests; invalid or expired credentials cause failures.

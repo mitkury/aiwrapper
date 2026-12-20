@@ -1,4 +1,4 @@
-# Agents and tools
+# Agents and tools for JavaScript and TypeScript
 
 `ChatAgent` keeps conversation history and repeats language-provider calls until
 local tools are resolved and the model answers. Use `Lang` directly when you
@@ -82,11 +82,10 @@ MIME type. Provider support differs:
 - Bedrock supports image tool results as bytes/base64/data URLs.
 - Chat Completions-compatible providers and Ollama reject image tool results.
 
-Native live sessions accept text and JSON-serializable tool results, not image
-content parts or provider-managed built-ins. They execute handlers and continue
-the model automatically. Results are normalized once: `undefined` becomes `{}`,
-`null` remains `null`, and unserializable values become tool errors. Gemini and OpenAI
-support [manual result delivery](live-sessions.md#tool-ownership).
+For speech-to-speech sessions, automatic handlers return JSON-serializable
+values. `undefined` becomes `{}`, `null` stays `null` and serialization failures
+become tool errors. To send an image with a result, use the separate `images`
+field in [manual mode for Gemini or OpenAI](live-sessions.md#tool-ownership).
 
 ## Provider-managed tools
 

@@ -1,4 +1,4 @@
-# Language providers
+# Language providers for JavaScript and TypeScript
 
 `Lang` constructs providers implementing `LanguageProvider`. They share
 `ask(prompt, options?)`, `chat(messages, options?)`, and

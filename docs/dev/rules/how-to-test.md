@@ -8,7 +8,9 @@ Choose checks for the affected code:
 - Rust runtime: `npm run native:check` (formatting, Clippy and deterministic tests).
 - Playground, shared TypeScript exports or browser behavior:
   `npm run check:playground`.
-- Native sandbox or its host adapter: `npm run native:test:sandbox`.
+- Rust Chat host or bridge changes use `npm run native:test:sandbox`.
+- For Cascade host changes, run `cargo test --locked -p aiwrapper --example cascade`
+  and `npm run native:test:cascade`. For voice transports, run `npm run native:test:media`.
 - Documentation only: verify commands, links and submodule references.
 
 Run focused tests while working, then the relevant checks above before committing.

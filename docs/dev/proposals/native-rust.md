@@ -1,14 +1,14 @@
 # Rust backend and thin clients
 
-Status: proposal · updated November 17, 2026. This replaces the earlier feature-by-feature
-porting plan. Current behavior and provider coverage are in the [native guide](../../native.md).
+Move the playground server to Rust and extract a small browser client.
+See the [native guide](../../native.md) for current provider coverage.
 
 ## Where we are
 
 The playground already runs inference, tools, speech and agent sessions in Rust.
 It still needs a Node/SvelteKit server to read configuration, validate requests,
 launch Rust subprocesses and relay streams. Chat also imports message classes
-and types from the old TypeScript runtime, and model selection imports its catalog.
+and types from the TypeScript package, and model selection imports its catalog.
 The separate TypeScript provider/agent library still ships; removing the bridge
 alone would not retire it.
 

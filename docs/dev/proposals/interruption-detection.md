@@ -1,10 +1,9 @@
 # Pluggable interruption detection
 
-Status: proposed; no standalone detector API is implemented.
-
-STT adapters already expose speech-activity events, and `RealtimeAgent` can
-interrupt on user speech. This proposal concerns a replaceable detector that
-applications can use independently of those providers.
+The playground already tests [adaptive interruptions](../../native-cascade.md#adaptive-interruptions)
+with English Flux and an optional ONNX model. JavaScript’s `RealtimeAgent`
+can interrupt on speech activity from a transcriber. A standalone detector
+would let applications replace detection independently of transcription.
 
 ## Boundary
 

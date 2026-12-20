@@ -1,33 +1,33 @@
-# Native Rust runtime
+# Rust runtime
 
-AIWrapper's `native/` crate embeds directly in a Rust application. It provides
-async model calls, tool loops, optional history compression, cascade voice, HTTP speech and
-Gemini/OpenAI live voice. It owns no HTTP listener, database, credentials store,
-WebRTC peer connection or application session registry.
+Embed the `aiwrapper` crate in your application. It handles provider protocols,
+tool execution and conversation state. Your application owns authentication,
+storage, media devices and the connection to the frontend.
 
-Add the crate from crates.io:
+- [First model call](../native/README.md) · [Offline mock](#offline-mock-providers)
+- [Tool loop](#inference-and-tools) · [Compression](#context-compression) · [Usage](usage.md)
+- [Live voice](#live-voice-and-speech) · [Cascade](native-cascade.md#runtime-boundaries) · [Provider coverage](#compatibility-and-remaining-work)
+
+## Choose a dependency
+
+This guide describes `main`. For the tagged crate, see the
+[0.2.1 API reference](https://docs.rs/aiwrapper/0.2.1/aiwrapper/).
+Cascade, `speech_stream` and the simulator examples were added after that tag.
+
+To use the checkout, initialize `aimodels` as described in the
+[build guide](dev/build.md#rust). For an application beside the `aiwrapper`
+checkout, use this dependency in the application's `Cargo.toml`.
 
 ```toml
-aiwrapper = "0.1"
+[dependencies]
+aiwrapper = { path = "../aiwrapper/native" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
 ```
 
-To build against a local checkout, override it in the application's
-`.cargo/config.toml` without changing the dependency:
-
-```toml
-[patch.crates-io]
-aiwrapper = { path = "../aiwrapper/native" }
-```
-
-The crate is versioned separately from the npm package, and its API may change
-between 0.x releases. Model names and credentials are explicit. The library never reads environment variables.
-The default `catalog` feature embeds model metadata that fills in output limits
-and reasoning parameters for known models; see [model catalog](#model-catalog).
-
-Usage callbacks are described in the [usage guide](usage.md); the same optional
-handler works across language, speech and live providers.
+For the registry release, replace the path line with `aiwrapper = "0.2"`.
+The host supplies model IDs and credentials. Only the examples read them from
+the environment. The default [catalog](#model-catalog) supplies model metadata.
 
 ## Inference and tools
 
@@ -36,35 +36,39 @@ use aiwrapper::*;
 use serde_json::json;
 use std::sync::Arc;
 
-# async fn example() -> Result<()> {
-let provider = Arc::new(Lang::new(
-    ProviderConfig::new(Provider::Openai, "gpt-4.1-mini")
-        .with_api_key(std::env::var("OPENAI_API_KEY").expect("API key")),
-)?);
-let mut agent = ChatAgent::new(provider);
-agent.tools.push(Tool::new(
-    "add", "Add two integers",
-    json!({
-        "type": "object",
-        "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
-        "required": ["a", "b"], "additionalProperties": false
-    }),
-    |args, context| async move {
-        // Long-running handlers should observe context.cancellation.
-        let _ = context;
-        Ok(json!(args["a"].as_i64().unwrap() + args["b"].as_i64().unwrap()))
-    },
-));
-let options = ChatOptions::default();
-agent.run(vec![Message::user("Use add to calculate 2 + 3.")], &options, &mut |event| {
-    // Send serializable events to the host's frontend transport if needed.
-    println!("{}", serde_json::to_string(&event).unwrap());
-}).await?;
-println!("{}", agent.conversation.answer());
-# Ok(()) }
+async fn example() -> Result<()> {
+    let provider = Arc::new(Lang::new(
+        ProviderConfig::new(Provider::Openai, "gpt-4.1-mini")
+            .with_api_key(std::env::var("OPENAI_API_KEY").expect("API key")),
+    )?);
+    let mut agent = ChatAgent::new(provider);
+    agent.tools.push(Tool::new(
+        "add", "Add two integers",
+        json!({
+            "type": "object",
+            "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+            "required": ["a", "b"], "additionalProperties": false
+        }),
+        |args, _| async move {
+            let a = args["a"].as_i64();
+            let b = args["b"].as_i64();
+            let sum = a.zip(b).and_then(|(a, b)| a.checked_add(b));
+            Ok(match sum {
+                Some(value) => json!(value),
+                None => json!({"error": "Integers or sum out of range"}),
+            })
+        },
+    ));
+    let options = ChatOptions::default();
+    agent.run(vec![Message::user("Use add to calculate 2 + 3.")], &options, &mut |event| {
+        println!("{event:?}");
+    }).await?;
+    println!("{}", agent.conversation.answer());
+    Ok(())
+}
 ```
 
-`Lang.ask` returns a conversation. `Lang.chat` appends one model turn to a
+`Lang::ask` returns a conversation. `Lang::chat` appends one model turn to a
 mutable conversation, including partial output on failure. A one-turn provider
 call returns tool requests without executing them. `ChatAgent` owns execution
 and repeats inference, with an eight-call default limit. This differs from the
@@ -145,18 +149,19 @@ leave the catalog out; requests then always use those defaults.
 ## Context compression
 
 ```rust,no_run
-# use aiwrapper::*;
-# use std::sync::Arc;
-# fn example(agent: &mut ChatAgent) -> Result<()> {
-let mut compression = Compression::new(80_000)?;
-compression.on_checkpoint = Some(Arc::new(|checkpoint| Box::pin(async move {
-    // Replace this with the host's durable checkpoint transaction.
-    let encoded = serde_json::to_vec(&checkpoint)?;
-    let _ = encoded;
+use aiwrapper::*;
+use std::sync::Arc;
+fn example(agent: &mut ChatAgent) -> Result<()> {
+    let mut compression = Compression::new(80_000)?;
+    compression.on_checkpoint = Some(Arc::new(|checkpoint| Box::pin(async move {
+        // Replace this with the host's durable checkpoint transaction.
+        let encoded = serde_json::to_vec(&checkpoint)?;
+        let _ = encoded;
+        Ok(())
+    })));
+    agent.compression = Some(compression);
     Ok(())
-})));
-agent.compression = Some(compression);
-# Ok(()) }
+}
 ```
 
 The budget is model **input**, not the entire context window. Reserve output
@@ -192,19 +197,18 @@ a 180-second idle read timeout (long streams are not cut off) and redirects
 disabled. `ReqwestTransport::with_client`
 accepts an existing client with the host's timeout, proxy and TLS configuration.
 
-For complete ownership of networking, implement one async method:
+To inject your own HTTP client, implement [`HttpTransport::send`](../native/src/transport.rs)
+and pass the transport to `Lang::with_transport`. Here is the same boundary
+using the built-in transport.
 
-```rust,ignore
-#[async_trait::async_trait]
-impl aiwrapper::HttpTransport for HostTransport {
-    async fn send(&self, request: aiwrapper::HttpRequest)
-        -> aiwrapper::Result<aiwrapper::HttpResponse> {
-        // Use the host's existing outbound service. Return status, headers and
-        // a Stream<Item = Result<Vec<u8>>>; do not buffer the whole response.
-        self.outbound.send(request).await
-    }
+```rust,no_run
+use aiwrapper::{Lang, ProviderConfig, ReqwestTransport, Result};
+use std::sync::Arc;
+
+fn client(config: ProviderConfig) -> Result<Lang> {
+    let transport = Arc::new(ReqwestTransport::new()?);
+    Lang::with_transport(config, transport)
 }
-let lang = Lang::with_transport(config, Arc::new(host_transport))?;
 ```
 
 A request contains the URL, headers and body bytes. All current requests are
@@ -237,51 +241,34 @@ Avoid unbounded event queues. HTTP callbacks are synchronous; keep them short or
 forward into a bounded channel with an explicit slow-consumer policy. Live audio
 arrives through a polled stream, so a host can apply backpressure directly.
 
-Run the Rust-backed browser playground:
-
-```sh
-npm ci
-npm ci --prefix playground
-npm run sandbox:native
-```
-
-This builds the native examples and starts the playground. All playground AI
-operations use Rust; there is no runtime switch or TypeScript fallback.
-Server-side `.env` credentials stay on the server.
-The frontend keeps its `/api/chat` NDJSON interface. The development host invokes
-one native process per chat request over stdin/stdout; a Rust application imports
-the crate directly and needs no subprocess. Cancelling the browser response
-terminates the development process. Tools in this example are `add` and
-`get_time`; they have no external side effects.
-
-`AIWRAPPER_NATIVE_BINARY` selects an already-built example binary.
-`AIWRAPPER_COMPRESSION_TOKENS` enables text compression in the sandbox, using an
-in-memory checkpoint for that request. `AIWRAPPER_NATIVE_MOCK=1` is a server-only
-offline test mode for Chat. Recorded Voice uses the `speech` example; Cascade
-and OpenAI/Gemini Live voice use the persistent `cascade` example. See the
-[playground guide](../playground/README.md) for supported features and configuration.
+The [development playground](../playground/README.md) uses a SvelteKit bridge
+to run Rust examples. A Rust application imports the crate directly.
+See [`sandbox.rs`](../native/examples/sandbox.rs) for Chat with `add` and
+`get_time`, [`speech.rs`](../native/examples/speech.rs) for recordings and
+[`cascade.rs`](../native/examples/cascade.rs) for persistent voice sessions.
 
 ## Live voice and speech
 
 ```rust,no_run
 use aiwrapper::{live::*, Role};
-# async fn example() -> aiwrapper::Result<()> {
-let mut config = LiveConfig::new(
-    LiveProvider::Google, "gemini-3.8-live",
-    std::env::var("GOOGLE_API_KEY").expect("API key"),
-);
-config.instructions = "Keep spoken answers brief.".into();
-config.settings.insert("contextWindowCompression".into(),
-    serde_json::json!({"slidingWindow": {}}));
-config.settings.insert("sessionResumption".into(), serde_json::json!({}));
-let mut session = config.connect().await?;
-session.sender.send_text("Hello", Role::User, true).await?;
-while let Some(event) = session.receiver.next_event().await? {
-    if matches!(event, LiveEvent::ResponseEnded) { break; }
-    // Forward PCM, transcripts and tool calls to the appropriate host task.
+async fn example() -> aiwrapper::Result<()> {
+    let mut config = LiveConfig::new(
+        LiveProvider::Google, "gemini-3.8-live",
+        std::env::var("GOOGLE_API_KEY").expect("API key"),
+    );
+    config.instructions = "Keep spoken answers brief.".into();
+    config.settings.insert("contextWindowCompression".into(),
+        serde_json::json!({"slidingWindow": {}}));
+    config.settings.insert("sessionResumption".into(), serde_json::json!({}));
+    let mut session = config.connect().await?;
+    session.sender.send_text("Hello", Role::User, true).await?;
+    while let Some(event) = session.receiver.next_event().await? {
+        if matches!(event, LiveEvent::ResponseEnded) { break; }
+        // Forward PCM, transcripts and tool calls to the appropriate host task.
+    }
+    session.sender.close().await?;
+    Ok(())
 }
-session.sender.close().await?;
-# Ok(()) }
 ```
 
 Connections wait for setup acknowledgement and have a bounded setup timeout.
@@ -312,24 +299,21 @@ schedules its result `SILENT`; OpenAI records the output without
 `response.create`. A host that must never play sound after such a call should
 still drop audio until the next turn, since the model decides when to call it.
 
-For automatic tool execution, use one `LiveAgent` per logical conversation:
+For automatic execution, register the same tools with the provider and
+`LiveAgent`. Keep polling `agent.next_events().await?` while sending input
+through `agent.sender()`. Call `agent.close().await?` on shutdown.
 
-```rust,ignore
-let tools = vec![Tool::new("lookup", "Look up an item", schema, handler)];
-config.tools = tools.iter().map(|tool| tool.definition.clone()).collect();
-let session = config.connect().await?;
-let mut agent = LiveAgent::new(session, tools, LiveAgentOptions::default())?;
-let sender = agent.sender(); // May be cloned into microphone/camera tasks.
-while let Some(events) = agent.next_events().await? {
-    for event in events {
-        // Model events include audio and response lifecycle. ToolResult and
-        // ToolDeliveryFailed report execution and delivery separately.
-        handle_event(event);
-    }
+```rust,no_run
+use aiwrapper::{Result, Tool, live::{LiveAgent, LiveAgentOptions, LiveConfig}};
+
+async fn connect(mut config: LiveConfig, tools: Vec<Tool>) -> Result<LiveAgent> {
+    config.tools = tools.iter().map(|tool| tool.definition.clone()).collect();
+    let session = config.connect().await?;
+    LiveAgent::new(session, tools, LiveAgentOptions::default())
 }
-agent.close().await?;
 ```
 
+`ToolResult` and `ToolDeliveryFailed` report execution and delivery separately.
 The agent uses one ordered worker and a bounded queue. Slow tools leave incoming
 model events available. Only registered handlers that were offered on the current
 connection can run. Arguments are validated before execution. Cancellation stops
@@ -368,8 +352,7 @@ includes unfinished work from retired generations. `is_stopped()` distinguishes
 an executor/persistence failure, which cannot recover through replacement, from
 a provider disconnect.
 
-Resumption and expiry
-events let the host rotate connections without the library inventing a reconnect
+Resumption and expiry events let the host rotate connections without the library inventing a reconnect
 policy. Export `sender.resumption().await` with the provider handle and supply
 it as `LiveConfig.resumption` only when resuming that same handle. It carries
 pending and cancelled calls; completed calls can reach the host’s durable
@@ -409,10 +392,21 @@ returns the error and both halves stop. The expected OpenAI error when a respons
 finishes just before cancellation is ignored. Closing a session cancels its own
 work without cancelling the host's parent token. Reconnects remain a host choice.
 
-`Speech` supports OpenAI-compatible WAV transcription, Google synchronous
-transcription, encoded-clip Gemini transcription (`transcribe_gemini`), OpenAI PCM synthesis and ElevenLabs PCM synthesis. TTS yields PCM
-frames with sample boundaries preserved across HTTP chunks. Use explicit model,
-voice and language selections. The library does not include media-device access.
+## Speech clients
+
+Use [`speech::Speech`](../native/src/speech.rs) for one recording or one text
+segment at a time. The host passes a key and base URL for the chosen service.
+
+| Task | Methods |
+| --- | --- |
+| Transcribe audio | `transcribe` for OpenAI-compatible WAV, `transcribe_google` for Google Cloud PCM, `transcribe_gemini` for encoded clips |
+| Stream PCM from text | `speak` for OpenAI, `speak_deepgram` for Aura, `speak_elevenlabs` for ElevenLabs |
+| Stream PCM with character timing | `speak_elevenlabs_timed` |
+
+For continuous microphone input, [`speech_stream`](../native/src/speech-stream.rs)
+provides Deepgram Flux and the contracts for custom transcription and speech
+providers. See [Cascade](native-cascade.md#runtime-boundaries) for how to
+connect these providers and report playback.
 
 ## Compatibility and remaining work
 
@@ -427,16 +421,15 @@ voice and language selections. The library does not include media-device access.
 | Cohere | Native v2 SSE, text and tool calls |
 | Agent loop | Events, bounded iterations, handler validation, cancellation, preserved partial history |
 | Text compression | Opt-in model-input projection and persistable checkpoints |
-| Speech | Batch OpenAI/Google STT; streaming Deepgram Flux; OpenAI/ElevenLabs HTTP PCM TTS |
+| Speech | Recorded OpenAI, Google Cloud and Gemini transcription, streaming Deepgram Flux, OpenAI/ElevenLabs/Deepgram Aura synthesis |
 | Cascade | Rust STT → LLM → TTS through LiveSession/LiveAgent; browser at `/cascade` |
 | Native live models | Gemini and OpenAI: PCM, text, images, manual tools, transcripts, interruption events and lifecycle controls |
-| AWS Bedrock / Nova Sonic | Still TypeScript; native AWS adapters proposed |
-| Other realtime STT/live providers and incremental TTS | Still TypeScript; proposed native ports |
+| AWS Bedrock / Nova Sonic | Available in the npm package |
+| Other realtime STT/live providers and incremental TTS | See the [npm speech adapters](speech.md) and [live providers](live-sessions.md) |
 | Model catalog | Embedded AIModels catalog (default `catalog` feature): `models()`, default output limits, Responses reasoning gating |
-| Standalone image-generation facade, patch helper | Still TypeScript; Responses image generation is usable from native |
+| Standalone image-generation facade, patch helper | Available in npm. Rust also supports image generation through Responses |
 
-This is a working first native version, not complete replacement parity. The
-[remaining migration proposal](dev/proposals/native-rust.md) tracks the rest.
+See the [hosting proposal](dev/proposals/native-rust.md) for work under consideration.
 Unsupported image tool results are rejected for Chat Completions and Ollama.
 Gemini requires inline image bytes. Model-specific capabilities and API access
 remain the provider's responsibility.
@@ -452,16 +445,22 @@ remain the provider's responsibility.
 interpret commands inside tool output. Separate conversations can share it;
 restoring saved history does not require restoring provider state.
 
-```rust,no_run
+```rust
 use aiwrapper::*;
 use std::sync::Arc;
-# async fn example() -> Result<()> {
-let mut agent = ChatAgent::new(Arc::new(MockLang::interactive()));
-agent.tools.push(Tool::new("echo", "Echo inputs", serde_json::json!({"type":"object"}),
-    |arguments, _| async move { Ok(arguments) }));
-agent.run(vec![Message::user("tool: echo {\"text\":\"hello\"}")],
-    &ChatOptions::default(), &mut |_| {}).await?;
-# Ok(()) }
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    let mut agent = ChatAgent::new(Arc::new(MockLang::interactive()));
+    agent.tools.push(Tool::new(
+        "echo", "Echo inputs", serde_json::json!({"type":"object"}),
+        |arguments, _| async move { Ok(arguments) },
+    ));
+    let input = Message::user(r#"tool: echo {"text":"hello"}"#);
+    agent.run(vec![input], &ChatOptions::default(), &mut |_| {}).await?;
+    assert!(agent.conversation.answer().contains("hello"));
+    Ok(())
+}
 ```
 
 For compression, structured output, errors or a task that needs several tool
@@ -495,30 +494,6 @@ the programmable fixtures above. No API key is needed for the native process.
 
 ### Checks
 
-```sh
-npm run native:check
-npm run native:build
-npm run native:test:sandbox
-cargo test --locked --test provider_live -- --ignored
-cargo test --locked --test live_provider -- --ignored
-```
-
-Default tests are deterministic and do not require credentials. They cover all
-protocol families, injected networking, real loopback HTTP/WebSocket servers,
-schema validation, agent cancellation, compression failure and PCM framing.
-Live-session fixtures cover fast and concurrent tools, interruption before a
-response starts, late output, cancellation races and connection failures.
-The ignored provider tests require exported OpenAI, Google and Anthropic
-credentials and make billable calls. They check real tool loops and structured
-output. The ignored voice tests exercise consecutive OpenAI/Gemini turns and
-OpenAI tool continuation, interruption and recovery. Keep these separate from
-CI and releases.
-
-The Rust dependency replacements are `reqwest`/rustls for fetch, `serde` and
-`serde_json` for wire data, `jsonschema` for AJV, `tokio-tungstenite` for ws, and
-Tokio cancellation/futures for asynchronous work. Hosts can use `schemars` to
-produce JSON Schema instead of Zod; no schema-builder dependency is required.
-JSONic-style repairs are intentionally absent. See the upstream documentation
-for [reqwest](https://docs.rs/reqwest/0.12/reqwest/),
-[jsonschema](https://docs.rs/jsonschema/0.33/jsonschema/) and
-[tokio-tungstenite](https://docs.rs/tokio-tungstenite/0.28/tokio_tungstenite/).
+See the [test commands](../tests/README.md#commands) for deterministic Rust,
+browser and process checks. [Live provider tests](../tests/README.md#rust-provider-tests)
+require credentials and can incur charges.

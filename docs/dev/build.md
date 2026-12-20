@@ -1,39 +1,48 @@
-# Build
+# Build from source
 
-Initialize the pinned [agent guidance](../airul/README.md) when setting up a
-contributor checkout:
+Run commands from the repository root. For a contributor checkout, use
+`git submodule update --init aimodels docs/airul` to fetch the recorded
+[catalog](aimodels.md) and [shared guidance](../airul/README.md).
+Only the catalog is required by Cargo.
+
+## Rust
+
+Use Rust 1.88 or later. The workspace includes the pinned `aimodels/rust`
+crate even when you disable the catalog feature.
 
 ```sh
-git submodule update --init docs/airul
+git submodule update --init aimodels
+cargo build --locked -p aiwrapper
+cargo test --locked -p aiwrapper
 ```
 
-AIWrapper builds an ESM package for Node.js 20+ and modern browsers, plus an
-independent [Rust crate](../native.md). For the TypeScript package, install
-dependencies before the first build:
+Run `npm run native:build` to build the Chat, Voice and Cascade examples.
+The [playground startup command](../../README.md#run-the-playground) also
+builds them. Rust applications can [embed the crate](../native.md) directly.
+
+## JavaScript and TypeScript
+
+Use Node.js 22.12+ or 20.19+ on the 20.x line for development. The published
+ESM package supports Node.js 20+ and modern browsers.
 
 ```sh
 npm ci
 npm run build
 ```
 
-The build compiles AIWrapper into a fresh `dist/` with TypeScript, then copies
-the committed catalog in `src/aimodels/` to `dist/aimodels/`. It needs neither
-the `aimodels/` submodule nor a shell, so it runs the same on Windows. See
-[AIModels](aimodels.md) for regenerating the catalog.
+The build replaces `dist/`, compiles TypeScript and copies the generated catalog
+from `src/aimodels/`. It works without the submodule checkout. Keep explicit
+`.js` extensions on relative imports. Shared browser code must guard Node
+globals and avoid Node-only imports.
 
-Only the catalog is bundled; AIWrapper uses TypeScript compilation without
-import rewriting. Keep explicit `.js` extensions in relative source imports.
+`npm run check` rebuilds, runs unit tests and installs the packed tarball into
+a temporary consumer to check runtime imports and TypeScript declarations.
+That step needs npm registry access. The package ships `dist/`, `LICENSE`
+and npm's standard package files.
 
-Public runtime code uses standard web APIs. Avoid Node-only imports and
-unguarded Node globals. `npm run check:playground` checks browser compatibility
-by building the playground against local source.
+## Browser playground
 
-`npm run check` builds, runs unit tests, and installs a packed tarball into a
-clean temporary consumer to verify runtime imports and TypeScript declarations.
-It needs npm registry access for dependencies. The published package contains
-`dist/`, `LICENSE`, and npm's standard package files.
-
-For the native library, initialize the catalog with
-`git submodule update --init aimodels`, then use `cargo build --locked -p aiwrapper` and
-`npm run native:check`. The docs submodule is development guidance; neither the
-npm build nor the Rust build reads it.
+Run `npm ci --prefix playground` after the root install. Use
+`npm run check:playground` for Svelte diagnostics, unit tests and a production
+build. See [testing](../../tests/README.md) for native host checks and
+credential-backed suites.
