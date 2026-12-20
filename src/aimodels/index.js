@@ -1300,6 +1300,14 @@ var models = {
     "releasedAt": "2026-12-18",
     "creatorId": "bytedance"
   },
+  "dreamina-seedance-2-6-flash-261215": {
+    "id": "dreamina-seedance-2-6-flash-261215",
+    "extends": "doubao-seedance-2-6-261215",
+    "overrides": {
+      "name": "Seedance 2.6 Flash"
+    },
+    "creatorId": "bytedance"
+  },
   "doubao-seed-2-2-turbo-261215": {
     "id": "doubao-seed-2-2-turbo-261215",
     "name": "Seed 2.2 Turbo",
@@ -11001,6 +11009,25 @@ var providers = {
       }
     ]
   },
+  "beatapi": {
+    "id": "beatapi",
+    "name": "BeatAPI",
+    "apiUrl": "https://api.beatapi.io/v1",
+    "apiDocsUrl": "https://docs.beatapi.io/api-reference/video-api/seedance-2-6",
+    "models": [
+      {
+        "creator": "bytedance",
+        "include": [
+          "doubao-seedance-2-6-261215",
+          "dreamina-seedance-2-6-flash-261215"
+        ],
+        "idOverrides": {
+          "doubao-seedance-2-6-261215": "seedance-2.6",
+          "dreamina-seedance-2-6-flash-261215": "seedance-2.6-flash"
+        }
+      }
+    ]
+  },
   "bedrock": {
     "id": "bedrock",
     "name": "AWS Bedrock",
@@ -11892,6 +11919,13 @@ var providers = {
     "id": "ollama",
     "name": "Ollama",
     "models": [
+      {
+        "creator": "mistral",
+        "include": [
+          "mistral-5-nano",
+          "mistral-5-flash"
+        ]
+      },
       {
         "creator": "meta",
         "include": [
@@ -13233,12 +13267,23 @@ var providers = {
       {
         "creator": "meta",
         "include": [
+          "meta-models/Muse-Glimmer-1.5-30B",
           "muse-realtime-voice-1.0",
           "muse-image-2.0",
           "muse-video-2.0",
           "muse-ember-1.1"
         ],
-        "idPrefix": "meta/"
+        "idPrefix": "meta/",
+        "idOverrides": {
+          "meta-models/Muse-Glimmer-1.5-30B": "meta/muse-glimmer-1.5"
+        }
+      },
+      {
+        "creator": "kuaishou",
+        "include": [
+          "kling-4.5-preview"
+        ],
+        "idPrefix": "klingai/"
       },
       {
         "creator": "black-forest-labs",
