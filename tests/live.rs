@@ -473,7 +473,26 @@ async fn duplex_streams_pcm_and_jpeg_with_overlapping_captions() {
         })
         .await
         .unwrap();
-    sender.append_image("AQI=", "image/jpeg").await.unwrap();
+    let profile = sender.input_profile();
+    assert_eq!(profile.sample_rate, Some(16000));
+    assert!(profile.continuous_audio && profile.streaming_video && !profile.text_input);
+    let mut frame = CameraFrame {
+        id: 9,
+        captured_at_ms: 321,
+        image: LiveImage {
+            data: "invalid!".into(),
+            mime_type: "image/jpeg".into(),
+        },
+    };
+    assert!(sender.append_camera_frame(&frame).await.is_err());
+    frame.image.data = "AQI=".into();
+    sender.append_camera_frame(&frame).await.unwrap();
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ProviderState { state }) if state == json!({
+            "kind":"frame-forwarded", "id":9, "capturedAtMs":321, "encodedBytes":4
+        })
+    ));
     assert!(sender.append_image("AQI=", "image/png").await.is_err());
     assert!(sender.send_realtime_text("hi").await.is_err());
     assert!(sender.end_audio().await.is_err());
@@ -824,6 +843,41 @@ async fn closing_a_session_does_not_cancel_the_hosts_parent_token() {
         Err(Error::Cancelled)
     ));
     assert!(session.receiver.next_event().await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn camera_updates_track_the_last_successful_write() {
+    for fail in [false, true] {
+        let mut fixture = SocketFixture::new(vec![json!({"setupComplete":{}})]);
+        fixture.fail_writes_after_setup = fail;
+        let mut session = LiveConfig::new(LiveProvider::Google, "gemini-live-1", "key")
+            .connect_with(&fixture)
+            .await
+            .unwrap();
+        for id in 1..=2 {
+            let result = session
+                .sender
+                .append_camera_frame(&CameraFrame {
+                    id,
+                    captured_at_ms: id * 1000,
+                    image: LiveImage {
+                        data: "AQI=".into(),
+                        mime_type: "image/jpeg".into(),
+                    },
+                })
+                .await;
+            assert_eq!(result.is_err(), fail);
+        }
+        let events = session.receiver.next_events().await.unwrap();
+        if fail {
+            assert!(events.is_none());
+        } else {
+            assert!(
+                matches!(events.unwrap().as_slice(), [LiveEvent::ProviderState { state }]
+                if state["kind"] == "frame-forwarded" && state["id"] == 2)
+            );
+        }
+    }
 }
 
 #[tokio::test]

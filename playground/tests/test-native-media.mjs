@@ -144,7 +144,7 @@ async function live(provider, model = 'fixture') {
           send({ event_type: 'interaction.created', interaction_id: 'session' });
           break;
         case 'input.video.append':
-          assert.equal(value.mime_type, 'image/jpeg');
+          assert.deepEqual(value, { event_type: 'input.video.append', mime_type: 'image/jpeg', data: '/9j/' });
           video = true;
           break;
         case 'input.audio.append':
@@ -172,6 +172,9 @@ async function live(provider, model = 'fixture') {
     } else if (value.setup || value.type === 'session.update') {
       setup = true;
       send(provider === 'google' ? { setupComplete: {} } : { type: 'session.updated', session: {} });
+    } else if (value.realtimeInput?.video) {
+      assert.deepEqual(value, { realtimeInput: { video: { mimeType: 'image/jpeg', data: '/9j/' } } });
+      video = true;
     } else if (value.realtimeInput?.audio || value.type === 'input_audio_buffer.append') {
       input = true;
       const audio = value.realtimeInput?.audio;
@@ -203,7 +206,7 @@ async function live(provider, model = 'fixture') {
   const closed = once(child, 'close');
   const send = value => child.stdin.write(JSON.stringify(value) + '\n');
   send({ live: true, offline: false, microphone: true, provider, model, voice: 'voice', sttModel: '', tts: 'openai', ttsModel: '' });
-  let heard = false, tool = false;
+  let heard = false, tool = false, forwarded = false;
   try {
     for await (const line of createInterface({ input: child.stdout })) {
       const packet = JSON.parse(line);
@@ -212,8 +215,15 @@ async function live(provider, model = 'fixture') {
       const event = packet.event;
       if (event?.state?.kind === 'connected') {
         assert.equal(event.state.inputSampleRate, provider === 'google' ? 16000 : 24000);
-        if (duplex) send({ type: 'image', data: '/9j/', mime: 'image/jpeg' });
+        assert.equal(event.state.continuousAudio, duplex);
+        assert.equal(event.state.textInput, !duplex);
+        assert.equal(event.state.frameReceipts, provider === 'google');
+        if (provider === 'google') send({ type: 'image', data: '/9j/', mime: 'image/jpeg', id: 7, capturedAtMs: 231 });
         send({ type: 'audio', samples: [0, 1, 32767, -32768] });
+      }
+      if (event?.state?.kind === 'frame-forwarded') {
+        assert.deepEqual(event.state, { kind: 'frame-forwarded', id: 7, capturedAtMs: 231, encodedBytes: 4 });
+        forwarded = true;
       }
       if (event?.type === 'audio') {
         assert.deepEqual(event.frame.samples, [0, 1, 32767, -32768]);
@@ -222,7 +232,9 @@ async function live(provider, model = 'fixture') {
       }
     }
     await closed;
-    if (duplex) assert(video && cancelled);
+    assert.equal(forwarded, provider === 'google');
+    assert.equal(video, forwarded);
+    if (duplex) assert(cancelled);
     assert(setup && input && result && tool && heard, `${provider} live host did not complete`);
   } finally {
     clearTimeout(timeout); child.kill();

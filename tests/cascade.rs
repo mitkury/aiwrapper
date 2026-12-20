@@ -1030,6 +1030,9 @@ async fn camera_batch_is_frozen_through_tools_and_old_payloads_are_pruned() {
         }],
     ));
     let mut session = config.connect().unwrap();
+    let profile = session.sender.input_profile();
+    assert_eq!(profile.sample_rate, None);
+    assert!(profile.text_input && !profile.continuous_audio && !profile.streaming_video);
     let frame = |id| CameraFrame {
         id,
         captured_at_ms: id * 1000,

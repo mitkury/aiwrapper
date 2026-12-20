@@ -54,12 +54,22 @@ and closes the session. `on` returns an unsubscribe function. Use `transcript` f
 and final text (`final_result`), `playback` for rendered audio and `event` for
 raw packets. Raw packets may contain sensitive session data.
 
+`frame` reports the ID after upload to the host. For streaming video, `frameForwarded`
+provides `{ id, capturedAtMs, data }` after the host writes to the provider socket.
+`data` is the original base64 JPEG. The model may still skip a frame.
+
 ## Host contract
 
 - POST the session settings to the base URL. Return `X-Session-Id` and stream
   newline-delimited JSON. Forward the Rust `connected` state with its input sample rate, or `null` for typed input.
 - POST one command or an ordered batch to `<url>/<id>`. Playback cursors precede
   the stop acknowledgement so Rust can correct interrupted history.
+- For duplex, send `continuousAudio: true` and `textInput: false` in `connected`.
+  Use `setMuted(true)` to keep PCM flowing during mute.
+- Set `frameReceipts: true` in `connected` only for hosts that accept independent
+  streaming image POSTs and relay Rust's `frame-forwarded` events. The client
+  waits for the matching ID before uploading another image. Omit this flag to
+  keep all commands ordered, including Cascade and OpenAI image turns.
 - DELETE `<url>/<id>` to stop. Release the session on stream cancellation too.
 
 See the [HTTP adapter](../playground/src/lib/server/native-cascade.ts) and

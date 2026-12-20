@@ -41,7 +41,12 @@
 		providerConfigs,
 		type ProviderId
 	} from '$lib/provider-config';
-	import { AgentClient, SessionError as AgentError, type MicStats } from 'aiwrapper/client';
+	import {
+		AgentClient,
+		SessionError as AgentError,
+		type MicStats,
+		type ForwardedFrame
+	} from 'aiwrapper/client';
 	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
 	import { ListeningCue } from '$lib/realtime/listening-cue';
 	let timelineView = $state<{ inspect: (turnId: number) => void }>();
@@ -122,6 +127,7 @@
 	}
 	let roomCanvas = $state<HTMLCanvasElement>();
 	let frameId = $state(0);
+	let forwarded = $state.raw<ForwardedFrame>();
 	let requestSnapshots = $state.raw<RequestSnapshot[]>([]);
 	let droppedRequests = $state(0);
 	const frameRequests = $derived(
@@ -349,6 +355,7 @@
 		agent.on('error', fail);
 		agent.on('playing', (value) => (playing = value));
 		agent.on('frame', (value) => (frameId = value));
+		agent.on('frameForwarded', (frame) => (forwarded = frame));
 		agent.on('playback', (moment) => {
 			if (!live) timeline.playback(moment.item, moment.kind, moment.at - started);
 		});
@@ -459,6 +466,7 @@
 		if (!agent) return;
 		client = undefined;
 		phase = 'Disconnecting';
+		forwarded = undefined;
 		cue = undefined;
 		micReady = muted = playing = false;
 		micLevel = 0;
@@ -569,7 +577,7 @@
 					{languageProvider.label}
 					{#if live && camera}
 						· {connected
-							? `${frameId} frame${frameId === 1 ? '' : 's'} sent`
+							? `${frameId} frame${frameId === 1 ? '' : 's'} uploaded`
 							: 'Up to 1 frame/s'}{/if}
 					{#if !live}<ArrowRight size={13} /> {speechDefaults[tts].label}{/if}
 					{#if useListener}
@@ -701,6 +709,18 @@
 								? 'Microphone muted'
 								: micStatus}</span
 				>
+				{#if connected && live && camera && forwarded}
+					<div
+						class="forwarded"
+						title="Written to the provider connection. Capture time is relative to session start."
+					>
+						<img src="data:image/jpeg;base64,{forwarded.data}" alt="Last forwarded frame" />
+						<span
+							>Forwarded #{forwarded.id} · captured at {(forwarded.capturedAtMs / 1000).toFixed(1)}s
+							· {(forwarded.data.length / 1024).toFixed(1)} KiB</span
+						>
+					</div>
+				{/if}
 				{#if offline && !connected}<button class="text-button" onclick={showSettings}
 						>Change mode</button
 					>{/if}
@@ -1361,6 +1381,19 @@
 		flex-basis: 100%;
 		color: #627178;
 		font-size: 12px;
+	}
+	.forwarded {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
+		font-variant-numeric: tabular-nums;
+	}
+	.forwarded img {
+		width: 56px;
+		height: 32px;
+		border-radius: 4px;
+		object-fit: contain;
 	}
 	meter {
 		width: 64px;

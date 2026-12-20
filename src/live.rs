@@ -49,17 +49,40 @@ enum SenderBackend {
     Cascade(CascadeSender),
 }
 
+/// Media rules for the connected session. Hosts can configure capture without model IDs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct LiveInputProfile {
+    /// Mono PCM rate in Hz, or None for text-only sessions.
+    pub sample_rate: Option<u32>,
+    /// Keep sending PCM while muted (zero the samples).
+    pub continuous_audio: bool,
+    /// Accepts user turns through `send_realtime_text`.
+    pub text_input: bool,
+    /// Camera frames can travel independently of ordered turn commands.
+    pub streaming_video: bool,
+}
+
 /// Cloneable input handle. Clones remain attached to their original session.
 #[derive(Clone)]
 pub struct LiveSender {
     backend: SenderBackend,
 }
 impl LiveSender {
-    pub fn input_sample_rate(&self) -> u32 {
+    pub fn input_profile(&self) -> LiveInputProfile {
         match &self.backend {
-            SenderBackend::Socket(sender) => sender.input_sample_rate(),
-            SenderBackend::Cascade(sender) => sender.input_sample_rate(),
+            SenderBackend::Socket(sender) => sender.input_profile(),
+            SenderBackend::Cascade(sender) => LiveInputProfile {
+                sample_rate: sender.input_sample_rate(),
+                continuous_audio: false,
+                text_input: true,
+                streaming_video: false,
+            },
         }
+    }
+    /// Use `input_profile().sample_rate` to distinguish sessions with no microphone.
+    pub fn input_sample_rate(&self) -> u32 {
+        self.input_profile().sample_rate.unwrap_or(24000)
     }
     pub async fn append_audio(&self, frame: &PcmFrame) -> Result<()> {
         match &self.backend {
@@ -98,14 +121,14 @@ impl LiveSender {
             SenderBackend::Cascade(sender) => sender.append_image(data, mime).await,
         }
     }
-    /// Append timestamped camera input to a Cascade session. Native live protocols
-    /// use append_image and their own streaming context policy instead.
+    /// Cascade buffers the frame for turn selection. Socket sessions forward the
+    /// image immediately and emit `frame-forwarded` on successful writes. Consecutive
+    /// unread updates collapse to the latest one. IDs and capture times stay local.
     pub async fn append_camera_frame(&self, frame: &CameraFrame) -> Result<()> {
+        frame.validate()?;
         match &self.backend {
             SenderBackend::Cascade(sender) => sender.append_camera_frame(frame).await,
-            SenderBackend::Socket(_) => Err(Error::Invalid(
-                "timestamped camera history requires a cascade session".into(),
-            )),
+            SenderBackend::Socket(sender) => sender.append_camera_frame(frame).await,
         }
     }
     pub async fn send_tool_results(&self, results: &[LiveToolResult]) -> Result<()> {

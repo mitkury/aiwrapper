@@ -7,7 +7,7 @@ import { maxPendingInputs } from '../../../../client/src/session-input.js';
 import { languageConfig } from './language';
 import defaultInstructions from '../../../../examples/voice-instructions.json';
 
-type Session = { child: ChildProcessWithoutNullStreams; stop: () => void };
+type Session = { child: ChildProcessWithoutNullStreams; stop: () => void; imageBytes: number };
 const sessions = new Map<string, Session>();
 const runtimeName =
 	process.platform === 'darwin'
@@ -137,7 +137,7 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 				child.on('close', stop);
 				child.stdin.on('error', stop);
 				signal.addEventListener('abort', stop, { once: true });
-				sessions.set(id, { child, stop });
+				sessions.set(id, { child, stop, imageBytes: 0 });
 				if (signal.aborted) stop();
 				else child.stdin.write(JSON.stringify(v) + '\n');
 			},
@@ -180,14 +180,25 @@ export async function cascadeCommand(id: string, value: unknown): Promise<void> 
 			throw new Error('Invalid session command');
 	}
 	const line = commands.map((command) => JSON.stringify(command) + '\n').join('');
-	if (Buffer.byteLength(line) > 3 * 1024 * 1024) throw new Error('Command exceeds 3 MiB');
-	if (record.child.stdin.writableLength > 128 * 1024) {
+	const bytes = Buffer.byteLength(line);
+	if (bytes > 3 * 1024 * 1024) throw new Error('Command exceeds 3 MiB');
+	// A single in-flight JPEG may exceed the microphone backlog limit.
+	const image = commands.length === 1 && commands[0].type === 'image';
+	if (
+		(image && record.imageBytes) ||
+		record.child.stdin.writableLength - record.imageBytes > 128 * 1024
+	) {
 		record.stop();
 		throw new Error('Input queue overflow; session stopped');
 	}
-	await new Promise<void>((resolve, reject) =>
-		record.child.stdin.write(line, (error) => (error ? reject(error) : resolve()))
-	);
+	if (image) record.imageBytes = bytes;
+	try {
+		await new Promise<void>((resolve, reject) =>
+			record.child.stdin.write(line, (error) => (error ? reject(error) : resolve()))
+		);
+	} finally {
+		if (image) record.imageBytes = 0;
+	}
 }
 export function stopCascade(id: string) {
 	sessions.get(id)?.stop();

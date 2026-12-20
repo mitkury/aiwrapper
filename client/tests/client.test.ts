@@ -45,11 +45,12 @@ function host() {
 	}
 	async function connect(
 		config: SessionConfig = { microphone: false },
-		inputSampleRate: number | null = 16000
+		inputSampleRate: number | null = 16000,
+		profile = {}
 	) {
 		const ready = client.connect(config);
 		await vi.waitFor(() => expect(stream).toBeDefined());
-		send({ type: 'provider-state', state: { kind: 'connected', inputSampleRate } });
+		send({ type: 'provider-state', state: { kind: 'connected', inputSampleRate, ...profile } });
 		await ready;
 	}
 	return { client, connect, context, commands, request, send, stream: () => stream };
@@ -167,6 +168,73 @@ it.each([false, true])('samples the latest canvas without bursts (Gemini Live = 
 	}
 });
 
+it('streams audio during a pending frame and waits for its matching receipt', async () => {
+	const { client, connect, context, request, commands, send } = host();
+	await connect({ live: true, provider: 'google' }, 16000, {
+		frameReceipts: true,
+		continuousAudio: true,
+		textInput: false
+	});
+	await expect(client.sendText('test')).rejects.toThrow('requires audio');
+	await expect(client.endAudio()).rejects.toThrow('setMuted');
+	const processor = { connect() {}, disconnect() {}, onaudioprocess: vi.fn() };
+	Object.assign(context, {
+		sampleRate: 16000,
+		createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+		createScriptProcessor: () => processor
+	});
+	vi.stubGlobal('MediaStream', class {});
+	const track = { enabled: true, stop() {}, getSettings: () => ({}) };
+	await client.enableMicrophone({
+		getAudioTracks: () => [{ clone: () => track }]
+	} as unknown as MediaStream);
+	class Canvas {
+		width = 960;
+		height = 540;
+		getContext() {
+			return { drawImage() {} };
+		}
+		toDataURL() {
+			return 'data:image/jpeg;base64,/9j/';
+		}
+	}
+	vi.stubGlobal('HTMLCanvasElement', Canvas);
+	vi.stubGlobal('HTMLVideoElement', class {});
+	vi.stubGlobal('document', { createElement: () => new Canvas() });
+	const forwarded = vi.fn();
+	client.on('frameForwarded', forwarded);
+	let finish!: (response: Response) => void;
+	request.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)));
+	vi.useFakeTimers();
+	try {
+		const started = client.enableCamera({ source: new Canvas() as unknown as HTMLCanvasElement });
+		await vi.advanceTimersByTimeAsync(0);
+		const first = JSON.parse(request.mock.calls.at(-1)![1].body);
+		expect(first).toMatchObject({ type: 'image', id: 1, capturedAtMs: expect.any(Number) });
+		processor.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array([1]) } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(commands).toEqual([{ type: 'audio', samples: [32767] }]);
+		finish(new Response(null, { status: 204 }));
+		await started;
+		const receipt = (id: number) => ({ type: 'provider-state', state: { kind: 'frame-forwarded', id } });
+		send(receipt(2));
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(forwarded).not.toHaveBeenCalled();
+		expect(commands).toHaveLength(1);
+		send(receipt(1), receipt(1));
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(forwarded).toHaveBeenCalledExactlyOnceWith({
+			id: 1,
+			capturedAtMs: first.capturedAtMs,
+			data: first.data
+		});
+		expect(commands[1]).toMatchObject({ type: 'image', id: 2 });
+	} finally {
+		vi.useRealTimers();
+		await client.close();
+	}
+});
+
 it('releases a camera granted after the session ended', async () => {
 	const { client, connect } = host();
 	await connect();
@@ -218,6 +286,24 @@ it.each(['openai', 'google'])('honors live playback controls for %s', async (pro
 			: [{ type: 'played', item: 'live', index: 0, ms: 500 }, { type: 'interrupt' }]
 	);
 	await client.close();
+});
+
+it('plays continuous audio across caption boundaries without treating silence as a reply', async () => {
+	const { client, connect, context, send } = host();
+	await connect({ live: true, provider: 'google' }, 16000, { continuousAudio: true });
+	const audio = { type: 'audio', frame: { samples: [1, -1], sampleRate: 24000 } };
+	const enqueue = vi.spyOn(context, 'createBuffer');
+	const playing = vi.fn();
+	client.on('playing', playing);
+	try {
+		send(audio, { type: 'response-started' }, audio);
+		await vi.waitFor(() => expect(playing).toHaveBeenLastCalledWith(true));
+		send({ type: 'response-ended' }, audio);
+		await vi.waitFor(() => expect(playing).toHaveBeenLastCalledWith(false));
+		expect(enqueue).toHaveBeenCalledTimes(3);
+	} finally {
+		await client.close();
+	}
 });
 
 it('respects a typed-only host before requesting microphone access', async () => {

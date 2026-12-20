@@ -188,9 +188,16 @@ async fn run() -> Result<()> {
         connect(config, definitions, cancel.clone(), detector.as_ref()).await?;
     let mut agent = LiveAgent::new(session, tools, Default::default())?;
     let sender = agent.sender();
-    let input_sample_rate = sender.input_sample_rate();
+    let profile = sender.input_profile();
     if live {
-        write(json!({"type":"model","event":{"type":"provider-state","state":{"kind":"connected","runtime":"rust","inputSampleRate":input_sample_rate}}})).await?;
+        write(
+            json!({"type":"model","event":{"type":"provider-state","state":{
+                "kind":"connected", "runtime":"rust", "inputSampleRate":profile.sample_rate,
+                "continuousAudio":profile.continuous_audio, "textInput":profile.text_input,
+                "frameReceipts":profile.streaming_video
+            }}}),
+        )
+        .await?;
     }
     // Input has its own task: waiting for a command reply must not stop event polling.
     let mut input = tokio::spawn(async move {
@@ -208,7 +215,9 @@ async fn run() -> Result<()> {
                     sender
                         .append_audio(&PcmFrame {
                             samples,
-                            sample_rate: input_sample_rate,
+                            sample_rate: profile
+                                .sample_rate
+                                .ok_or_else(|| Error::Invalid("microphone disabled".into()))?,
                         })
                         .await
                 }
@@ -218,7 +227,7 @@ async fn run() -> Result<()> {
                     id,
                     captured_at_ms,
                 } => match (id, captured_at_ms) {
-                    (Some(id), Some(captured_at_ms)) if !live => {
+                    (Some(id), Some(captured_at_ms)) => {
                         sender
                             .append_camera_frame(&CameraFrame {
                                 id,
@@ -230,7 +239,7 @@ async fn run() -> Result<()> {
                             })
                             .await
                     }
-                    (None, None) | (Some(_), Some(_)) => sender.append_image(&data, &mime).await,
+                    (None, None) => sender.append_image(&data, &mime).await,
                     _ => Err(Error::Invalid(
                         "camera frame requires both id and capturedAtMs".into(),
                     )),

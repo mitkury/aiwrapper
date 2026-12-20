@@ -83,8 +83,10 @@ All spaces use WebGL 2. The browser builds one scene at a time from local geomet
 The same visual-input selector offers a webcam on `/cascade`. Gemini Live streams
 each room view as a 960×540 JPEG. Webcam frames fit within 640 px on the long
 edge. The next capture waits one second after the browser finishes its previous
-upload. Switching rooms updates the next scheduled frame. The counter tracks
-uploads to the host. Gemini supplies no per-frame receipt.
+upload. Switching rooms updates the next scheduled frame. The upload counter
+tracks browser requests completed by the host. **Forwarded** shows the latest
+JPEG written to the provider socket, with its capture time and encoded size.
+Gemini supplies no confirmation that the model processed a particular frame.
 
 Gemini Live 1 uses `realtimeInput.video`. Duplex uses `input.video.append`.
 Neither path includes Cascade's timestamp captions or batches. The batch
@@ -157,15 +159,21 @@ async fn send_view(
 }
 ```
 
-Set `config.camera_context = aiwrapper::live::CameraContext::Recent` before `config.connect()`,
-then pass `&session.sender` to `send_view` for each capture.
+Use the same helper for Cascade and native live sessions. Keep a single
+increasing frame ID and a nondecreasing capture clock per session. Use JPEG
+for compatibility across modes.
 
-IDs must strictly increase. Capture timestamps must be nondecreasing and come
-from one host session clock; use a new session if that clock resets. Legacy
-`append_image` input gets runtime-generated IDs and explicitly labeled receipt
-rather than capture timestamps. Do not mix the two clock types within a session.
-Runtime receipt age also expires stale frames, independently of host timestamps.
-`append_camera_frame` is Cascade-specific; native live sessions use `append_image`.
+**Native live.** A successful call writes the image to the socket. The ID and
+time stay local. The receiver emits `frame-forwarded` with `id`, `capturedAtMs`
+and `encodedBytes`. Consecutive unread updates collapse to the latest frame.
+For `input_profile().streaming_video`, keep one upload in flight and sample
+a fresh view when it finishes. The provider socket still serializes writes.
+
+**Cascade.** A successful call buffers the image. Set `config.camera_context`
+to `CameraContext::Recent` before connecting for multi-frame selection. Keep
+frame submissions ordered with turn commits. The legacy `append_image` method
+uses runtime IDs and receipt timestamps. Use one clock type throughout the
+session. Runtime receipt age also expires stale frames.
 
 Each image is preceded in model input by its frame ID and session-relative time.
 `image-received` events carry capture/receipt provenance. `request.camera` carries

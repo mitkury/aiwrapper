@@ -26,6 +26,16 @@ export type Transcript = {
 	final_result: boolean;
 	text_output: boolean;
 };
+export type ForwardedFrame = { id: number; capturedAtMs: number; data: string };
+type ProviderState = {
+	kind: string;
+	itemId?: string;
+	id?: number;
+	inputSampleRate?: number | null;
+	continuousAudio?: boolean;
+	textInput?: boolean;
+	frameReceipts?: boolean;
+};
 type ModelEvent =
 	| ({ type: 'transcript' } & Transcript)
 	| {
@@ -34,7 +44,7 @@ type ModelEvent =
 			content_index?: number;
 			frame: { samples: number[]; sampleRate: number };
 	  }
-	| { type: 'provider-state'; state: { kind: string; itemId?: string; inputSampleRate?: number | null } }
+	| { type: 'provider-state'; state: ProviderState }
 	| { type: 'response-started' | 'response-ended' | 'interrupted' }
 	| { type: 'closed'; reason?: string };
 
@@ -47,6 +57,7 @@ type Events = {
 	microphone: MicStats;
 	level: number;
 	frame: number;
+	frameForwarded: ForwardedFrame;
 };
 export class SessionError extends Error {
 	readonly stage?: 'speech' | 'language' | 'transcription' | 'live';
@@ -73,7 +84,8 @@ export class AgentClient {
 		playing: new Set(),
 		microphone: new Set(),
 		level: new Set(),
-		frame: new Set()
+		frame: new Set(),
+		frameForwarded: new Set()
 	};
 	private closing?: Promise<void>;
 	private phase: 'new' | 'connecting' | 'active' | 'closed' = 'new';
@@ -83,7 +95,8 @@ export class AgentClient {
 	private response = 0;
 	private responding = false;
 	private cursor?: Cursor;
-	private inputRate?: number;
+	private input?: ProviderState;
+	private pendingFrame?: ForwardedFrame;
 	private mic?: AbortController;
 	private track?: MediaStreamTrack;
 	private video?: AbortController;
@@ -130,7 +143,8 @@ export class AgentClient {
 			this.session.signal.throwIfAborted();
 			this.timer = setInterval(() => {
 				player.poll();
-				this.emit('playing', player.bufferedSeconds > 0);
+				const active = !this.input?.continuousAudio || this.responding;
+				this.emit('playing', active && player.bufferedSeconds > 0);
 			}, 100);
 			const events = this.session.events(this.options.url, this.config);
 			while (this.phase === 'connecting') {
@@ -162,15 +176,25 @@ export class AgentClient {
 				const rate = state.inputSampleRate;
 				if (rate != null && (!Number.isSafeInteger(rate) || rate <= 0))
 					throw new Error('Invalid microphone sample rate');
-				this.inputRate = rate ?? undefined;
+				this.input = { ...state };
 				this.phase = 'active';
+			}
+			if (
+				state?.kind === 'frame-forwarded' &&
+				this.pendingFrame &&
+				state.id === this.pendingFrame.id
+			) {
+				const frame = this.pendingFrame;
+				this.pendingFrame = undefined;
+				this.emit('frameForwarded', frame);
 			}
 			if (e.type === 'transcript') this.emit('transcript', e);
 			if (e.type === 'response-started') {
 				this.responding = true;
 				this.response++;
 			}
-			if (e.type === 'audio' && this.responding) {
+			// Duplex audio can lead or trail captions and carry silence between replies.
+			if (e.type === 'audio' && (this.responding || this.input?.continuousAudio)) {
 				const item = e.item_id || `live-${this.response}`;
 				const index = e.content_index ?? 0;
 				if (live && e.item_id && (this.cursor?.item !== item || this.cursor.index !== index))
@@ -203,15 +227,15 @@ export class AgentClient {
 		if (this.phase !== 'active') throw new Error('Session is not connected');
 	}
 
-	private command(value: unknown) {
-		const delivery = this.session.send(value);
-		// The ordered input queue cannot recover from a failed POST.
+	private command(value: unknown, streamingFrame = false) {
+		const delivery = this.session.send(value, streamingFrame);
 		delivery.catch(this.fail);
 		return delivery;
 	}
 
 	async sendText(text: string) {
 		this.active();
+		if (this.input?.textInput === false) throw new Error('This session requires audio input');
 		if (!text.trim()) throw new Error('Message is empty');
 		this.clearPlayback();
 		await this.command({ type: 'text', text });
@@ -230,7 +254,8 @@ export class AgentClient {
 
 	async enableMicrophone(stream?: MediaStream) {
 		this.active();
-		if (!this.inputRate || this.config.offline || this.config.microphone === false)
+		const rate = this.input?.inputSampleRate;
+		if (!rate || this.config.offline || this.config.microphone === false)
 			throw new Error('Microphone disabled for this session');
 		if (this.mic) throw new Error('Microphone already enabled');
 		const mic = new AbortController();
@@ -239,7 +264,7 @@ export class AgentClient {
 			this.track = await microphone(
 				mic.signal,
 				this.player!.context,
-				this.inputRate,
+				rate,
 				stream,
 				async (samples, rms) => {
 					this.emit('level', rms);
@@ -265,11 +290,12 @@ export class AgentClient {
 		if (!this.track) throw new Error('Microphone is not enabled');
 		this.track.enabled = !muted;
 		this.player?.stopCue();
-		if (muted && !this.config.live) await this.endAudio();
+		if (muted && !this.config.live && !this.input?.continuousAudio) await this.endAudio();
 	}
 
 	async endAudio() {
 		this.active();
+		if (this.input?.continuousAudio) throw new Error('Use setMuted(true) to keep audio continuous');
 		await this.command({ type: 'end-audio' });
 	}
 
@@ -287,6 +313,7 @@ export class AgentClient {
 	private async startVideo(options: CameraOptions, screen: boolean) {
 		this.active();
 		this.stopCamera();
+		const receipts = this.input?.frameReceipts === true;
 		const video = new AbortController();
 		this.video = video;
 		try {
@@ -295,17 +322,16 @@ export class AgentClient {
 				{
 					...options,
 					screen,
-					limitToOneFps: this.config.live && this.config.provider === 'google'
+					limitToOneFps: receipts || (this.config.live && this.config.provider === 'google')
 				},
 				async (data) => {
+					if (this.pendingFrame) return;
 					const id = ++this.frame;
 					const capturedAtMs = Math.floor(performance.now() - this.started);
-					await this.command({
-						type: 'image',
-						data,
-						mime: 'image/jpeg',
-						...(!this.config.live ? { id, capturedAtMs } : {})
-					});
+					const image = { type: 'image', data, mime: 'image/jpeg' };
+					if (receipts) this.pendingFrame = { id, capturedAtMs, data };
+					const timed = !this.config.live || receipts;
+					await this.command(timed ? { ...image, id, capturedAtMs } : image, receipts);
 					if (!video.signal.aborted) this.emit('frame', id);
 				},
 				() => {
@@ -336,6 +362,7 @@ export class AgentClient {
 
 	private async shutdown() {
 		this.phase = 'closed';
+		this.pendingFrame = undefined;
 		clearInterval(this.timer);
 		this.mic?.abort();
 		this.stopCamera();

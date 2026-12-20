@@ -1,7 +1,7 @@
 //! Gemini/OpenAI socket protocols and their connection state.
 mod duplex;
 
-use super::{LiveEvent, LiveSession, LiveToolResult};
+use super::{CameraFrame, LiveEvent, LiveInputProfile, LiveSession, LiveToolResult};
 use crate::{speech::PcmFrame, *};
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -346,7 +346,15 @@ impl SocketSender {
         }
         Ok(resumed)
     }
-    pub fn input_sample_rate(&self) -> u32 {
+    pub fn input_profile(&self) -> LiveInputProfile {
+        LiveInputProfile {
+            sample_rate: Some(self.input_sample_rate()),
+            continuous_audio: self.connection.duplex,
+            text_input: !self.connection.duplex,
+            streaming_video: self.provider == LiveProvider::Google,
+        }
+    }
+    fn input_sample_rate(&self) -> u32 {
         if self.provider == LiveProvider::Google {
             16000
         } else {
@@ -440,20 +448,48 @@ impl SocketSender {
                 .collect(),
         })
     }
-    pub async fn append_image(&self, data: &str, mime: &str) -> Result<()> {
+    fn image_message(&self, data: &str, mime: &str) -> Result<Value> {
         if self.connection.duplex {
             if mime != "image/jpeg" {
                 return Err(Error::Unsupported("Duplex video requires JPEG".into()));
             }
-            return self
-                .send(json!({"event_type":"input.video.append","data":data,"mime_type":mime}))
-                .await;
+            return Ok(json!({"event_type":"input.video.append","data":data,"mime_type":mime}));
         }
         if !matches!(mime, "image/jpeg" | "image/png") {
             return Err(Error::Invalid("live image must be JPEG or PNG".into()));
         }
-        self.send(if self.provider == LiveProvider::Google {json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}})}
-            else {json!({"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_image","image_url":format!("data:{mime};base64,{data}")}]}})}).await
+        Ok(match self.provider {
+            LiveProvider::Google => {
+                json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}})
+            }
+            LiveProvider::Openai => json!({
+                "type":"conversation.item.create",
+                "item":{"type":"message","role":"user","content":[
+                    {"type":"input_image","image_url":format!("data:{mime};base64,{data}")}
+                ]}
+            }),
+        })
+    }
+    pub async fn append_image(&self, data: &str, mime: &str) -> Result<()> {
+        self.send(self.image_message(data, mime)?).await
+    }
+    pub async fn append_camera_frame(&self, frame: &CameraFrame) -> Result<()> {
+        let message = self.image_message(&frame.image.data, &frame.image.mime_type)?;
+        let mut state = self.connection.state.lock().await;
+        state.send(message, &self.connection.cancellation).await?;
+        // Keep only the latest consecutive update if the host polls slowly.
+        if matches!(state.events.back(), Some(LiveEvent::ProviderState { state }) if state["kind"] == "frame-forwarded")
+        {
+            state.events.pop_back();
+        }
+        state.events.push_back(LiveEvent::ProviderState {
+            state: json!({
+                "kind":"frame-forwarded", "id":frame.id, "capturedAtMs":frame.captured_at_ms,
+                "encodedBytes":frame.image.data.len()
+            }),
+        });
+        self.connection.changed.notify_one();
+        Ok(())
     }
     pub async fn send_tool_results(
         &self,

@@ -19,10 +19,12 @@ async function post(url: string, body: unknown, signal: AbortSignal) {
 export class Session {
 	private controller = new AbortController();
 	private endpoint?: string;
-	private input = new SessionInput(async (batch) => {
+	private input = new SessionInput((batch) => this.postCommand(batch.length === 1 ? batch[0] : batch));
+
+	private async postCommand(value: unknown) {
 		if (!this.endpoint) throw new Error('Session is closed');
-		await post(this.endpoint, batch.length === 1 ? batch[0] : batch, this.signal);
-	});
+		await post(this.endpoint, value, this.signal);
+	}
 
 	get signal() {
 		return this.controller.signal;
@@ -31,8 +33,8 @@ export class Session {
 		return this.input.queued;
 	}
 
-	send(value: unknown) {
-		return this.input.push(value);
+	send(value: unknown, streamingFrame = false) {
+		return streamingFrame ? this.postCommand(value) : this.input.push(value);
 	}
 
 	async *events(url: string, config: unknown) {

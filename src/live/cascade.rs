@@ -141,8 +141,8 @@ impl CascadeSender {
         }
     }
 
-    pub fn input_sample_rate(&self) -> u32 {
-        self.input.as_ref().map_or(24000, |i| i.sample_rate())
+    pub fn input_sample_rate(&self) -> Option<u32> {
+        self.input.as_ref().map(|i| i.sample_rate())
     }
     pub async fn append_audio(&self, frame: &PcmFrame) -> Result<()> {
         let input = self
@@ -180,7 +180,6 @@ impl CascadeSender {
             .await
     }
     pub async fn append_camera_frame(&self, frame: &CameraFrame) -> Result<()> {
-        frame.validate()?;
         self.request(Command::Camera(CameraInput::Frame(frame.clone())))
             .await
     }
