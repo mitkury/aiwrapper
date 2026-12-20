@@ -16,9 +16,8 @@ not use an `NPM_TOKEN` secret. See [npm trusted publishing](https://docs.npmjs.c
 
 Use `npm publish` directly only as a manual recovery path.
 
-Automated catalog updates create a patch version and dispatch `publish.yml`
-explicitly at its tag. See [dependency updates](../dependency-updates.md) for
-triggers, permissions, and recovery.
+Catalog updates run checks and advance the pin without publishing. Release npm
+changes deliberately, including changes to `aiwrapper/client`.
 
 ## Rust crate
 

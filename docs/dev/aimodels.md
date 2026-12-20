@@ -51,4 +51,4 @@ stable tag with `npm run aimodels:update -- <ref>`.
 After pulling AIWrapper, inspect local submodule changes with
 `npm run aimodels:status`, then run `git submodule update --init --recursive`
 to use its recorded revision. See [dependency updates](dependency-updates.md)
-for automatic patch releases.
+for automated catalog checks and updates.
