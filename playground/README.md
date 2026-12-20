@@ -1,8 +1,8 @@
 # AIWrapper playground
 
 Use the browser to test chat, speech and voice agents against the Rust examples.
-SvelteKit handles local HTTP routes and starts the Rust processes. The browser
-captures media and plays audio.
+SvelteKit handles local HTTP routes and starts the Rust processes. The [browser SDK](../docs/client.md)
+handles transport and media on Cascade, Simulator and Live voice.
 
 ## Run locally
 

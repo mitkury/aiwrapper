@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { env } from '$env/dynamic/private';
 import { isProviderId } from '$lib/provider-config';
-import { maxPendingInputs } from '$lib/realtime/session-input';
+import { maxPendingInputs } from '../../../../src/client/session-input.js';
 import { languageConfig } from './language';
 import defaultInstructions from '../../../../native/examples/voice-instructions.json';
 

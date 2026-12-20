@@ -1,23 +1,16 @@
 # Rust backend and thin clients
 
-Move the playground server to Rust and extract a small browser client.
-See the [native guide](../../native.md) for current provider coverage.
-
-## Where we are
-
-The playground already runs inference, tools, speech and agent sessions in Rust.
-It still needs a Node/SvelteKit server to read configuration, validate requests,
-launch Rust subprocesses and relay streams. Chat also imports message classes
-and types from the TypeScript package, and model selection imports its catalog.
-The separate TypeScript provider/agent library still ships; removing the bridge
-alone would not retire it.
+[The browser SDK](../../client.md) handles Cascade, Simulator and Live voice.
+SvelteKit still validates requests and relays streams to Rust subprocesses.
+Chat imports TypeScript message classes and types. Model selection reads
+the generated catalog.
 
 ## Proposed shape
 
 | Part | Responsibility |
 | --- | --- |
 | Rust crate | Providers, messages, tool execution, conversation state, cascade/live orchestration, cancellation and diagnostics. Embed directly in any Rust backend. |
-| Rust host example | Run the same crate behind HTTP and WebSocket endpoints. Own credentials, session lifetimes, request limits and application integration. Start with one runnable example; extract a reusable hosting crate only when needed. |
+| Rust host example | Serve the browser client over streaming HTTP. Own credentials, session lifetimes, request limits and application integration. Start with one runnable example; extract a reusable hosting crate only when needed. |
 | Thin JavaScript client | Typed requests/events, connection lifecycle, streaming and cancellation. Optional browser helpers capture media, resample audio, play output and report what actually played. |
 | Playground | UI, simulator, permissions, timeline and request inspection. Use the client as an ordinary consumer. |
 
@@ -31,12 +24,11 @@ and tool policy. Editable prompts and raw payloads remain explicit debug feature
 
 ## Small migration steps
 
-1. **Make the client boundary independent.** Use plain serializable message/event
-   values instead of importing `LangMessage`/`LangMessages` or root package types.
-   Get models/configuration from Rust. Extract the client from working playground
-   calls rather than designing an SDK framework.
+1. **Move Chat and recorded speech to the client.** Use plain message and
+   event values and get model configuration from the host. Remove the remaining
+   playground imports of the standalone TypeScript runtime.
 2. **Replace the development bridge.** Build one Rust host example with streamed
-   HTTP chat/speech and a WebSocket per live/cascade session. Import the crate
+   HTTP chat, speech and the existing browser session protocol. Import the crate
    directly instead of spawning a process per request. Preserve session IDs,
    request/frame inspection, playback acknowledgements and cancellation. Use a
    small versioned wire protocol. Vite can proxy to Rust during development; built
@@ -44,11 +36,10 @@ and tool policy. Editable prompts and raw payloads remain explicit debug feature
 3. **Switch the playground and remove old paths.** Delete SvelteKit API handlers,
    server configuration loaders, subprocess adapters and their launch plumbing
    after the Rust host passes the same flows. Node may remain an asset-build and
-   test tool. Separately retire `src/` provider/agent code and its package build
-   once frontend imports and supported integrations no longer depend on it.
+   test tool.
 
-Keep existing npm releases available. The client needs a new package or explicit
-major-version migration; it is not a drop-in provider-library replacement.
+The standalone npm APIs remain in maintenance mode. Retiring an existing export
+requires a migration path and a major release.
 
 ## Scope decisions before deletion
 
@@ -66,7 +57,7 @@ reconcile those edits before presenting persisted conversations as freely editab
 
 ## WebRTC and frontend integration
 
-Start with HTTP/WebSocket to replace the bridge directly. WebRTC can later adapt
+Keep the streaming HTTP contract when replacing the bridge. WebRTC can later adapt
 the same PCM/frame session interface. Keep signaling and media routing outside
 the core. A server crate, durable recovery and remote tool execution can wait.
 

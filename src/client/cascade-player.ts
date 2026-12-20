@@ -12,7 +12,7 @@ type Chunk = {
 };
 export type PlaybackMoment = { item: string; kind: 'start' | 'end' | 'stop'; at: number };
 export class CascadePlayer {
-	private context = new AudioContext();
+	readonly context = new AudioContext();
 	private next = 0;
 	private chunks = new Set<Chunk>();
 	private cursors = new Map<string, Cursor>();

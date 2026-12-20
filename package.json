@@ -40,6 +40,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
+    },
     "./bedrock": {
       "types": "./dist/lang/bedrock/index.d.ts",
       "import": "./dist/lang/bedrock/index.js"
@@ -53,23 +57,22 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "check": "npm run build && npm run test:unit && npm run check:package",
+    "build": "node scripts/prepare-dist.mjs && tsc",
+    "check": "npm run build && npm test && npm run check:package",
     "check:package": "node scripts/check-package.mjs",
     "check:playground": "npm --prefix playground run check && npm --prefix playground run build",
     "check:demo": "npm run check:playground",
     "prepack": "npm run build",
-    "test": "npm run build && npm run test:unit",
-    "test:unit": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "npm run build && vitest run integration --no-file-parallelism",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --no-file-parallelism",
     "test:all": "npm test && npm run test:integration",
-    "test:lang": "npm run build && vitest run tests/lang",
-    "test:tools": "npm run build && vitest run tests/tools",
-    "test:agents": "npm run build && vitest run tests/agents",
-    "test:speech": "npm run build && vitest run tests/speech --no-file-parallelism",
-    "test:img-in": "npm run build && vitest run tests/img-in",
-    "test:img-out": "npm run build && vitest run tests/img-out",
-    "test:model": "npm run build && vitest run tests/model.integration.test.ts",
+    "test:lang": "vitest run tests/lang",
+    "test:tools": "vitest run tests/tools",
+    "test:agents": "vitest run tests/agents",
+    "test:speech": "vitest run tests/speech --no-file-parallelism",
+    "test:img-in": "vitest run tests/img-in",
+    "test:img-out": "vitest run tests/img-out",
+    "test:model": "vitest run tests/model.integration.test.ts",
     "aimodels:status": "git submodule status aimodels && git -C aimodels status --short",
     "aimodels:build": "node scripts/build-aimodels.mjs",
     "aimodels:update": "node scripts/update-aimodels.mjs",

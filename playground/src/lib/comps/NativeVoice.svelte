@@ -40,17 +40,12 @@
 		providerConfigs,
 		type ProviderId
 	} from '$lib/provider-config';
-	import { resampleToPcm } from '$lib/realtime/pcm';
+	import { AgentClient, SessionError as AgentError, type MicStats } from 'aiwrapper/client';
 	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
-	import { CascadePlayer, type Cursor } from '$lib/realtime/cascade-player';
-	import { SessionInput } from '$lib/realtime/session-input';
 	import { ListeningCue } from '$lib/realtime/listening-cue';
 	let timelineView = $state<{ inspect: (turnId: number) => void }>();
 	let { live = false, simulator = false }: { live?: boolean; simulator?: boolean } = $props();
 	let liveDefaults: Record<string, { model: string; voice: string }> = {};
-	let inputRate = 24000,
-		responseIndex = 0;
-	let liveCursor: Cursor | undefined;
 	let ready = $state(false);
 	let instructions = $state('');
 	let listenerInstructions = $state('');
@@ -77,25 +72,14 @@
 			: ''
 	);
 	let muted = $state(false);
+	let micReady = $state(false);
 	let micStatus = $state('Waiting for microphone'),
 		micLevel = $state(0);
-	type Session =
-		| { kind: 'Disconnected' | 'Disconnecting' }
-		| { kind: 'Connecting'; controller: AbortController }
-		| { kind: 'Starting' | 'Active'; controller: AbortController; id: string; input: SessionInput };
-	let session = $state.raw<Session>({ kind: 'Disconnected' });
-	let reply = $state<'idle' | 'responding'>('idle');
-	const id = $derived('id' in session ? session.id : '');
-	const connection = $derived('controller' in session ? session.controller : undefined);
-	const phase = $derived(
-		session.kind === 'Active'
-			? reply === 'responding'
-				? 'Responding'
-				: 'Listening'
-			: session.kind === 'Starting'
-				? 'Connecting'
-				: session.kind
+	let client = $state.raw<AgentClient>();
+	let phase = $state<'Disconnected' | 'Connecting' | 'Listening' | 'Responding' | 'Disconnecting'>(
+		'Disconnected'
 	);
+	const connected = $derived(phase === 'Listening' || phase === 'Responding');
 	let error = $state<SessionError>(),
 		text = $state(''),
 		mic = $state(true);
@@ -112,14 +96,13 @@
 	let conversationFeed = $state<HTMLDivElement>();
 	let followConversation = $state(true);
 	let playing = $state(false);
-	let playbackTimer: ReturnType<typeof setInterval> | undefined;
 	$effect(() => {
 		const latest = transcripts.at(-1)?.text;
 		if (latest && followConversation)
 			void tick().then(() => conversationFeed?.scrollTo({ top: conversationFeed.scrollHeight }));
 	});
 	const camera = $derived(cameraSource !== 'off');
-	let cameraContext = $state('recent');
+	let cameraContext = $state<'recent' | 'latest'>('recent');
 	let frameLimit = $state(12);
 	let fps = $state(1);
 	let frameSettings: HTMLDivElement;
@@ -132,8 +115,7 @@
 		frameSettings.focus({ preventScroll: true });
 	}
 	let roomCanvas = $state<HTMLCanvasElement>();
-	let frameId = $state(0),
-		capturing = false;
+	let frameId = $state(0);
 	let requestSnapshots = $state.raw<RequestSnapshot[]>([]);
 	let droppedRequests = $state(0);
 	const frameRequests = $derived(
@@ -158,14 +140,7 @@
 	let transcripts = $state<TranscriptRow[]>([]);
 	let selected = $state<number | null>(null);
 	let video = $state<HTMLVideoElement>();
-	let player: CascadePlayer | undefined,
-		media: MediaStream | undefined,
-		capture: AudioContext | undefined,
-		processor: ScriptProcessorNode | undefined;
-	let cameraTimer: ReturnType<typeof setInterval> | undefined;
-	let micTimer: ReturnType<typeof setInterval> | undefined;
 	let started = 0;
-	const connected = $derived(Boolean(id));
 	let turns = $state.raw<TurnTiming[]>([]);
 	let timeline = new TurnTimeline((value) => (turns = value));
 	const elapsed = () => performance.now() - started;
@@ -202,43 +177,27 @@
 		log('error', { ...packet, service: error.title, message: packet.message });
 	}
 	function fail(e: unknown) {
-		report({
-			message:
-				e instanceof Error && e.name === 'NotAllowedError'
-					? 'Device access was denied. Allow microphone or camera access in your browser’s site settings, then start the session again.'
-					: e instanceof Error
-						? e.message
-						: String(e)
-		});
+		if (e instanceof Error && e.name === 'AbortError' && !client) return;
+		if (e instanceof AgentError) report(e);
+		else
+			report({
+				message:
+					e instanceof Error && e.name === 'NotAllowedError'
+						? 'Device access was denied. Allow microphone or camera access in your browser’s site settings, then start the session again.'
+						: e instanceof Error
+							? e.message
+							: String(e)
+			});
 		void disconnect();
 	}
-	async function command(value: unknown) {
-		if (!('input' in session)) return;
-		const { input, controller } = session;
-		try {
-			await input.push(value);
-		} catch (error) {
-			if (!controller.signal.aborted) throw error;
-		}
-	}
 	function event(packet: Record<string, any>) {
-		if (!id) return;
+		if (!client) return;
 		if (packet.type === 'listening-cue') {
 			const { frame, ...detail } = packet;
 			log(`Listener · ${packet.decision}`, detail);
 			if (frame && cue && cue.inputId === packet.inputId && !muted) {
 				cue.offer({ text: packet.text, frame }, performance.now());
 			}
-			return;
-		}
-		if (packet.type === 'error') {
-			report({
-				stage: packet.stage,
-				status: packet.status,
-				body: packet.body,
-				message: packet.message
-			});
-			void disconnect();
 			return;
 		}
 		if (packet.type !== 'model') {
@@ -259,42 +218,22 @@
 			if (e.type === 'response-ended') timeline.mark(undefined, 'modelEnd', at);
 		}
 		if (e.type === 'audio') {
-			if (reply === 'responding') {
-				const item = e.item_id || `live-${responseIndex}`;
-				if (!live && e.frame.samples.length) timeline.mark(item, 'audio', at);
-				const index = e.content_index ?? 0;
-				if (live && e.item_id && (liveCursor?.item !== item || liveCursor?.index !== index))
-					liveCursor = { type: 'played', item, index, ms: 0 };
-				player?.enqueue(item, index, e.frame.samples, e.frame.sampleRate);
-			}
+			if (!live && phase === 'Responding' && e.frame.samples.length)
+				timeline.mark(e.item_id, 'audio', at);
 			return;
 		}
-		if (e.type === 'response-started') {
-			reply = 'responding';
-			responseIndex++;
-		}
+		if (e.type === 'response-started') phase = 'Responding';
 		if (e.type === 'interrupted') {
-			reply = 'idle';
-			clearPlayback();
+			phase = 'Listening';
+			cue = undefined;
 			if (!live) timeline.stop(at, false);
 		}
-		// Cascade keeps sending audio after the language model finishes.
 		if (
 			live
 				? e.type === 'response-ended'
 				: e.type === 'provider-state' && e.state.kind === 'synthesis-complete'
-		) {
-			reply = 'idle';
-			player?.finishReply();
-		}
-		if (e.type === 'closed') {
-			report({
-				stage: live ? 'live' : undefined,
-				message: e.reason || 'Provider closed the live session'
-			});
-			void disconnect();
-			return;
-		}
+		)
+			phase = 'Listening';
 		if (e.type === 'transcription-failed') {
 			report({
 				stage: 'transcription',
@@ -354,12 +293,7 @@
 				if (state.kind === 'tts-input') timeline.mark(state.itemId, 'tts', at);
 				if (state.kind === 'synthesis-complete') timeline.mark(state.itemId, 'synthesisEnd', at);
 			}
-			if (!live && e.state.kind === 'playback-stop-requested') {
-				// clear() queues final cursors before the acknowledgement. The
-				// Rust runtime waits for it before constructing the next request.
-				clearPlayback();
-				void command({ type: 'playback-stopped', item: e.state.itemId }).catch(fail);
-			}
+			if (e.state.kind === 'playback-stop-requested') cue = undefined;
 			if (!live && e.state.kind === 'playback-cut') {
 				const cut: PlaybackCut = e.state.cut;
 				const row = transcripts.find((t) => t.id === `out:${cut.itemId}`);
@@ -375,14 +309,7 @@
 				requestSnapshots = retained.requests;
 				droppedRequests += retained.dropped;
 			}
-			if (e.state.kind === 'connected' && session.kind === 'Starting') {
-				session = { ...session, kind: 'Active' };
-				inputRate = e.state.inputSampleRate || 24000;
-				const sessionId = id;
-				startMedia().catch((e) => {
-					if (id === sessionId) fail(e);
-				});
-			}
+			if (e.state.kind === 'connected') phase = 'Listening';
 			log(e.state.kind || 'provider-state', e.state);
 			return;
 		}
@@ -390,7 +317,6 @@
 	}
 	async function connect() {
 		if (!ready || phase !== 'Disconnected') return;
-		const sessionInstructions = instructions;
 		sessionOffline = offline;
 		error = undefined;
 		micStatus = 'Waiting for microphone';
@@ -406,320 +332,122 @@
 		muted = false;
 		selected = null;
 		started = performance.now();
-		const current = new AbortController();
-		session = { kind: 'Connecting', controller: current };
+		const agent = new AgentClient({ url: '/api/cascade' });
+		client = agent;
+		phase = 'Connecting';
+		agent.on('event', event);
+		agent.on('error', fail);
+		agent.on('playing', (value) => (playing = value));
+		agent.on('frame', (value) => (frameId = value));
+		agent.on('playback', (moment) => {
+			if (!live) timeline.playback(moment.item, moment.kind, moment.at - started);
+		});
+		agent.on('microphone', micStats);
+		agent.on('level', sample);
 		try {
-			player = new CascadePlayer(
-				(cursor) => {
-					if (!live) command(cursor).catch(fail);
-					else if (liveCursor?.item === cursor.item && liveCursor.index === cursor.index)
-						liveCursor = cursor;
-				},
-				(moment) => {
-					if (!live) timeline.playback(moment.item, moment.kind, moment.at - started);
-				}
-			);
-			await player.resume();
-			if (current.signal.aborted || connection !== current) return;
-			playbackTimer = setInterval(() => {
-				player?.poll();
-				playing = Boolean(player && player.bufferedSeconds > 0);
-			}, 100);
-			const response = await fetch('/api/cascade', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					offline,
-					live,
-					microphone: mic,
-					adaptiveInterruptions: useDetector,
-					listenerInstructions: useListener ? listenerInstructions : undefined,
-					instructions: sessionInstructions,
-					cameraContext,
-					cameraFrameLimit: frameLimit,
-					provider,
-					model: live ? model : getModelIdForProvider(languageProvider, model),
-					sttModel,
-					tts,
-					ttsModel,
-					voice
-				}),
-				signal: current.signal
+			await agent.connect({
+				offline,
+				live,
+				microphone: mic,
+				adaptiveInterruptions: useDetector,
+				listenerInstructions: useListener ? listenerInstructions : undefined,
+				instructions,
+				cameraContext,
+				cameraFrameLimit: frameLimit,
+				provider,
+				model: live ? model : getModelIdForProvider(languageProvider, model),
+				sttModel,
+				tts,
+				ttsModel,
+				voice
 			});
-			if (current.signal.aborted || connection !== current) return;
-			if (!response.ok) {
-				const detail = await response.json().catch(() => null);
-				throw new Error(detail?.error || `Could not start session (HTTP ${response.status}).`);
-			}
-			const sessionId = response.headers.get('X-Session-Id');
-			if (!sessionId || !response.body)
-				throw new Error(
-					'The session host returned an incomplete response. Restart the playground and try again.'
-				);
-			const input = new SessionInput(async (batch) => {
-				if (current.signal.aborted) return;
-				const response = await fetch(`/api/cascade/${sessionId}`, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify(batch.length === 1 ? batch[0] : batch),
-					signal: current.signal
+			if (client !== agent) return;
+			if (mic && !offline) {
+				const { echoCancellation, noiseSuppression, autoGainControl, sampleRate, channelCount } =
+					await agent.enableMicrophone();
+				if (client !== agent) return;
+				micReady = true;
+				log('microphone-settings', {
+					echoCancellation,
+					noiseSuppression,
+					autoGainControl,
+					sampleRate,
+					channelCount
 				});
-				if (!response.ok) throw new Error((await response.json()).error || 'Input failed');
-			});
-			session = { kind: 'Starting', controller: current, id: sessionId, input };
-			const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-			let pending = '';
-			while (true) {
-				const { value, done } = await reader.read();
-				if (current.signal.aborted || connection !== current) return;
-				if (done)
-					throw new Error(
-						'The session connection closed unexpectedly. Check that the playground is running, then start a new session.'
-					);
-				pending += value;
-				let end;
-				while ((end = pending.indexOf('\n')) >= 0) {
-					const line = pending.slice(0, end);
-					pending = pending.slice(end + 1);
-					if (line) event(JSON.parse(line));
-				}
-				if (pending.length > 8 * 1024 * 1024) throw new Error('Runtime event exceeded 8 MiB');
 			}
+			if (cameraSource === 'room' && roomCanvas)
+				await agent.enableCamera({ source: roomCanvas, fps: captureRate });
+			if (cameraSource === 'webcam') await agent.enableCamera({ preview: video, fps: captureRate });
 		} catch (e) {
-			if (!current.signal.aborted && connection === current) fail(e);
+			if (client === agent) fail(e);
 		}
 	}
-	async function startMedia() {
-		if ((!mic || offline) && !camera) return;
-		const sessionId = id;
-		const acquired =
-			(mic && !offline) || cameraSource === 'webcam'
-				? await navigator.mediaDevices.getUserMedia({
-						audio:
-							mic && !offline
-								? { channelCount: 1, echoCancellation: true, noiseSuppression: true }
-								: false,
-						video:
-							cameraSource === 'webcam' ? { width: { ideal: 640 }, height: { ideal: 360 } } : false
-					})
-				: undefined;
-		if (!id || id !== sessionId) {
-			acquired?.getTracks().forEach((t) => t.stop());
-			return;
+	function micStats(stats: MicStats) {
+		const now = performance.now();
+		let status = 'Microphone active · audio sent';
+		if (muted) status = 'Microphone muted';
+		else if (stats.muted) status = 'Microphone unavailable — check your input device';
+		else if (stats.state !== 'running') status = 'Microphone paused — reconnect to resume';
+		else if (now - stats.lastCaptured > 2500) status = 'Microphone capture stalled — reconnect';
+		else if (!stats.capturedSamples) status = 'Waiting for microphone';
+		else if (!stats.sentSamples || now - stats.lastSent > 2500)
+			status = 'Microphone audio waiting to send';
+		if (status !== micStatus) {
+			log('microphone-status', { status, ...stats, queued: client?.queued });
+			micStatus = status;
 		}
-		media = acquired;
-		if (mic && !offline) {
-			const track = media!.getAudioTracks()[0];
-			const settings = track.getSettings();
-			log('microphone-settings', {
-				echoCancellation: settings.echoCancellation ?? 'not reported',
-				noiseSuppression: settings.noiseSuppression ?? 'not reported',
-				autoGainControl: settings.autoGainControl ?? 'not reported',
-				sampleRate: settings.sampleRate,
-				channelCount: settings.channelCount
+		if (now - stats.lastCaptured > 2500) micLevel = 0;
+	}
+	function sample(rms: number) {
+		micLevel = Math.max(0, Math.min(1, (20 * Math.log10(Math.max(rms, 0.00001)) + 60) / 60));
+		if (!cue || muted || !client) return;
+		const next = cue.sample(rms, performance.now());
+		const inputId = cue.inputId;
+		if (next === 'expired') log('Listener · missed pause', { inputId });
+		else if (next) {
+			const at = elapsed();
+			const agent = client;
+			const played = agent.playCue(next.frame, (duration) => {
+				if (client === agent) timeline.cue(inputId, next.text, at, at + duration * 1000);
 			});
-			muted = false;
-			micStatus = 'Waiting for microphone';
-			track.onended = () => {
-				if (id === sessionId)
-					fail('Microphone disconnected. Check the input device and reconnect.');
-			};
-			capture = new AudioContext();
-			await capture.resume();
-			if (id !== sessionId) return;
-			let lastCaptured = performance.now(),
-				lastSent = lastCaptured,
-				capturedSamples = 0,
-				sentSamples = 0;
-			micTimer = setInterval(() => {
-				const now = performance.now();
-				let status = 'Microphone active · audio sent';
-				if (muted) status = 'Microphone muted';
-				else if (track.muted) status = 'Microphone unavailable — check your input device';
-				else if (capture?.state !== 'running') status = 'Microphone paused — reconnect to resume';
-				else if (now - lastCaptured > 2500) status = 'Microphone capture stalled — reconnect';
-				else if (!capturedSamples) status = 'Waiting for microphone';
-				else if (!sentSamples || now - lastSent > 2500) status = 'Microphone audio waiting to send';
-				if (status !== micStatus) {
-					log('microphone-status', {
-						status,
-						captureState: capture?.state,
-						trackState: track.readyState,
-						capturedSamples,
-						sentSamples,
-						queued: 'input' in session ? session.input.queued : 0
-					});
-					micStatus = status;
-				}
-				if (now - lastCaptured > 2500) micLevel = 0;
-			}, 1000);
-			const source = capture.createMediaStreamSource(media!);
-			processor = capture.createScriptProcessor(4096, 1, 1);
-			const mute = capture.createGain();
-			mute.gain.value = 0;
-			processor.onaudioprocess = (e) => {
-				if (id !== sessionId) return;
-				const samples = resampleToPcm(
-					e.inputBuffer.getChannelData(0),
-					capture!.sampleRate,
-					inputRate
-				);
-				lastCaptured = performance.now();
-				capturedSamples += samples.length;
-				const rms =
-					Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length) /
-					32768;
-				micLevel = Math.max(0, Math.min(1, (20 * Math.log10(Math.max(rms, 0.00001)) + 60) / 60));
-				if (cue && !muted && !track.muted) {
-					const next = cue.sample(rms, lastCaptured);
-					const inputId = cue.inputId;
-					if (next === 'expired') log('Listener · missed pause', { inputId });
-					else if (next) {
-						const at = elapsed();
-						const played = player?.playCue(
-							next.frame.samples,
-							next.frame.sampleRate,
-							(duration) => {
-								if (id === sessionId) timeline.cue(inputId, next.text, at, at + duration * 1000);
-							}
-						);
-						if (played) timeline.cue(inputId, next.text, at);
-						log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
-					}
-				}
-				command({
-					type: 'audio',
-					samples: Array.from(samples),
-					playing: useDetector && player?.playing
-				})
-					.then(() => {
-						if (id !== sessionId) return;
-						lastSent = performance.now();
-						sentSamples += samples.length;
-					})
-					.catch((e) => {
-						if (id === sessionId) fail(e);
-					});
-			};
-			source.connect(processor);
-			processor.connect(mute);
-			mute.connect(capture.destination);
-		}
-		if (camera) {
-			if (cameraSource === 'webcam') {
-				if (!video) throw new Error('Camera preview is unavailable');
-				video.srcObject = media!;
-				await video.play();
-				if (id !== sessionId) return;
-			}
-			await startSampling();
-		}
-	}
-	function startSampling() {
-		clearInterval(cameraTimer);
-		cameraTimer = setInterval(() => void snapshot(), 1000 / captureRate);
-		return snapshot();
-	}
-	async function snapshot() {
-		if (!id || capturing) return;
-		const source = cameraSource === 'room' ? roomCanvas : video;
-		if (!source || (cameraSource === 'webcam' && !video?.videoWidth)) return;
-		const sessionId = id;
-		capturing = true;
-		try {
-			const canvas = document.createElement('canvas');
-			canvas.width = 640;
-			const width = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-			const height = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
-			canvas.height = Math.round((640 * height) / width);
-			canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height);
-			const data = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
-			const id = ++frameId,
-				capturedAtMs = Math.floor(performance.now() - started);
-			await command({
-				type: 'image',
-				data,
-				mime: 'image/jpeg',
-				...(!live ? { id, capturedAtMs } : {})
-			});
-		} catch (e) {
-			if (id === sessionId) fail(e);
-		} finally {
-			capturing = false;
+			if (played) timeline.cue(inputId, next.text, at);
+			log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
 		}
 	}
 	async function mute() {
 		muted = !muted;
 		cue = undefined;
-		player?.stopCue();
-		media?.getAudioTracks().forEach((t) => (t.enabled = !muted));
-		if (muted && !live) await command({ type: 'end-audio' });
-	}
-	function clearPlayback() {
-		cue = undefined;
-		player?.clear();
-		if (live && provider === 'openai' && liveCursor) {
-			command(liveCursor).catch(fail);
-			liveCursor = undefined;
-		}
+		await client?.setMuted(muted);
 	}
 	async function stopReply() {
-		reply = 'idle';
-		clearPlayback();
+		phase = 'Listening';
+		cue = undefined;
 		if (!live) timeline.stop(elapsed(), false);
-		if (!live || provider === 'openai') await command({ type: 'interrupt' });
+		await client?.interrupt();
 	}
 	async function send() {
 		if (!connected || !text.trim()) return;
 		const value = text;
 		text = '';
-		clearPlayback();
-		reply = 'idle';
+		cue = undefined;
+		phase = 'Listening';
 		if (!live) {
 			timeline.stop(elapsed());
 			timeline.begin('typed', elapsed(), undefined, value);
 		}
-		await command({ type: 'text', text: value }).catch(fail);
+		await client?.sendText(value).catch(fail);
 	}
 	async function disconnect() {
+		const agent = client;
+		if (!agent) return;
+		client = undefined;
+		phase = 'Disconnecting';
 		cue = undefined;
-		if (session.kind === 'Disconnecting' || session.kind === 'Disconnected') return;
-		const old = id;
-		connection?.abort();
-		session = { kind: 'Disconnecting' };
-		muted = false;
-		if (playbackTimer) clearInterval(playbackTimer);
-		playbackTimer = undefined;
-		playing = false;
-		liveCursor = undefined;
-		reply = 'idle';
-		if (cameraTimer) clearInterval(cameraTimer);
-		cameraTimer = undefined;
-		if (micTimer) clearInterval(micTimer);
-		micTimer = undefined;
+		micReady = muted = playing = false;
 		micLevel = 0;
-		if (processor) {
-			processor.onaudioprocess = null;
-			processor.disconnect();
-			processor = undefined;
-		}
-		media?.getTracks().forEach((t) => {
-			t.onended = null;
-			t.stop();
-		});
-		media = undefined;
-		const cleanup = await Promise.allSettled([
-			capture?.close(),
-			player?.close(),
-			old ? fetch(`/api/cascade/${old}`, { method: 'DELETE', keepalive: true }) : undefined
-		]);
-		for (const result of cleanup) {
-			if (result.status === 'rejected') log('session-cleanup-error', String(result.reason));
-		}
-		capture = undefined;
-		player = undefined;
+		await agent.close().catch((e) => log('session-cleanup-error', String(e)));
 		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
-		session = { kind: 'Disconnected' };
+		phase = 'Disconnected';
 	}
 	function chooseProvider() {
 		if (live) {
@@ -863,7 +591,7 @@
 						: mic
 							? 'Turn microphone off'
 							: 'Turn microphone on'}
-				disabled={offline || !ready || phase === 'Connecting' || (connected && !mic)}
+				disabled={offline || !ready || phase === 'Connecting' || (connected && !micReady)}
 				onclick={() => {
 					if (connected) void mute().catch(fail);
 					else mic = !mic;
@@ -940,12 +668,12 @@
 				bind:canvas={roomCanvas}
 				bind:space
 				onchange={() => {
-					if (cameraTimer && !live) void startSampling();
+					if (connected && !live) void client?.captureFrame().catch(fail);
 				}}
 				active={connected && frameId > 0}
 				fps={captureRate}
 				onfailure={(message) => {
-					if (connection) fail(message);
+					if (client) fail(message);
 				}}
 			/>
 		{:else if cameraSource === 'webcam'}
@@ -1371,8 +1099,7 @@
 				</p>
 				{#if connected && mic && !offline && !live}<button
 						class="finish-speaking"
-						onclick={() => void command({ type: 'end-audio' }).catch(fail)}
-						>Finish speaking manually</button
+						onclick={() => void client?.endAudio().catch(fail)}>Finish speaking manually</button
 					>{/if}
 				<div class="event-layout">
 					<div class="event-list">

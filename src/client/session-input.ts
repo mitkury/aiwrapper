@@ -16,7 +16,7 @@ export class SessionInput {
 		if (this.queued >= maxPendingInputs)
 			return Promise.reject(
 				new Error(
-					`The local playground fell behind with ${this.queued} input messages waiting. Start a new session to reconnect.`
+					`The session fell behind with ${this.queued} input messages waiting. Start a new session to reconnect.`
 				)
 			);
 		this.pending.push(value);

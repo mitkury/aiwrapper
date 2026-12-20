@@ -2,17 +2,17 @@
 
 For setup, see [Build from source](../docs/dev/build.md). Commands run from the repository root.
 
-`npm test` builds the package and runs deterministic unit tests. Live provider
+`npm test` runs deterministic tests directly against TypeScript source. Live provider
 checks end in `.integration.test.ts` and are excluded from that default suite.
 
 ## Commands
 
 | Command | Scope |
 | --- | --- |
-| `npm run test:unit` | Unit tests without rebuilding |
-| `npm run test:integration` | Build, then live tests sequentially to reduce rate limits |
+| `npm test` | Offline unit tests |
+| `npm run test:integration` | Live tests sequentially to reduce rate limits |
 | `npm run test:all` | Unit and integration suites |
-| `npm run test:lang`, `test:tools`, `test:agents`, `test:speech` | Build, then the named suite, including live tests |
+| `npm run test:lang`, `test:tools`, `test:agents`, `test:speech` | Named suite, including live tests |
 | `npm run test:img-in`, `test:img-out` | Image input or output checks |
 | `npm run check` | Build, unit tests, and a clean package-consumer check |
 | `npm run check:playground` | Svelte diagnostics, Vitest unit tests and production build |
@@ -38,10 +38,9 @@ cargo test --locked -p aiwrapper --test live_provider -- --ignored
 
 Integration tests use real, potentially billable calls. Missing credentials
 skip the corresponding tests; invalid or expired credentials cause failures.
-Filter providers or run a specific file after building:
+Filter providers or run a specific file directly.
 
 ```sh
-npm run build
 PROVIDERS=openai npx vitest run tests/lang/basic-lang.integration.test.ts
 PROVIDERS=openai,anthropic npm run test:tools
 ```

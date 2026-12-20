@@ -35,7 +35,8 @@ from `src/aimodels/`. It works without the submodule checkout. Keep explicit
 `.js` extensions on relative imports. Shared browser code must guard Node
 globals and avoid Node-only imports.
 
-`npm run check` rebuilds, runs unit tests and installs the packed tarball into
+`npm test` runs Vitest directly against `src/`. Use `npm test -- tests/client` for
+the browser SDK. `npm run check` builds once, runs unit tests and installs the packed tarball into
 a temporary consumer to check runtime imports and TypeScript declarations.
 That step needs npm registry access. The package ships `dist/`, `LICENSE`
 and npm's standard package files.

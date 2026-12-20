@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { maxPendingInputs, SessionInput } from './session-input';
+import { maxPendingInputs, SessionInput } from '../../src/client/session-input';
 
 it('sends immediately and drains a backlog in order on the next POST', async () => {
 	let release!: () => void;

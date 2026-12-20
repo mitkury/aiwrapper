@@ -3,18 +3,19 @@
 Start with the [quick start](../README.md) or [run the playground](../playground/README.md).
 These guides describe this checkout. The npm package and Rust crate release independently.
 
-## Choose a runtime
+## Rust and browser SDK
 
-| Task | Rust | JavaScript and TypeScript |
-| --- | --- | --- |
-| Generate text and call tools | [Crate setup](../native/README.md) · [Inference and tools](native.md#inference-and-tools) | [Language providers](language-provider.md) · [Agents and tools](agent.md) |
-| Transcribe or synthesize speech | [Speech clients](native.md#speech-clients) | [Speech and PCM](speech.md) |
-| Connect to a speech-to-speech model | [Live sessions and agents](native.md#live-voice-and-speech) | [LiveLang](live-sessions.md) |
-| Combine separate transcription, language and speech models | [Cascade](native-cascade.md#runtime-boundaries) | [RealtimeAgent](realtime-agent.md) |
-| Track provider usage | [Usage callbacks](usage.md) | [Usage callbacks](usage.md) |
+- [Rust setup](../native/README.md) · [Inference and tools](native.md#inference-and-tools) · [Provider coverage](native.md#compatibility-and-remaining-work)
+- [Browser client](client.md) · [Rust Cascade](native-cascade.md#runtime-boundaries) · [Live voice](native.md#live-voice-and-speech)
+- [Speech clients](native.md#speech-clients) · [Context compression](native.md#context-compression) · [Networking](native.md#injecting-networking) · [Usage](usage.md)
 
-For Rust deployments, see [provider coverage](native.md#compatibility-and-remaining-work),
-[context compression](native.md#context-compression) and [custom networking](native.md#injecting-networking).
+## Standalone JavaScript and TypeScript
+
+These direct provider APIs are in maintenance mode. The [browser SDK](client.md)
+is the supported path for new applications using a Rust backend.
+
+- [Language providers](language-provider.md) · [Agents and tools](agent.md) · [Usage](usage.md)
+- [Speech and PCM](speech.md) · [LiveLang](live-sessions.md) · [RealtimeAgent](realtime-agent.md)
 
 ## Test a voice agent
 

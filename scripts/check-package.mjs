@@ -27,6 +27,8 @@ try {
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import { Lang, models, Model } from 'aiwrapper';
+    import { AgentClient } from 'aiwrapper/client';
+    assert.equal(typeof AgentClient, 'function');
     import { SpeechToText } from 'aiwrapper/speech';
     assert(models.length > 0);
     assert(models[0] instanceof Model);
@@ -35,6 +37,9 @@ try {
   `], { cwd: temporary, stdio: 'inherit' });
   writeFileSync(join(temporary, 'consumer.ts'), `
     import { models, type Model, Lang } from 'aiwrapper';
+    import { AgentClient } from 'aiwrapper/client';
+    const agent = new AgentClient({ url: '/api/cascade' });
+    agent.on('transcript', event => console.log(event.text));
     const model: Model | undefined = models.id('gpt-6-astra');
     Lang.openai({ apiKey: 'test', model: model?.id });
   `);

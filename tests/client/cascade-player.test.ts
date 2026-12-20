@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CascadePlayer } from './cascade-player';
+import { CascadePlayer } from '../../src/client/cascade-player';
 
 class TestAudioContext {
 	currentTime = 0;

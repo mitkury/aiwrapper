@@ -1,18 +1,12 @@
 # AIWrapper
 
-Build text and voice agents in Rust or JavaScript. Switch language providers
-while keeping the same conversation and tool definitions within each runtime.
+Build text and voice agents in Rust. Connect a browser with the
+[JavaScript and TypeScript client](docs/client.md) for streaming transcripts,
+microphone input, camera and screen sharing, playback and interruptions.
 
-| I want to… | Start here |
-| --- | --- |
-| Embed an agent in a Rust application | [Rust quick start](native/README.md) · [Provider coverage](docs/native.md#compatibility-and-remaining-work) |
-| Call a model from JavaScript or TypeScript | [npm quick start](#javascript-and-typescript) · [Agents and tools](docs/agent.md) |
-| Test voice and vision in a browser | [Local playground](#run-the-playground) · [3D simulator](docs/native-vision.md) |
-| See what a voice agent received and when it spoke | [Turn timeline and provider JSON](docs/native-cascade.md#turn-timeline) |
-
-The Rust crate and npm package have separate releases and APIs. The playground
-uses Rust for inference, speech and tools. Its browser client handles the
-microphone, camera and playback.
+- [Embed the Rust crate](native/README.md) · [Provider coverage](docs/native.md#compatibility-and-remaining-work)
+- [Connect the browser SDK](docs/client.md) · [Cascade voice sessions](docs/native-cascade.md)
+- [Explore the simulator](docs/native-vision.md) · [Inspect requests and timing](docs/native-cascade.md#turn-timeline)
 
 ## Run the playground
 
@@ -36,35 +30,14 @@ For a spoken conversation, follow the [provider setup](playground/README.md#conf
 speech models separately. **Live voice** connects to OpenAI Realtime or Gemini
 Live. Both paths keep provider credentials on the server.
 
-## JavaScript and TypeScript
+## npm
 
-```sh
-npm install aiwrapper
-```
+New browser integrations use `aiwrapper/client`. The client is available in
+this checkout pending an npm release. See [setup and examples](docs/client.md).
 
-Set `OPENAI_API_KEY` in the environment and run this as a Node.js ES module.
-
-```js
-import { Lang } from "aiwrapper";
-
-const apiKey = process.env.OPENAI_API_KEY;
-if (!apiKey) throw new Error("Set OPENAI_API_KEY");
-
-const lang = Lang.openai({ apiKey });
-const conversation = await lang.ask("Explain closures in one sentence.");
-console.log(conversation.answer);
-
-conversation.addUserMessage("Show a JavaScript example.");
-const followUp = await lang.chat(conversation);
-console.log(followUp.answer);
-```
-
-The package supports Node.js 20+ and modern browsers. Browser requests depend
-on provider CORS support. Keep long-lived keys on the server.
-
-See [language providers](docs/language-provider.md) for streaming, images,
-structured output and custom endpoints. Use [ChatAgent](docs/agent.md) to
-run a tool loop or [LiveLang](docs/live-sessions.md) for speech-to-speech sessions.
+The standalone JavaScript provider and agent APIs are in maintenance mode.
+Existing imports still work. See the [JavaScript guides](docs/README.md#standalone-javascript-and-typescript).
+New agent features go into Rust.
 
 ## Documentation and development
 

@@ -4,6 +4,8 @@ Apply the [shared architecture rules](../../airul/rules/how-to-architect.md).
 
 Keep these boundaries clear:
 
+- `aiwrapper/client` connects browsers to Rust sessions. Keep provider code, keys,
+  and tools on the host. Treat standalone TypeScript inference as maintenance only.
 - `LangMessages` in TypeScript and `Conversation` in Rust represent conversations.
 - Provider modules translate messages, tools, options and streams at the API edge.
 - `ChatAgent` owns its model/tool loop; callers can also use the lower-level

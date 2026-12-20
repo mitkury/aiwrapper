@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { models, Model } from "../dist/index.js";
-import { Lang } from "aiwrapper";
+import { Lang, models, Model } from "aiwrapper";
 
 function parseModelArg(): { modelId: string; provider?: string } | null {
   // Use environment variable (CLI flags don't work with vitest via npm scripts)
