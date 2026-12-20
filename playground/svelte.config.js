@@ -16,7 +16,7 @@ const config = {
 			dir: '..'
 		},
 		alias: {
-			aiwrapper: '../src'
+			'aiwrapper/client': '../client/src'
 		}
 	}
 };

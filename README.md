@@ -1,12 +1,43 @@
 # AIWrapper
 
 Build text and voice agents in Rust. Connect a browser with the
-[JavaScript and TypeScript client](docs/client.md) for streaming transcripts,
+[JavaScript and TypeScript client](client/README.md) for streaming transcripts,
 microphone input, camera and screen sharing, playback and interruptions.
 
-- [Embed the Rust crate](native/README.md) · [Provider coverage](docs/native.md#compatibility-and-remaining-work)
-- [Connect the browser SDK](docs/client.md) · [Cascade voice sessions](docs/native-cascade.md)
+- [Embed the Rust crate](#generate-text) · [Provider coverage](docs/native.md#compatibility-and-remaining-work)
+- [Connect the browser SDK](client/README.md) · [Cascade voice sessions](docs/native-cascade.md)
 - [Explore the simulator](docs/native-vision.md) · [Inspect requests and timing](docs/native-cascade.md#turn-timeline)
+
+## Generate text
+
+Add these dependencies to `Cargo.toml`. The crate requires Rust 1.88 or later.
+
+```toml
+[dependencies]
+aiwrapper = "0.2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
+
+Set `OPENAI_API_KEY` in the environment. Save this as `src/main.rs` and run
+`cargo run` to print one model response.
+
+```rust,no_run
+use aiwrapper::{ChatOptions, Lang, Provider, ProviderConfig};
+
+#[tokio::main]
+async fn main() -> aiwrapper::Result<()> {
+    let key = std::env::var("OPENAI_API_KEY").expect("Set OPENAI_API_KEY");
+    let config = ProviderConfig::new(Provider::Openai, "gpt-4.1-mini").with_api_key(key);
+    let lang = Lang::new(config)?;
+    let result = lang.ask("What does a Rust borrow do?", &ChatOptions::default()).await?;
+    println!("{}", result.answer());
+    Ok(())
+}
+```
+
+The application selects the model. The default `catalog` feature embeds
+[AIModels](https://github.com/mitkury/aimodels) for output limits and reasoning
+options. Query it with `aiwrapper::models()`.
 
 ## Run the playground
 
@@ -14,9 +45,8 @@ Install Rust 1.88+ and Node.js 22.12+. Run these commands from the repository ro
 
 ```sh
 git submodule update --init aimodels
-npm ci
-npm ci --prefix playground
-npm run sandbox:native
+npm --prefix playground ci
+npm --prefix playground run dev
 ```
 
 Open the URL printed by Vite and choose **Simulator**. For a first run without
@@ -30,18 +60,18 @@ For a spoken conversation, follow the [provider setup](playground/README.md#conf
 speech models separately. **Live voice** connects to OpenAI Realtime or Gemini
 Live. Both paths keep provider credentials on the server.
 
-## npm
+## From TypeScript to Rust
 
-New browser integrations use `aiwrapper/client`. The client is available in
-this checkout pending an npm release. See [setup and examples](docs/client.md).
+AIWrapper started as a TypeScript library. Its author moved the runtime to Rust
+because his projects now compile Rust to WebAssembly or run it as native binaries.
 
-The standalone JavaScript provider and agent APIs are in maintenance mode.
-Existing imports still work. See the [JavaScript guides](docs/README.md#standalone-javascript-and-typescript).
-New agent features go into Rust.
+The next major npm release contains only the [browser SDK](client/README.md). If you
+use the old provider or agent APIs, pin your existing npm version until you
+move those calls to Rust.
 
 ## Documentation and development
 
 - [Documentation index](docs/README.md)
-- [Build from source](docs/dev/build.md) and [run tests](tests/README.md)
+- [Build from source](docs/dev/build.md) and [run tests](docs/dev/testing.md)
 - [Development rules](docs/dev/rules/README.md) and [agent setup](AGENTS.md)
 - [MIT license](LICENSE)

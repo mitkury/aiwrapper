@@ -414,18 +414,25 @@
 			log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
 		}
 	}
-	async function mute() {
+	function run(action: (agent: AgentClient) => Promise<void>) {
+		const agent = client;
+		if (!agent) return;
+		action(agent).catch((error) => {
+			if (client === agent) fail(error);
+		});
+	}
+	function mute() {
 		muted = !muted;
 		cue = undefined;
-		await client?.setMuted(muted);
+		run((agent) => agent.setMuted(muted));
 	}
-	async function stopReply() {
+	function stopReply() {
 		phase = 'Listening';
 		cue = undefined;
 		if (!live) timeline.stop(elapsed(), false);
-		await client?.interrupt();
+		run((agent) => agent.interrupt());
 	}
-	async function send() {
+	function send() {
 		if (!connected || !text.trim()) return;
 		const value = text;
 		text = '';
@@ -435,7 +442,7 @@
 			timeline.stop(elapsed());
 			timeline.begin('typed', elapsed(), undefined, value);
 		}
-		await client?.sendText(value).catch(fail);
+		run((agent) => agent.sendText(value));
 	}
 	async function disconnect() {
 		const agent = client;
@@ -593,14 +600,14 @@
 							: 'Turn microphone on'}
 				disabled={offline || !ready || phase === 'Connecting' || (connected && !micReady)}
 				onclick={() => {
-					if (connected) void mute().catch(fail);
+					if (connected) mute();
 					else mic = !mic;
 				}}
 			>
 				{#if mic && !muted && !offline}<Mic size={17} />{:else}<MicOff size={17} />{/if}
 				{offline || !mic ? 'Mic off' : muted && connected ? 'Mic muted' : 'Mic on'}
 			</button>
-			{#if connected}<button onclick={() => void stopReply().catch(fail)}
+			{#if connected}<button onclick={stopReply}
 					><Volume2 size={17} />{live && provider === 'google'
 						? 'Stop playback'
 						: 'Stop reply'}</button
@@ -668,7 +675,7 @@
 				bind:canvas={roomCanvas}
 				bind:space
 				onchange={() => {
-					if (connected && !live) void client?.captureFrame().catch(fail);
+					if (connected && !live) run((agent) => agent.captureFrame());
 				}}
 				active={connected && frameId > 0}
 				fps={captureRate}
@@ -803,7 +810,7 @@
 				class="message-form"
 				onsubmit={(e) => {
 					e.preventDefault();
-					void send();
+					send();
 				}}
 			>
 				<div class="composer">
@@ -1099,7 +1106,7 @@
 				</p>
 				{#if connected && mic && !offline && !live}<button
 						class="finish-speaking"
-						onclick={() => void client?.endAudio().catch(fail)}>Finish speaking manually</button
+						onclick={() => run((agent) => agent.endAudio())}>Finish speaking manually</button
 					>{/if}
 				<div class="event-layout">
 					<div class="event-list">

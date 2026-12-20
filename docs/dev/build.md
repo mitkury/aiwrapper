@@ -1,49 +1,36 @@
 # Build from source
 
-Run commands from the repository root. For a contributor checkout, use
-`git submodule update --init aimodels docs/airul` to fetch the recorded
-[catalog](aimodels.md) and [shared guidance](../airul/README.md).
-Only the catalog is required by Cargo.
+Run commands from the repository root. Contributors can also initialize the
+[shared guidance](../airul/README.md) with `git submodule update --init docs/airul`.
 
 ## Rust
 
-Use Rust 1.88 or later. The workspace includes the pinned `aimodels/rust`
-crate even when you disable the catalog feature.
+Use Rust 1.88 or later. The workspace includes the pinned [AIModels](aimodels.md)
+crate even when the catalog feature is disabled.
 
 ```sh
 git submodule update --init aimodels
-cargo build --locked -p aiwrapper
-cargo test --locked -p aiwrapper
+cargo build --locked
+cargo test --locked
+cargo build --locked --examples
 ```
 
-Run `npm run native:build` to build the Chat, Voice and Cascade examples.
-The [playground startup command](../../README.md#run-the-playground) also
-builds them. Rust applications can [embed the crate](../native.md) directly.
+Embed the [crate](../native.md) directly or run the [playground](../../README.md#run-the-playground).
 
-## JavaScript and TypeScript
+## Browser SDK
 
-Use Node.js 22.12+ or 20.19+ on the 20.x line for development. The published
-ESM package supports Node.js 20+ and modern browsers.
+Use Node.js 22.12+ for the JavaScript tooling. The SDK builds independently
+of Cargo, the playground and the catalog.
 
 ```sh
-npm ci
-npm run build
+npm --prefix client ci
+npm --prefix client run check
 ```
 
-The build replaces `dist/`, compiles TypeScript and copies the generated catalog
-from `src/aimodels/`. It works without the submodule checkout. Keep explicit
-`.js` extensions on relative imports. Shared browser code must guard Node
-globals and avoid Node-only imports.
+The check compiles `client/src/` to ESM and declarations, tests the source
+and installs the tarball in a temporary app offline.
 
-`npm test` runs Vitest directly against `src/`. Use `npm test -- tests/client` for
-the browser SDK. `npm run check` builds once, runs unit tests and installs the packed tarball into
-a temporary consumer to check runtime imports and TypeScript declarations.
-That step needs npm registry access. The package ships `dist/`, `LICENSE`
-and npm's standard package files.
+## Playground
 
-## Browser playground
-
-Run `npm ci --prefix playground` after the root install. Use
-`npm run check:playground` for Svelte diagnostics, unit tests and a production
-build. See [testing](../../tests/README.md) for native host checks and
-credential-backed suites.
+Run `npm --prefix playground ci`. The playground imports the SDK source
+and has its own lockfile. See [test commands](testing.md) for CI checks.

@@ -1,6 +1,6 @@
 # AIWrapper
 
-AIWrapper provides a JavaScript/TypeScript package and an embeddable Rust crate.
+AIWrapper provides an embeddable Rust crate and a small browser SDK in `client/`.
 
 Start with:
 

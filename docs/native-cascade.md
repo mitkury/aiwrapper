@@ -55,7 +55,7 @@ room images. Cascade selects a batch when a turn commits.
 
 ## System instructions
 
-The [default prompts](../native/examples/voice-instructions.json) favor short,
+The [default prompts](../examples/voice-instructions.json) favor short,
 conversational replies. The agent uses camera images as background context.
 Try “I’m heading over there” followed by “What’s in front of me?” Only the
 question should prompt a description.
@@ -352,7 +352,7 @@ currently covers the Rust cascade.
 
 Playback edits update visible provider replay text while retaining opaque
 reasoning and tool fields. Editing signed Gemini text fails explicitly. For other edits, see
-the [provider replay limitation](dev/proposals/native-rust.md#scope-decisions-before-deletion).
+the [provider replay limitation](dev/proposals/native-rust.md#provider-replay).
 
 ## Limits
 
@@ -374,6 +374,6 @@ and a 30-minute lifetime. Use it for local development. Production hosts
 must provide their own authentication and session management. `AIWRAPPER_CASCADE_BINARY` can select an already
 built native example binary.
 
-For deterministic checks, see [test commands](../tests/README.md#commands).
+For deterministic checks, see [test commands](dev/testing.md#commands).
 The [Cascade proposal](dev/proposals/rust-cascade-agent.md) tracks future
 experiments, including incremental text input to synthesis and latency comparisons.

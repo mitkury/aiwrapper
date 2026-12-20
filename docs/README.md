@@ -5,17 +5,9 @@ These guides describe this checkout. The npm package and Rust crate release inde
 
 ## Rust and browser SDK
 
-- [Rust setup](../native/README.md) · [Inference and tools](native.md#inference-and-tools) · [Provider coverage](native.md#compatibility-and-remaining-work)
-- [Browser client](client.md) · [Rust Cascade](native-cascade.md#runtime-boundaries) · [Live voice](native.md#live-voice-and-speech)
+- [Rust setup](../README.md#generate-text) · [Inference and tools](native.md#inference-and-tools) · [Provider coverage](native.md#compatibility-and-remaining-work)
+- [Browser client](../client/README.md) · [Rust Cascade](native-cascade.md#runtime-boundaries) · [Live voice](native.md#live-voice-and-speech)
 - [Speech clients](native.md#speech-clients) · [Context compression](native.md#context-compression) · [Networking](native.md#injecting-networking) · [Usage](usage.md)
-
-## Standalone JavaScript and TypeScript
-
-These direct provider APIs are in maintenance mode. The [browser SDK](client.md)
-is the supported path for new applications using a Rust backend.
-
-- [Language providers](language-provider.md) · [Agents and tools](agent.md) · [Usage](usage.md)
-- [Speech and PCM](speech.md) · [LiveLang](live-sessions.md) · [RealtimeAgent](realtime-agent.md)
 
 ## Test a voice agent
 
@@ -26,7 +18,7 @@ is the supported path for new applications using a Rust backend.
 
 ## Develop and maintain
 
-- [Build](dev/build.md) · [Tests and live checks](../tests/README.md) · [Publishing](dev/rules/how-to-publish.md)
+- [Build](dev/build.md) · [Tests and live checks](dev/testing.md) · [Publishing](dev/rules/how-to-publish.md)
 - [AIModels catalog](dev/aimodels.md) · [Dependency updates](dev/dependency-updates.md)
 - [Development rules](dev/rules/README.md) · [Agent actions](dev/actions-for-agents/README.md) · [Shared guidance](airul/README.md)
 

@@ -1,7 +1,6 @@
 # Dependency updates
 
-AIModels is a pinned Git submodule whose compiled catalog ships inside
-AIWrapper. Shared agent guidance is pinned separately under `docs/airul/`.
+The Rust crate and playground use the pinned AIModels catalog. Shared agent guidance is pinned separately under `docs/airul/`.
 Runtime dependencies use the npm and Cargo manifests and lockfiles.
 
 ## Shared agent guidance
@@ -40,8 +39,8 @@ exact commit; a legacy `version` only wakes the main-branch check.
 
 The updater skips repeated, older, and documentation-only revisions. Dirty or
 diverged submodules stop the update. Changes to catalog data, runtime, build
-inputs or license advance the pin and regenerate `src/aimodels/`. The workflow
-runs the Rust catalog test, package checks and playground checks before pushing
+inputs or license advance the pin and regenerate `playground/catalog/`. The workflow
+runs the Rust catalog test and playground checks before pushing
 a commit to the default branch. A concurrent push causes the update to fail.
 Rerun it against the new head. The workflow needs contents write permission.
 

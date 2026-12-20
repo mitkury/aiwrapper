@@ -34,7 +34,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            package-lock.json
             playground/package-lock.json
             aimodels/js/package-lock.json
       - name: Advance the catalog
@@ -45,16 +44,14 @@ jobs:
         run: node scripts/update-aimodels.mjs "$CATALOG_REF"
       - name: Install dependencies
         if: steps.catalog.outputs.changed == 'true'
-        run: |
-          npm ci
-          npm ci --prefix playground
+        run: npm --prefix playground ci
       - name: Verify the catalog
         if: steps.catalog.outputs.changed == 'true'
         run: |
-          npm run aimodels:build
+          node scripts/build-aimodels.mjs
           cargo test -p aiwrapper --test catalog
-          npm run check
-          npm run check:playground
+          npm --prefix playground run check
+          npm --prefix playground run build
       - name: Commit the verified catalog
         if: steps.catalog.outputs.changed == 'true'
         env:
@@ -63,6 +60,6 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add aimodels src/aimodels Cargo.lock
+          git add aimodels playground/catalog Cargo.lock
           git commit -m "deps: update catalog to $CATALOG_REVISION"
           git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"

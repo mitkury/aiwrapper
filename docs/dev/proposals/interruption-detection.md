@@ -1,8 +1,7 @@
 # Pluggable interruption detection
 
 The playground already tests [adaptive interruptions](../../native-cascade.md#adaptive-interruptions)
-with English Flux and an optional ONNX model. JavaScript’s `RealtimeAgent`
-can interrupt on speech activity from a transcriber. A standalone detector
+with English Flux and an optional ONNX model. A standalone detector
 would let applications replace detection independently of transcription.
 
 ## Boundary
@@ -31,4 +30,4 @@ Use deterministic PCM fixtures for speech/noise/silence, sample offsets, format
 changes, reset, abort, and close. Application tests must cover false interruption,
 echo, shared cancellation, and history against the playback cursor.
 
-See [speech contracts](../../speech.md) and [realtime agents](../../realtime-agent.md).
+See [speech clients](../../native.md#speech-clients) and [live voice](../../native.md#live-voice-and-speech).

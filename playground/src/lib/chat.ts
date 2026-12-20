@@ -1,11 +1,31 @@
-import type { LangMessageItem, LangMessageRole } from 'aiwrapper';
 import type { ProviderId } from './provider-config';
 
+type ChatItem =
+	| { type: 'text'; text: string }
+	| { type: 'reasoning'; text: string }
+	| { type: 'image'; url?: string; base64?: string; mimeType?: string }
+	| { type: 'tool'; callId: string; name: string; arguments: unknown; thoughtSignature?: string }
+	| { type: 'tool-result'; callId: string; name: string; result: unknown };
+
 export type ChatMessage = {
-	role: LangMessageRole;
-	items: LangMessageItem[];
-	meta?: Record<string, unknown>;
+	role: 'user' | 'assistant' | 'tool-results';
+	items: ChatItem[];
+	meta?: unknown;
 };
+
+export function messageText(message: ChatMessage, type: 'text' | 'reasoning' = 'text') {
+	return message.items.flatMap((item) => (item.type === type ? [item.text] : [])).join('\n\n');
+}
+
+export function messageImages(message: ChatMessage) {
+	return message.items
+		.filter((item) => item.type === 'image')
+		.map(
+			(item) =>
+				item.url ||
+				(item.base64 ? `data:${item.mimeType ?? 'image/png'};base64,${item.base64}` : undefined)
+		);
+}
 
 export type ChatEvent = {
 	messages: ChatMessage[];

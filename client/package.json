@@ -1,0 +1,49 @@
+{
+  "type": "module",
+  "name": "aiwrapper",
+  "description": "Browser client for AIWrapper voice sessions hosted in Rust",
+  "version": "5.0.0",
+  "author": "Dmitry Kury (https://dkury.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mitkury/aiwrapper.git",
+    "directory": "client"
+  },
+  "bugs": {
+    "url": "https://github.com/mitkury/aiwrapper/issues"
+  },
+  "homepage": "https://github.com/mitkury/aiwrapper#readme",
+  "keywords": [
+    "voice",
+    "agents",
+    "browser",
+    "rust"
+  ],
+  "files": [
+    "dist/",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "check": "npm run build && npm test && node check-package.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.10"
+  }
+}

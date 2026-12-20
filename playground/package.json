@@ -12,7 +12,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
 		"lint": "prettier --check .",
-		"predev": "cargo build --locked --manifest-path ../Cargo.toml -p aiwrapper --examples"
+		"predev": "cargo build --locked --manifest-path ../Cargo.toml -p aiwrapper --examples",
+		"test:hosts": "node tests/test-native-sandbox.mjs && node tests/test-native-cascade.mjs && node tests/test-native-media.mjs"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-auto": "^7.0.0",
@@ -20,6 +21,7 @@
 		"@sveltejs/vite-plugin-svelte": "^6.2.1",
 		"@tailwindcss/forms": "^0.5.10",
 		"@tailwindcss/vite": "^4.1.14",
+		"@types/node": "^22.12.0",
 		"@types/three": "^0.187.0",
 		"prettier": "^3.6.2",
 		"prettier-plugin-svelte": "^3.4.0",
@@ -29,7 +31,8 @@
 		"tailwindcss": "^4.1.14",
 		"typescript": "^5.9.3",
 		"vite": "^7.1.10",
-		"vitest": "^4.1.10"
+		"vitest": "^4.1.10",
+		"ws": "^8.21.3"
 	},
 	"dependencies": {
 		"@markpage/svelte": "^0.1.1",

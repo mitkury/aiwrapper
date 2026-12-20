@@ -168,4 +168,4 @@ metadata is stored under the reserved `Message.meta.cascadeCamera` key.
    model with the same view and prompt.
 
 See [visual context experiments](dev/proposals/visual-context.md) for proposed
-comparisons and [testing](../tests/README.md) for deterministic checks.
+comparisons and [testing](dev/testing.md) for deterministic checks.

@@ -1,7 +1,7 @@
 # AIWrapper playground
 
 Use the browser to test chat, speech and voice agents against the Rust examples.
-SvelteKit handles local HTTP routes and starts the Rust processes. The [browser SDK](../docs/client.md)
+SvelteKit handles local HTTP routes and starts the Rust processes. The [browser SDK](../client/README.md)
 handles transport and media on Cascade, Simulator and Live voice.
 
 ## Run locally
@@ -72,4 +72,4 @@ After Rust source changes, restart the dev command to rebuild the examples.
 A trusted host can override the executables with `AIWRAPPER_NATIVE_BINARY`,
 `AIWRAPPER_SPEECH_BINARY` and `AIWRAPPER_CASCADE_BINARY`. Leave
 `AIWRAPPER_LIVE_ENDPOINT` unset outside local protocol fixtures.
-See [build instructions](../docs/dev/build.md) and [test commands](../tests/README.md#commands).
+See [build instructions](../docs/dev/build.md) and [test commands](../docs/dev/testing.md#commands).

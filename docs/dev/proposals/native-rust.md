@@ -1,8 +1,8 @@
 # Rust backend and thin clients
 
-[The browser SDK](../../client.md) handles Cascade, Simulator and Live voice.
+[The browser SDK](../../../client/README.md) handles Cascade, Simulator and Live voice.
 SvelteKit still validates requests and relays streams to Rust subprocesses.
-Chat imports TypeScript message classes and types. Model selection reads
+Chat uses plain Rust message snapshots. Model selection reads
 the generated catalog.
 
 ## Proposed shape
@@ -24,9 +24,8 @@ and tool policy. Editable prompts and raw payloads remain explicit debug feature
 
 ## Small migration steps
 
-1. **Move Chat and recorded speech to the client.** Use plain message and
-   event values and get model configuration from the host. Remove the remaining
-   playground imports of the standalone TypeScript runtime.
+1. **Move Chat and recorded speech to the client.** Keep plain messages and
+   events. Get model configuration from the host.
 2. **Replace the development bridge.** Build one Rust host example with streamed
    HTTP chat, speech and the existing browser session protocol. Import the crate
    directly instead of spawning a process per request. Preserve session IDs,
@@ -38,22 +37,10 @@ and tool policy. Editable prompts and raw payloads remain explicit debug feature
    after the Rust host passes the same flows. Node may remain an asset-build and
    test tool.
 
-The standalone npm APIs remain in maintenance mode. Retiring an existing export
-requires a migration path and a major release.
+## Provider replay
 
-## Scope decisions before deletion
-
-Do not port every old feature automatically. Use the [compatibility matrix](../../native.md#compatibility-and-remaining-work)
-to decide which gaps need a Rust implementation and which to retire: AWS Bedrock/
-Nova Sonic, additional live/STT adapters, incremental TTS, standalone image helpers
-and the patch helper. Document those decisions before dropping the corresponding
-TypeScript APIs. Keep existing Rust-supported Chat, Voice, Cascade, Simulator and
-Live voice working throughout.
-
-Remove duplication and fix behavior rather than reorganizing code for appearance.
-One larger issue still needs separate work:
-raw provider replay metadata can override edited neutral messages. Detect or
-reconcile those edits before presenting persisted conversations as freely editable.
+Replaying the original provider response can override edits to persisted messages.
+Detect or reconcile those edits before exposing general history editing.
 
 ## WebRTC and frontend integration
 

@@ -40,7 +40,7 @@ it('returns an actionable error when the example binary is missing', async () =>
 	const child = childProcess();
 	const response = nativeChat(input, new AbortController().signal);
 	child.emit('error', new Error('ENOENT'));
-	expect(await response.text()).toContain('npm run native:build');
+	expect(await response.text()).toContain('cargo build --examples');
 });
 it('closes the response stream when the incoming request is aborted', async () => {
 	const child = childProcess();

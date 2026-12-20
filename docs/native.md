@@ -4,7 +4,7 @@ Embed the `aiwrapper` crate in your application. It handles provider protocols,
 tool execution and conversation state. Your application owns authentication,
 storage, media devices and the connection to the frontend.
 
-- [First model call](../native/README.md) · [Offline mock](#offline-mock-providers)
+- [First model call](../README.md#generate-text) · [Offline mock](#offline-mock-providers)
 - [Tool loop](#inference-and-tools) · [Compression](#context-compression) · [Usage](usage.md)
 - [Live voice](#live-voice-and-speech) · [Cascade](native-cascade.md#runtime-boundaries) · [Provider coverage](#compatibility-and-remaining-work)
 
@@ -20,7 +20,7 @@ checkout, use this dependency in the application's `Cargo.toml`.
 
 ```toml
 [dependencies]
-aiwrapper = { path = "../aiwrapper/native" }
+aiwrapper = { path = "../aiwrapper" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
 ```
@@ -71,8 +71,7 @@ async fn example() -> Result<()> {
 `Lang::ask` returns a conversation. `Lang::chat` appends one model turn to a
 mutable conversation, including partial output on failure. A one-turn provider
 call returns tool requests without executing them. `ChatAgent` owns execution
-and repeats inference, with an eight-call default limit. This differs from the
-TypeScript provider API, which executes local handlers inside a provider call.
+and repeats inference, with an eight-call default limit.
 
 Each agent accepts an exclusive mutable borrow. Share an `Arc<Lang>` across
 agents to reuse the HTTP client; keep one agent per active conversation.
@@ -197,7 +196,7 @@ a 180-second idle read timeout (long streams are not cut off) and redirects
 disabled. `ReqwestTransport::with_client`
 accepts an existing client with the host's timeout, proxy and TLS configuration.
 
-To inject your own HTTP client, implement [`HttpTransport::send`](../native/src/transport.rs)
+To inject your own HTTP client, implement [`HttpTransport::send`](../src/transport.rs)
 and pass the transport to `Lang::with_transport`. Here is the same boundary
 using the built-in transport.
 
@@ -243,9 +242,9 @@ arrives through a polled stream, so a host can apply backpressure directly.
 
 The [development playground](../playground/README.md) uses a SvelteKit bridge
 to run Rust examples. A Rust application imports the crate directly.
-See [`sandbox.rs`](../native/examples/sandbox.rs) for Chat with `add` and
-`get_time`, [`speech.rs`](../native/examples/speech.rs) for recordings and
-[`cascade.rs`](../native/examples/cascade.rs) for persistent voice sessions.
+See [`sandbox.rs`](../examples/sandbox.rs) for Chat with `add` and
+`get_time`, [`speech.rs`](../examples/speech.rs) for recordings and
+[`cascade.rs`](../examples/cascade.rs) for persistent voice sessions.
 
 ## Live voice and speech
 
@@ -394,7 +393,7 @@ work without cancelling the host's parent token. Reconnects remain a host choice
 
 ## Speech clients
 
-Use [`speech::Speech`](../native/src/speech.rs) for one recording or one text
+Use [`speech::Speech`](../src/speech.rs) for one recording or one text
 segment at a time. The host passes a key and base URL for the chosen service.
 
 | Task | Methods |
@@ -403,7 +402,7 @@ segment at a time. The host passes a key and base URL for the chosen service.
 | Stream PCM from text | `speak` for OpenAI, `speak_deepgram` for Aura, `speak_elevenlabs` for ElevenLabs |
 | Stream PCM with character timing | `speak_elevenlabs_timed` |
 
-For continuous microphone input, [`speech_stream`](../native/src/speech-stream.rs)
+For continuous microphone input, [`speech_stream`](../src/speech_stream.rs)
 provides Deepgram Flux and the contracts for custom transcription and speech
 providers. See [Cascade](native-cascade.md#runtime-boundaries) for how to
 connect these providers and report playback.
@@ -424,10 +423,8 @@ connect these providers and report playback.
 | Speech | Recorded OpenAI, Google Cloud and Gemini transcription, streaming Deepgram Flux, OpenAI/ElevenLabs/Deepgram Aura synthesis |
 | Cascade | Rust STT → LLM → TTS through LiveSession/LiveAgent; browser at `/cascade` |
 | Native live models | Gemini and OpenAI: PCM, text, images, manual tools, transcripts, interruption events and lifecycle controls |
-| AWS Bedrock / Nova Sonic | Available in the npm package |
-| Other realtime STT/live providers and incremental TTS | See the [npm speech adapters](speech.md) and [live providers](live-sessions.md) |
 | Model catalog | Embedded AIModels catalog (default `catalog` feature): `models()`, default output limits, Responses reasoning gating |
-| Standalone image-generation facade, patch helper | Available in npm. Rust also supports image generation through Responses |
+| Image generation | Through OpenAI Responses |
 
 See the [hosting proposal](dev/proposals/native-rust.md) for work under consideration.
 Unsupported image tool results are rejected for Chat Completions and Ollama.
@@ -473,7 +470,7 @@ callback performs no I/O; capture a mutex or atomics for test recording.
 
 The interactive mode deliberately rejects summary and structured-output requests.
 Supply explicit fixtures with `from_fn` instead of treating an echo as a summary.
-The [compression scenarios](../native/tests/mock_compression.rs) simulate a task
+The [compression scenarios](../tests/mock_compression.rs) simulate a task
 that completes numbered reads. Each large tool result forces bounded summaries;
 the next read must follow the progress retained in the projected context. Tests
 cover repeated compression, Unicode and escaped data, saved-history restart,
@@ -487,13 +484,13 @@ Run just the mock scenarios with:
 cargo test --locked -p aiwrapper --test mock --test mock_compression
 ```
 
-For manual offline chat, run `AIWRAPPER_NATIVE_MOCK=1 npm run sandbox:native`
+For manual offline chat, run `AIWRAPPER_NATIVE_MOCK=1 npm --prefix playground run dev`
 and send `tool: add {"a":2,"b":3}`. Leave
 `AIWRAPPER_COMPRESSION_TOKENS` unset in this interactive mode; compression uses
 the programmable fixtures above. No API key is needed for the native process.
 
 ### Checks
 
-See the [test commands](../tests/README.md#commands) for deterministic Rust,
-browser and process checks. [Live provider tests](../tests/README.md#rust-provider-tests)
+See the [test commands](dev/testing.md#commands) for deterministic Rust,
+browser and process checks. [Live provider tests](dev/testing.md#rust-provider-tests)
 require credentials and can incur charges.
