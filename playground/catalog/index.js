@@ -13258,6 +13258,8 @@ var providers = {
         "creator": "google",
         "include": [
           "gemini-helium",
+          "gemini-live-1",
+          "gemini-live-duplex-1",
           "gemini-nano-banana-3",
           "gemini-transcribe-1",
           "gemini-transcribe-live-1"
