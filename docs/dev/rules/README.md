@@ -19,7 +19,6 @@ Repository-specific workflows:
 
 - [Testing](how-to-test.md)
 - [Publishing](how-to-publish.md)
-- [Agent actions](../actions-for-agents/README.md)
 
 The shared docs are a pinned Git submodule. See
 [dependency updates](../dependency-updates.md#shared-agent-guidance) for setup and

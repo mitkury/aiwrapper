@@ -20,7 +20,7 @@ These guides describe this checkout. The npm package and Rust crate release inde
 
 - [Build](dev/build.md) · [Tests and live checks](dev/testing.md) · [Publishing](dev/rules/how-to-publish.md)
 - [AIModels catalog](dev/aimodels.md) · [Dependency updates](dev/dependency-updates.md)
-- [Development rules](dev/rules/README.md) · [Agent actions](dev/actions-for-agents/README.md) · [Shared guidance](airul/README.md)
+- [Development rules](dev/rules/README.md) · [AIRul actions](airul/README.md#actions) · [Shared rules](airul/README.md#rules)
 
 ## Proposals
 

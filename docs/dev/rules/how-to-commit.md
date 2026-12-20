@@ -1,7 +1,6 @@
 # Commit format
 
-Apply the [shared commit rules](../../airul/rules/how-to-commit.md).
-Use an imperative message with a typed prefix:
+Use a typed prefix.
 
 | Prefix | Change |
 | --- | --- |

@@ -1,7 +1,5 @@
 # How to code here
 
-Apply the [shared code rules](../../airul/rules/how-to-code.md).
-
 The browser SDK lives in `client/src/`. Keep relative imports ESM-compatible
 with explicit `.js` extensions. Use browser APIs and keep Node dependencies
 in development tools or the playground.

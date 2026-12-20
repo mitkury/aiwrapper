@@ -1,6 +1,5 @@
 # Pull requests
 
-Apply the [shared pull request rules](../../airul/rules/how-to-create-prs.md).
 Read the current workflows under `.github/workflows` for the required checks.
 
 Use a typed, imperative title following the [commit format](how-to-commit.md).

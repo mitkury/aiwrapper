@@ -1,6 +1,5 @@
 # Proposals
 
-Apply the [shared proposal rules](../../airul/rules/how-to-write-proposals.md).
 Write proposals under `docs/dev/proposals/` and link active work from the
 [documentation index](../../README.md).
 

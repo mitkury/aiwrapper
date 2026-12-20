@@ -1,7 +1,5 @@
 # Runtime architecture
 
-Apply the [shared architecture rules](../../airul/rules/how-to-architect.md).
-
 Keep these boundaries clear:
 
 - `aiwrapper/client` connects browsers to Rust sessions. Keep provider code, keys,
