@@ -16,7 +16,7 @@ the Rust examples before starting Vite. Keep this development server on loopback
 | Chat | `/` | Stream a response, call a local tool and inspect messages |
 | Voice | `/speech` | Transcribe a recording or synthesize text |
 | Cascade | `/cascade` | Combine transcription, a language model and a voice |
-| Simulator | `/simulator` | Move through five rooms and inspect the images sent on each turn |
+| Simulator | `/simulator` | Compare Cascade, Gemini Live 1 and Gemini Live Duplex 1 in five rooms |
 | Live voice | `/speech-to-speech` | Use OpenAI Realtime or Gemini Live directly |
 
 ### Without keys
@@ -44,7 +44,7 @@ incur provider charges.
 | Voice | `OPENAI_API_KEY` for recording transcription or OpenAI output. For ElevenLabs output, supply `ELEVENLABS_API_KEY` and a voice ID |
 | Cascade or Simulator with a microphone | `DEEPGRAM_API_KEY` for Flux and a language provider. Choose Aura to reuse the Deepgram key, or configure OpenAI or ElevenLabs output |
 | Cascade or Simulator with typed input | Turn the mic off and disable **Offline test**. Configure language and speech output only |
-| Live voice | `OPENAI_API_KEY` for OpenAI or `GOOGLE_API_KEY` for Gemini. Open `/speech-to-speech?input=room` to send the simulator view to Gemini |
+| Live voice | `OPENAI_API_KEY` for OpenAI or `GOOGLE_API_KEY` for Gemini. Select either Gemini model in the simulator toolbar to stream the room |
 
 For example, set `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` and open
 `/simulator?tts=deepgram`. Click **Start session**, allow microphone access,
@@ -60,7 +60,7 @@ in the browser. Voice session instructions reset on reload. For Ollama,
 ## Playback and inspection
 
 - Cascade and Simulator show [timing and request snapshots](../docs/native-cascade.md#turn-timeline). End a session to keep reviewing it. Starting a new session clears the review.
-- Live voice sends 24 kHz input to OpenAI and 16 kHz to Gemini. Both return 24 kHz PCM. OpenAI supports cancellation and truncation at the played cursor. For Gemini, speak to interrupt. **Stop playback** only silences local audio.
+- Live voice sends 24 kHz input to OpenAI and 16 kHz to Gemini. Both return 24 kHz PCM. OpenAI supports cancellation and truncation at the played cursor. For Gemini Live 1, **Stop playback** silences local audio. Duplex accepts overlapping speech and requires continuous microphone input. Muting sends silence and still counts toward usage.
 - Session events can contain transcripts, tool data and images. Review downloads before sharing them. Check the named service and error details when a request fails.
 
 ## Development bridge

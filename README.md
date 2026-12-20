@@ -57,8 +57,9 @@ result. Offline mode uses a mock model, so it cannot describe the room.
 
 For a spoken conversation, follow the [provider setup](playground/README.md#configuration).
 [Cascade](docs/native-cascade.md) lets you choose transcription, language and
-speech models separately. **Live voice** connects to OpenAI Realtime or Gemini
-Live. Both paths keep provider credentials on the server.
+speech models separately. The simulator also streams the same rooms to **Gemini
+Live 1** or **Gemini Live Duplex 1**. Choose **Live voice** for OpenAI Realtime
+or a voice-only Gemini session. Provider credentials stay on the server.
 
 ## From TypeScript to Rust
 

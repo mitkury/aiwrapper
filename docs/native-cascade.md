@@ -176,8 +176,8 @@ Multilingual mode uses immediate interruptions and disables English listening cu
 
 ### Choosing silence
 
-The Rust playground host exposes `keep_silent` in Cascade, Simulator, and Live
-voice. Default instructions ask the model to call it alone, without spoken text,
+The Rust playground host exposes `keep_silent` in Cascade, Gemini Live 1 and
+OpenAI Realtime. Gemini Live Duplex 1 manages silence continuously. Default instructions ask the model to call it alone, without spoken text,
 when the current input needs no reply (such as a filler, background remark, or a
 request to wait). It uses the existing silent-tool behavior: record the result
 without starting a follow-up response, and keep listening. The call and result
@@ -365,8 +365,8 @@ cancels owned work without cancelling the caller's parent token.
 Browser playback accepts speech generated ahead of listening, up to 120 seconds,
 16 MiB of decoded samples, or 4,096 chunks. Reaching a playback limit stops the
 session with an explicit error and requires reconnecting. It is not labeled as
-a user interruption. Only audio actually played is acknowledged. For Gemini Live, this adapter can stop local playback
-but cannot explicitly cancel generation.
+a user interruption. Only audio actually played is acknowledged. Gemini Live 1 supports a local playback stop. Duplex manages
+overlapping speech itself.
 
 The example host uses one persistent Rust process per session over bounded
 NDJSON. The playground bridge owns process startup, a maximum of eight sessions,

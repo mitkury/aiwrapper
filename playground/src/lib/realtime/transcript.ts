@@ -35,8 +35,7 @@ export function updateTranscript(
 ): TranscriptRow[] {
 	const prefix = event.input ? 'in' : 'out';
 	const key = event.id == null ? undefined : `${prefix}:${event.id}`;
-	// Gemini streams fragments without item IDs. Its finished packet can
-	// contain the final fragment or just mark the end of the transcript.
+	// Gemini Live sends anonymous fragments. Duplex gives each overlapping caption its own ID.
 	let index = -1;
 	if (key !== undefined) {
 		index = rows.findIndex((row) => row.id === key && row.textOutput === event.text_output);

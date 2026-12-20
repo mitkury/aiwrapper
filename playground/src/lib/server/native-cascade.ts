@@ -35,7 +35,7 @@ export function cascadeConfig() {
 				voice: env.OPENAI_SPEECH_TO_SPEECH_VOICE || 'marin'
 			},
 			google: {
-				model: env.GEMINI_LIVE_MODEL || 'gemini-3.8-live',
+				model: env.GEMINI_LIVE_MODEL || 'gemini-live-1',
 				voice: env.GEMINI_LIVE_VOICE || 'Kore'
 			}
 		}
@@ -96,7 +96,14 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 		clearTimeout(lifetime);
 		signal.removeEventListener('abort', stop);
 		sessions.delete(id);
-		child.kill();
+		if (v.live && child.exitCode === null && child.stdin.writable) {
+			// Give Rust time to end the provider session before closing the socket.
+			child.stdout.resume();
+			child.stdin.end('{"type":"close"}\n');
+			const timeout = setTimeout(() => child.kill(), 3000);
+			timeout.unref();
+			child.once('close', () => clearTimeout(timeout));
+		} else child.kill();
 		try {
 			controller.close();
 		} catch {

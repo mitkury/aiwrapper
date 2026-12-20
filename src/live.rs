@@ -109,8 +109,11 @@ impl LiveSender {
         }
     }
     pub async fn send_tool_results(&self, results: &[LiveToolResult]) -> Result<()> {
+        self.deliver_results(results, false).await
+    }
+    async fn deliver_results(&self, results: &[LiveToolResult], is_error: bool) -> Result<()> {
         match &self.backend {
-            SenderBackend::Socket(sender) => sender.send_tool_results(results).await,
+            SenderBackend::Socket(sender) => sender.send_tool_results(results, is_error).await,
             SenderBackend::Cascade(sender) => sender.send_tool_results(results).await,
         }
     }

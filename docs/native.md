@@ -249,10 +249,10 @@ See [`sandbox.rs`](../examples/sandbox.rs) for Chat with `add` and
 ## Live voice and speech
 
 ```rust,no_run
-use aiwrapper::{live::*, Role};
+use aiwrapper::live::*;
 async fn example() -> aiwrapper::Result<()> {
     let mut config = LiveConfig::new(
-        LiveProvider::Google, "gemini-3.8-live",
+        LiveProvider::Google, "gemini-live-1",
         std::env::var("GOOGLE_API_KEY").expect("API key"),
     );
     config.instructions = "Keep spoken answers brief.".into();
@@ -260,7 +260,7 @@ async fn example() -> aiwrapper::Result<()> {
         serde_json::json!({"slidingWindow": {}}));
     config.settings.insert("sessionResumption".into(), serde_json::json!({}));
     let mut session = config.connect().await?;
-    session.sender.send_text("Hello", Role::User, true).await?;
+    session.sender.send_realtime_text("Hello").await?;
     while let Some(event) = session.receiver.next_event().await? {
         if matches!(event, LiveEvent::ResponseEnded) { break; }
         // Forward PCM, transcripts and tool calls to the appropriate host task.
@@ -275,6 +275,16 @@ Clone the sender for a microphone task while another task reads events. Frames
 are mono signed 16-bit little-endian PCM: Gemini input is 16 kHz, OpenAI input
 24 kHz, and output is 24 kHz. The host resamples and owns device playback.
 
+[Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1)
+uses `BidiGenerateContent`. Pass `gemini-live-duplex-1` to the same constructor
+for [Live Interactions](https://aistudio.google.com/docs/live-api/live-interactions).
+For [Duplex](https://aistudio.google.com/docs/live-api/duplex), feed
+`append_audio` continuously, including zero PCM during mute. Use `append_image`
+for one JPEG per second. Track overlapping captions by transcript ID. Each
+`ResponseEnded` marks an audio stream ending. Duplex accepts JSON tool results
+and handles overlap itself. It has no typed turns, `end_audio`, silent tool
+scheduling or Bidi resumption. Call `close` to cancel the interaction.
+
 The public session handles delegate to a private socket backend. Gemini/OpenAI
 protocol state, pending-call transfer during resumption, and receive-task
 cancellation stay inside that backend; `LiveAgent` uses the shared handles.
@@ -283,7 +293,7 @@ See the [Rust cascade guide](native-cascade.md) for the browser test path,
 provider setup, playback semantics, and current limits.
 
 Live tool results contain JSON plus an optional `images: Vec<LiveImage>`.
-Use base64 JPEG/PNG bytes. Gemini keeps images inside their function response;
+Use base64 JPEG/PNG bytes. Gemini Bidi keeps images inside their function response;
 OpenAI sends them as an adjacent user image item before continuing. Cancelled
 results suppress both JSON and images. The text API’s `tool-content` envelope
 is not a live result format. `LiveSession` leaves execution to the host: respond to `ToolCall` with
@@ -293,7 +303,7 @@ Duplicate, unknown or mismatched results fail before writing the batch.
 
 A silent tool (`ToolDefinition::silent`, or `Tool::silent()`) ends the model's
 turn: its result is recorded without prompting a reply. Use it for a tool the
-model calls when it should say nothing. Gemini declares it non-blocking and
+model calls when it should say nothing. Gemini Bidi declares it non-blocking and
 schedules its result `SILENT`; OpenAI records the output without
 `response.create`. A host that must never play sound after such a call should
 still drop audio until the next turn, since the model decides when to call it.
@@ -357,14 +367,14 @@ it as `LiveConfig.resumption` only when resuming that same handle. It carries
 pending and cancelled calls; completed calls can reach the host’s durable
 result cache again. Fresh connections reject unrelated results.
 
-Use `send_text(context, Role::User, false)` for silent history/context.
+Use `send_text(context, Role::User, false)` only on models that support silent history. Gemini Live 1 does not accept Bidi history seeding.
 `send_realtime_text(input)` instead sends user activity. `SpeechStarted` retains
 the provider’s utterance ID; `TranscriptionFailed` is a nonfatal event.
 `next_events()` drains the events from one provider message together when
 forwarding them over another transport.
 
 Set `LiveConfig.ephemeral = true` for a provisioned Gemini token. The default
-endpoint uses the constrained Live method and `access_token` authentication.
+Bidi endpoint uses the constrained Live method and `access_token`. Live Interactions uses `auth_token`.
 The host still owns provisioning, expiration, permissions and reconnect policy.
 Custom transport headers and endpoints support private proxies.
 

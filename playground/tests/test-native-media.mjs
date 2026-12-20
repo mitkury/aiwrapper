@@ -126,14 +126,50 @@ async function localCascade(provider, tts, ttsModel = 'fixture', expectedCue = '
     assert(completed, `${provider} did not reach the configured keyless endpoint`);
   } finally { clearTimeout(timeout); child.kill(); }
 }
-async function live(provider) {
+async function live(provider, model = 'fixture') {
+  const duplex = model === 'gemini-live-duplex-1';
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
-  let setup = false, input = false, result = false;
+  let setup = false, input = false, result = false, video = false, cancelled = false;
   server.on('connection', socket => socket.on('message', bytes => {
     const value = JSON.parse(bytes);
     const send = value => socket.send(JSON.stringify(value));
-    if (value.setup || value.type === 'session.update') {
+    if (duplex) {
+      switch (value.event_type) {
+        case 'interaction.create':
+          assert.equal(value.model, model);
+          assert(!value.system_instruction.includes('keep_silent'));
+          assert.deepEqual(value.tools.map(tool => tool.name), ['get_time', 'add']);
+          setup = true;
+          send({ event_type: 'interaction.created', interaction_id: 'session' });
+          break;
+        case 'input.video.append':
+          assert.equal(value.mime_type, 'image/jpeg');
+          video = true;
+          break;
+        case 'input.audio.append':
+          assert.deepEqual(Buffer.from(value.data, 'base64'), pcm);
+          input = true;
+          send({ event_type: 'function_call', call_id: 'sum', name: 'add', arguments: { a: 2, b: 3 } });
+          break;
+        case 'function_result':
+          if (value.call_id === 'sum') {
+            assert.equal(value.result, 5);
+            assert.equal(value.is_error, false);
+            send({ event_type: 'function_call', call_id: 'invalid', name: 'add', arguments: {} });
+            break;
+          }
+          assert.equal(value.call_id, 'invalid');
+          assert.equal(value.is_error, true);
+          result = true;
+          send({ event_type: 'output.audio.append', data: pcm.toString('base64') });
+          break;
+        case 'interaction.cancel':
+          cancelled = true;
+          break;
+        default: assert.fail('Unexpected Duplex command');
+      }
+    } else if (value.setup || value.type === 'session.update') {
       setup = true;
       send(provider === 'google' ? { setupComplete: {} } : { type: 'session.updated', session: {} });
     } else if (value.realtimeInput?.audio || value.type === 'input_audio_buffer.append') {
@@ -166,7 +202,7 @@ async function live(provider) {
   const timeout = setTimeout(() => child.kill(), 10_000);
   const closed = once(child, 'close');
   const send = value => child.stdin.write(JSON.stringify(value) + '\n');
-  send({ live: true, offline: false, microphone: true, provider, model: 'fixture', voice: 'voice', sttModel: '', tts: 'openai', ttsModel: '' });
+  send({ live: true, offline: false, microphone: true, provider, model, voice: 'voice', sttModel: '', tts: 'openai', ttsModel: '' });
   let heard = false, tool = false;
   try {
     for await (const line of createInterface({ input: child.stdout })) {
@@ -176,6 +212,7 @@ async function live(provider) {
       const event = packet.event;
       if (event?.state?.kind === 'connected') {
         assert.equal(event.state.inputSampleRate, provider === 'google' ? 16000 : 24000);
+        if (duplex) send({ type: 'image', data: '/9j/', mime: 'image/jpeg' });
         send({ type: 'audio', samples: [0, 1, 32767, -32768] });
       }
       if (event?.type === 'audio') {
@@ -185,6 +222,7 @@ async function live(provider) {
       }
     }
     await closed;
+    if (duplex) assert(video && cancelled);
     assert(setup && input && result && tool && heard, `${provider} live host did not complete`);
   } finally {
     clearTimeout(timeout); child.kill();
@@ -210,7 +248,8 @@ try {
   await localCascade('openai-compatible', 'openai', 'gpt-4o-mini-tts', '[amused]');
   await localCascade('openai-compatible', 'openai', 'gpt-4o-mini-tts', '', '');
   await localCascade('openai-compatible', 'openai', 'eleven_v3');
-  await live('google');
+  await live('google', 'gemini-live-1');
+  await live('google', 'gemini-live-duplex-1');
   await live('openai');
   console.log('Native media: transcription, speech, keyless Cascade endpoints, Ollama URL alias, live protocols, tools, PCM and errors passed.');
 } finally { http.closeAllConnections(); http.close(); }

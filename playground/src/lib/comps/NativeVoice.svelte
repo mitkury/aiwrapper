@@ -19,6 +19,7 @@
 		List,
 		ChevronDown
 	} from 'lucide-svelte';
+	import { models } from '../../../catalog/index.js';
 	import { spaces } from '$lib/simulator/spaces';
 
 	import RoomSimulator from './RoomSimulator.svelte';
@@ -44,7 +45,10 @@
 	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
 	import { ListeningCue } from '$lib/realtime/listening-cue';
 	let timelineView = $state<{ inspect: (turnId: number) => void }>();
-	let { live = false, simulator = false }: { live?: boolean; simulator?: boolean } = $props();
+	let { live: initialLive = false, simulator = false }: { live?: boolean; simulator?: boolean } =
+		$props();
+	let live = $state(false);
+	const geminiModels = ['gemini-live-1', 'gemini-live-duplex-1'];
 	let liveDefaults: Record<string, { model: string; voice: string }> = {};
 	let ready = $state(false);
 	let instructions = $state('');
@@ -55,6 +59,8 @@
 		provider = $state<ProviderId>('anthropic'),
 		model = $state(''),
 		sttModel = $state('flux-general-en');
+	const liveId = $derived(model.replace(/^models\//, ''));
+	const duplex = $derived(live && provider === 'google' && liveId === 'gemini-live-duplex-1');
 	const languageProvider = $derived(getProviderConfig(provider));
 	const speechDefaults = {
 		elevenlabs: { label: 'ElevenLabs', model: 'eleven_v4_turbo', voice: 'CwhRBWXzGAHq8TQ4Fs17' },
@@ -84,7 +90,7 @@
 		text = $state(''),
 		mic = $state(true);
 	let space = $state.raw(spaces[0]);
-	let composerInput: HTMLInputElement;
+	let composerInput = $state<HTMLInputElement>();
 	async function showSettings() {
 		settingsOpen = true;
 		await tick();
@@ -246,6 +252,7 @@
 		}
 		if (
 			live &&
+			!duplex &&
 			provider === 'google' &&
 			(e.type === 'response-ended' || e.type === 'interrupted')
 		) {
@@ -315,9 +322,7 @@
 		}
 		log(e.type, e);
 	}
-	async function connect() {
-		if (!ready || phase !== 'Disconnected') return;
-		sessionOffline = offline;
+	function clearSession() {
 		error = undefined;
 		micStatus = 'Waiting for microphone';
 		micLevel = 0;
@@ -331,6 +336,11 @@
 		followConversation = true;
 		muted = false;
 		selected = null;
+	}
+	async function connect() {
+		if (!ready || phase !== 'Disconnected') return;
+		sessionOffline = offline;
+		clearSession();
 		started = performance.now();
 		const agent = new AgentClient({ url: '/api/cascade' });
 		client = agent;
@@ -456,11 +466,38 @@
 		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
 		phase = 'Disconnected';
 	}
+	function currentSettings() {
+		return { provider, model, voice, instructions, offline, mic };
+	}
+	const saved = new Map<string, ReturnType<typeof currentSettings>>();
+	let prompts: { live: string; duplex: string };
+	const mode = $derived(live ? liveId : 'cascade');
+
+	function chooseMode(next: string) {
+		if (phase !== 'Disconnected' || next === mode) return;
+		saved.set(mode, currentSettings());
+		const previous = saved.get(next);
+		live = next !== 'cascade';
+		if (previous) {
+			({ provider, model, voice, instructions, offline, mic } = previous);
+		} else {
+			provider = 'google';
+			model = next;
+			voice = duplex ? 'Fola' : liveDefaults.google.voice;
+			instructions = duplex ? prompts.duplex : prompts.live;
+			offline = false;
+			mic = true;
+		}
+		clearSession();
+	}
+
 	function chooseProvider() {
 		if (live) {
 			model = liveDefaults[provider].model;
 			voice = liveDefaults[provider].voice;
-			cameraSource = 'off';
+			instructions = duplex ? prompts.duplex : prompts.live;
+			if (duplex) mic = true;
+			if (provider !== 'google') cameraSource = 'off';
 			return;
 		}
 		model = configured[provider]?.model || languageProvider.defaultModel;
@@ -475,7 +512,9 @@
 		fetch('/api/cascade')
 			.then((r) => r.json())
 			.then((v) => {
-				instructions = live ? v.instructions.live : v.instructions.cascade;
+				prompts = v.instructions;
+				instructions = v.instructions.cascade;
+				liveDefaults = v.live;
 				listenerInstructions = v.instructions.listener;
 				deliveryProfiles = v.instructions.delivery;
 				const params = new URLSearchParams(window.location.search);
@@ -483,15 +522,13 @@
 				configured = v.language;
 				ready = true;
 				keys = v;
-				if (live) {
-					liveDefaults = v.live;
-					provider = simulator ? 'google' : 'openai';
+				if (initialLive && !simulator) {
+					live = true;
+					provider = 'openai';
 					offline = false;
-					mic = true;
-				}
-				chooseProvider();
-				if (live && simulator) cameraSource = 'room';
-				if (!live) {
+					chooseProvider();
+				} else {
+					chooseProvider();
 					if (params.get('stt') === 'flux-general-multi') sttModel = 'flux-general-multi';
 					const requested = params.get('tts');
 					if (requested === 'deepgram' || requested === 'openai' || requested === 'elevenlabs') {
@@ -502,6 +539,9 @@
 					chooseSpeech();
 					if (tts === 'elevenlabs' && v.voice) voice = v.voice;
 					offline = !(configured[provider]?.configured && keys.deepgram && keys[tts]);
+					const modeParam = params.get('mode');
+					if (simulator && modeParam && geminiModels.includes(modeParam)) chooseMode(modeParam);
+					else if (initialLive) chooseMode(v.live.google.model.replace(/^models\//, ''));
 				}
 			})
 			.catch(fail);
@@ -512,13 +552,14 @@
 </script>
 
 <svelte:head
-	><title>{live ? 'Live voice' : simulator ? 'Visual simulator' : 'Cascade'} · AIWrapper</title
+	><title
+		>{simulator ? 'Visual simulator' : initialLive ? 'Live voice' : 'Cascade'} · AIWrapper</title
 	></svelte:head
 >
 <main class="agent-lab">
 	<section class="session-bar" class:connected aria-label="Session controls">
 		<div class="page-heading">
-			<h1>{live ? 'Live voice' : simulator ? 'Visual simulator' : 'Cascade'}</h1>
+			<h1>{simulator ? 'Visual simulator' : initialLive ? 'Live voice' : 'Cascade'}</h1>
 			<div class="provider-summary">
 				{#if !ready}Loading providers…
 				{:else if offline}Offline test · Text only
@@ -526,6 +567,10 @@
 					{#if !live && mic}Deepgram{sttModel === 'flux-general-multi' ? ' Multilingual' : ''}
 						<ArrowRight size={13} />{/if}
 					{languageProvider.label}
+					{#if live && camera}
+						· {connected
+							? `${frameId} frame${frameId === 1 ? '' : 's'} sent`
+							: 'Up to 1 frame/s'}{/if}
 					{#if !live}<ArrowRight size={13} /> {speechDefaults[tts].label}{/if}
 					{#if useListener}
 						· Listening cues{/if}
@@ -546,11 +591,30 @@
 					: playing && connected
 						? 'Speaking'
 						: connected && phase === 'Listening' && (offline || !mic || muted)
-							? 'Ready for text'
+							? duplex
+								? 'Mic muted'
+								: 'Ready for text'
 							: phase}</span
 			>
 		</div>
 		<div class="session-actions">
+			{#if simulator}
+				<select
+					class="input-mode"
+					aria-label="Conversation mode"
+					value={mode}
+					disabled={!ready || phase !== 'Disconnected'}
+					onchange={(event) => chooseMode(event.currentTarget.value)}
+				>
+					<option value="cascade">Cascade</option>
+					{#each geminiModels as id}
+						<option value={id}>{models.id(id)?.name ?? id}</option>
+					{/each}
+					{#if live && !geminiModels.includes(mode)}
+						<option value={mode}>{mode}</option>
+					{/if}
+				</select>
+			{/if}
 			{#if !live || provider === 'google'}
 				<select
 					class="input-mode"
@@ -598,7 +662,11 @@
 						: mic
 							? 'Turn microphone off'
 							: 'Turn microphone on'}
-				disabled={offline || !ready || phase === 'Connecting' || (connected && !micReady)}
+				disabled={offline ||
+					!ready ||
+					(duplex && !connected) ||
+					phase === 'Connecting' ||
+					(connected && !micReady)}
 				onclick={() => {
 					if (connected) mute();
 					else mic = !mic;
@@ -607,7 +675,7 @@
 				{#if mic && !muted && !offline}<Mic size={17} />{:else}<MicOff size={17} />{/if}
 				{offline || !mic ? 'Mic off' : muted && connected ? 'Mic muted' : 'Mic on'}
 			</button>
-			{#if connected}<button onclick={stopReply}
+			{#if connected && !duplex}<button onclick={stopReply}
 					><Volume2 size={17} />{live && provider === 'google'
 						? 'Stop playback'
 						: 'Stop reply'}</button
@@ -633,11 +701,6 @@
 								? 'Microphone muted'
 								: micStatus}</span
 				>
-				{#if simulator && offline && !connected && configured.google?.configured}
-					<a class="text-button" href="/speech-to-speech?input=room"
-						>Talk in this room with Gemini Live</a
-					>
-				{/if}
 				{#if offline && !connected}<button class="text-button" onclick={showSettings}
 						>Change mode</button
 					>{/if}
@@ -717,7 +780,9 @@
 							? 'Session ended'
 							: offline || !mic
 								? 'Text input'
-								: 'Voice + text'}</span
+								: duplex
+									? 'Voice only'
+									: 'Voice + text'}</span
 				>
 			</div>
 			<div
@@ -778,26 +843,32 @@
 							{connected
 								? mic && !offline && !muted
 									? 'Listening for your voice'
-									: 'Send a message'
+									: duplex
+										? 'Microphone muted'
+										: 'Send a message'
 								: 'Start a conversation'}
 						</h3>
 						<p>
-							{offline
-								? 'Type a message to test the pipeline with an echo reply.'
-								: connected
-									? 'Your messages and the agent’s replies will appear here.'
-									: mic
-										? 'Start a session to talk to your agent or send a message.'
-										: 'Start a session to send a message.'}
+							{duplex
+								? connected
+									? 'You can speak while Gemini is talking.'
+									: 'Start a session and speak naturally. Gemini listens continuously, even while talking. Muted time still counts toward usage.'
+								: offline
+									? 'Type a message to test the pipeline with an echo reply.'
+									: connected
+										? 'Your messages and the agent’s replies will appear here.'
+										: mic
+											? 'Start a session to talk to your agent or send a message.'
+											: 'Start a session to send a message.'}
 						</p>
-						{#if cameraSource === 'room'}
+						{#if cameraSource === 'room' && !duplex}
 							<div class="prompts">
 								<small>Try asking</small>
 								{#each ['What do you see?', space.question, 'What changed since we started?'] as prompt}
 									<button
 										onclick={() => {
 											text = prompt;
-											composerInput.focus();
+											composerInput?.focus();
 										}}>{prompt}<ArrowUpRight size={15} /></button
 									>
 								{/each}
@@ -806,28 +877,28 @@
 					</div>
 				{/each}
 			</div>
-			<form
-				class="message-form"
-				onsubmit={(e) => {
-					e.preventDefault();
-					send();
-				}}
-			>
-				<div class="composer">
-					<input
-						id="agent-message"
-						aria-label="Message"
-						bind:value={text}
-						bind:this={composerInput}
-						placeholder="Ask your agent…"
-					/>
-					<button
-						class="send-button"
-						aria-label="Send message"
-						disabled={!connected || !text.trim()}><Send size={17} /></button
-					>
-				</div>
-			</form>
+			{#if !duplex}<form
+					class="message-form"
+					onsubmit={(e) => {
+						e.preventDefault();
+						send();
+					}}
+				>
+					<div class="composer">
+						<input
+							id="agent-message"
+							aria-label="Message"
+							bind:value={text}
+							bind:this={composerInput}
+							placeholder="Ask your agent…"
+						/>
+						<button
+							class="send-button"
+							aria-label="Send message"
+							disabled={!connected || !text.trim()}><Send size={17} /></button
+						>
+					</div>
+				</form>{/if}
 		</section>
 	</div>
 
@@ -902,6 +973,7 @@
 					<div class="grid gap-4 md:grid-cols-3">
 						<label
 							>Provider<select
+								disabled={simulator}
 								aria-label="Live provider"
 								bind:value={provider}
 								onchange={chooseProvider}
@@ -918,10 +990,25 @@
 								>
 							</select></label
 						>
-						<label>Model<input aria-label="Live model ID" bind:value={model} /></label>
+						<label
+							>Model<input
+								aria-label="Live model ID"
+								readonly={simulator}
+								bind:value={model}
+								onchange={() => {
+									if (provider === 'google') {
+										instructions = duplex ? prompts.duplex : prompts.live;
+										if (duplex) mic = true;
+									}
+								}}
+							/></label
+						>
 						<label>Voice<input aria-label="Voice ID" bind:value={voice} /></label>
 					</div>
-					{#if provider === 'google'}<p class="text-sm text-neutral-600">
+					{#if duplex}<p class="text-sm text-neutral-600">
+							Voice only. Microphone audio and replies can overlap. End the session to stop usage.
+						</p>
+					{:else if provider === 'google'}<p class="text-sm text-neutral-600">
 							Speak to interrupt Gemini. Stop playback silences local audio; it does not cancel
 							generation.
 						</p>{/if}

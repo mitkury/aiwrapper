@@ -102,8 +102,16 @@ export async function microphone(
 
 export async function camera(
 	signal: AbortSignal,
-	{ source, fps = 1, preview }: CameraOptions,
-	screen: boolean,
+	{
+		source,
+		fps = 1,
+		preview,
+		screen,
+		limitToOneFps
+	}: CameraOptions & {
+		screen: boolean;
+		limitToOneFps?: boolean;
+	},
 	send: (data: string) => Promise<void>,
 	stop: () => void,
 	fail: (e: unknown) => void
@@ -130,25 +138,38 @@ export async function camera(
 		image = video;
 	}
 	const canvas = document.createElement('canvas');
-	canvas.width = 640;
+	const maxEdge = screen ? 1280 : limitToOneFps && image instanceof HTMLCanvasElement ? 960 : 640;
+	const interval = 1000 / (limitToOneFps ? Math.min(1, fps) : fps);
 	const ctx = canvas.getContext('2d')!;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	let busy = false;
 	async function snapshot() {
-		if (busy || signal.aborted) return;
-		const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width;
-		const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height;
-		if (!width || !height) return;
+		if (busy || signal.aborted || (limitToOneFps && timer !== undefined)) return;
+		clearTimeout(timer);
 		busy = true;
 		try {
-			canvas.height = Math.max(1, Math.round((640 * height) / width));
-			ctx.drawImage(image, 0, 0, 640, canvas.height);
-			await send(canvas.toDataURL('image/jpeg', 0.65).split(',')[1]);
+			const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width;
+			const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height;
+			if (!width || !height) return;
+			const scale = Math.min(1, maxEdge / Math.max(width, height));
+			const w = Math.max(1, Math.round(width * scale));
+			const h = Math.max(1, Math.round(height * scale));
+			if (canvas.width !== w) canvas.width = w;
+			if (canvas.height !== h) canvas.height = h;
+			ctx.drawImage(image, 0, 0, w, h);
+			await send(canvas.toDataURL('image/jpeg', maxEdge > 640 ? 0.8 : 0.65).split(',')[1]);
 		} finally {
 			busy = false;
+			// Sample the latest view after delivery. Never catch up by sending a burst.
+			if (!signal.aborted) {
+				timer = setTimeout(() => {
+					timer = undefined;
+					snapshot().catch(fail);
+				}, interval);
+			}
 		}
 	}
-	const timer = setInterval(() => snapshot().catch(fail), 1000 / fps);
-	signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+	signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
 	await snapshot();
 	return snapshot;
 }

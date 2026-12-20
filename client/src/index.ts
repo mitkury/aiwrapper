@@ -292,8 +292,11 @@ export class AgentClient {
 		try {
 			const snapshot = await camera(
 				video.signal,
-				options,
-				screen,
+				{
+					...options,
+					screen,
+					limitToOneFps: this.config.live && this.config.provider === 'google'
+				},
 				async (data) => {
 					const id = ++this.frame;
 					const capturedAtMs = Math.floor(performance.now() - this.started);

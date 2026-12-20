@@ -17,7 +17,7 @@ async fn live_voice_produces_audio_and_completes() {
             LiveProvider::Google,
             "GOOGLE_API_KEY",
             "GEMINI_LIVE_MODEL",
-            "gemini-3.8-live",
+            "gemini-live-1",
         ),
     ] {
         let api_key = std::env::var(key).expect("live key required");
@@ -26,14 +26,33 @@ async fn live_voice_produces_audio_and_completes() {
             .filter(|v| !v.is_empty())
             .unwrap_or(default_model.into());
         let mut config = LiveConfig::new(provider, model, api_key);
+        if config.is_duplex() {
+            config.instructions = "Greet the user briefly when the session starts.".into();
+            let mut session = config.connect().await.unwrap();
+            let mut clock = tokio::time::interval(Duration::from_millis(100));
+            let silence = speech::PcmFrame {
+                samples: vec![0; 1600],
+                sample_rate: 16000,
+            };
+            tokio::time::timeout(Duration::from_secs(15), async {
+                loop {
+                    tokio::select! {
+                        _ = clock.tick() => session.sender.append_audio(&silence).await.unwrap(),
+                        event = session.receiver.next_event() => match event.unwrap() {
+                            Some(LiveEvent::Audio { frame, .. }) if frame.samples.iter().any(|&s| s != 0) => break,
+                            None | Some(LiveEvent::Closed { .. }) => panic!("Duplex closed before greeting"),
+                            _ => {}
+                        }
+                    }
+                }
+            }).await.unwrap();
+            session.sender.close().await.unwrap();
+            continue;
+        }
         config.instructions = "Say hello briefly.".into();
         let mut session = config.connect().await.unwrap();
         for prompt in ["Say hello.", "Say goodbye."] {
-            session
-                .sender
-                .send_text(prompt, Role::User, true)
-                .await
-                .unwrap();
+            session.sender.send_realtime_text(prompt).await.unwrap();
             let mut audio = false;
             let mut ended = false;
             tokio::time::timeout(Duration::from_secs(30), async {

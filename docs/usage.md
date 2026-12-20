@@ -16,7 +16,7 @@ async fn example(openai_key: String, google_key: String) -> Result<()> {
             .with_usage_handler(record.clone()),
     )?;
     lang.ask("Hello", &ChatOptions::default()).await?;
-    let mut live = live::LiveConfig::new(live::LiveProvider::Google, "gemini-3.8-live", &google_key);
+    let mut live = live::LiveConfig::new(live::LiveProvider::Google, "gemini-live-1", &google_key);
     live.on_usage = Some(record.clone());
     let speech = speech::Speech::new(google_key, Provider::Google.base_url())?
         .with_usage_handler(record);
@@ -65,7 +65,7 @@ observed usage when the caller drops the in-flight operation. Agent tool rounds
 and compression use the same provider boundary and need no metering wrapper.
 
 Live usage is emitted as reports arrive, including cancelled/failed OpenAI
-responses. Gemini reports each billed turn. Continue polling the live receiver in Rust.
+responses. Gemini Bidi reports each billed turn. Duplex reports cumulative usage on provider completion or cancellation when a terminal event is received. Closing the socket locally can skip that final report. Continue polling the live receiver in Rust.
 
 No callback is emitted without a usage report. In particular, OpenAI PCM TTS,
 ElevenLabs WebSocket TTS, and the current Deepgram/ElevenLabs realtime

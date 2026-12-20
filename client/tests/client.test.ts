@@ -123,6 +123,50 @@ it('cancels a connection waiting for the host', async () => {
 	await rejected;
 });
 
+it.each([false, true])('samples the latest canvas without bursts (Gemini Live = %s)', async (live) => {
+	const { client, connect, commands } = host();
+	await connect({ live, provider: 'google' });
+	class Canvas {
+		width = 1280;
+		height = 720;
+		view = 'gallery';
+	}
+	vi.stubGlobal('HTMLCanvasElement', Canvas);
+	vi.stubGlobal('HTMLVideoElement', class {});
+	const source = new Canvas();
+	const drawImage = vi.fn();
+	const canvas = {
+		width: 0,
+		height: 0,
+		getContext: () => ({ drawImage }),
+		toDataURL: () => 'data:image/jpeg;base64,' + source.view
+	};
+	vi.stubGlobal('document', { createElement: () => canvas });
+	vi.useFakeTimers();
+	try {
+		await client.enableCamera({ source: source as unknown as HTMLCanvasElement, fps: 2 });
+		expect(canvas.width).toBe(live ? 960 : 640);
+		expect(canvas.height).toBe(live ? 540 : 360);
+		expect(commands[0]).toMatchObject({ type: 'image', mime: 'image/jpeg', data: 'gallery' });
+		if (live) expect(commands[0]).not.toHaveProperty('capturedAtMs');
+		else expect(commands[0]).toMatchObject({ id: 1, capturedAtMs: expect.any(Number) });
+		source.view = 'lab';
+		await client.captureFrame();
+		if (live) {
+			await vi.advanceTimersByTimeAsync(999);
+			expect(commands).toHaveLength(1);
+			await vi.advanceTimersByTimeAsync(1);
+		}
+		expect(commands[1]).toMatchObject({ data: 'lab' });
+		client.stopCamera();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(drawImage).toHaveBeenCalledTimes(2);
+	} finally {
+		vi.useRealTimers();
+		await client.close();
+	}
+});
+
 it('releases a camera granted after the session ended', async () => {
 	const { client, connect } = host();
 	await connect();

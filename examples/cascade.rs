@@ -280,6 +280,7 @@ async fn run() -> Result<()> {
 struct VoiceInstructions {
     cascade: String,
     live: String,
+    duplex: String,
     delivery: Vec<Delivery>,
 }
 
@@ -299,12 +300,11 @@ async fn connect(
 ) -> Result<(LiveSession, Option<listener::Listener>)> {
     let defaults: VoiceInstructions =
         serde_json::from_str(include_str!("voice-instructions.json"))?;
-    let mut instructions = config.instructions.unwrap_or(if config.live {
-        defaults.live
-    } else {
-        defaults.cascade
-    });
-    if instructions.encode_utf16().count() > 16000 {
+    if config
+        .instructions
+        .as_ref()
+        .is_some_and(|s| s.encode_utf16().count() > 16000)
+    {
         return Err(Error::Invalid(
             "system instructions exceed 16000 characters".into(),
         ));
@@ -325,9 +325,20 @@ async fn connect(
             }
         };
         let mut live = LiveConfig::new(provider, config.model, key(credential)?);
-        live.voice = config.voice;
-        live.instructions = instructions;
+        if !config.voice.is_empty() {
+            live.voice = config.voice;
+        }
         live.tools = tools;
+        let prompt = if live.is_duplex() {
+            if !config.microphone {
+                return Err(Error::Invalid("Duplex requires a microphone".into()));
+            }
+            live.tools.retain(|tool| !tool.silent);
+            defaults.duplex
+        } else {
+            defaults.live
+        };
+        live.instructions = config.instructions.unwrap_or(prompt);
         live.cancellation = cancel;
         if let Ok(endpoint) = std::env::var("AIWRAPPER_LIVE_ENDPOINT") {
             live.endpoint = endpoint;
@@ -338,6 +349,7 @@ async fn connect(
             .map(|session| (session, None))
             .map_err(|e| e.at_stage(ProviderStage::Live));
     }
+    let mut instructions = config.instructions.unwrap_or(defaults.cascade);
     let mut cues = BTreeMap::new();
     if !config.offline
         && !instructions.trim().is_empty()

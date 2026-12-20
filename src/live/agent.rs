@@ -87,7 +87,7 @@ pub enum LiveAgentEvent {
 struct Route {
     sender: LiveSender,
     generation: u64,
-    unsent: BTreeMap<String, LiveToolResult>,
+    unsent: BTreeMap<String, (LiveToolResult, bool)>,
 }
 struct Work {
     tool: Option<Tool>,
@@ -446,11 +446,14 @@ async fn execute(
         .await?;
     }
     let mut result = raw;
+    let mut failed = status != LiveToolStatus::Success;
     if let Err(error) = split_content(&mut result) {
+        failed = true;
         result.result = json!({"error":error.to_string()});
         result.images.clear();
     }
     if serde_json::to_vec(&result)?.len() > options.max_result_bytes {
+        failed = true;
         result.result =
             json!({"error":"Tool completed, but its output exceeds the live model result budget."});
         result.images.clear();
@@ -463,14 +466,16 @@ async fn execute(
     let mut route = route.lock().await;
     if work.generation == route.generation
         && !work.context.cancellation.is_cancelled()
-        && let Err(error) = deliver(&route.sender, &result).await
+        && let Err(error) = deliver(&route.sender, &result, failed).await
     {
         if route.unsent.len() >= options.max_pending_tools {
             return Err(Error::Protocol(
                 "undelivered live tool result budget reached".into(),
             ));
         }
-        route.unsent.insert(result.call_id.clone(), result.clone());
+        route
+            .unsent
+            .insert(result.call_id.clone(), (result.clone(), failed));
         events.push(LiveAgentEvent::ToolDeliveryFailed {
             generation: work.generation,
             call_id: result.call_id,
@@ -494,10 +499,10 @@ async fn retry_results(route: &Mutex<Route>) -> Result<Vec<LiveAgentEvent>> {
         if route.generation != generation {
             break;
         }
-        let Some(result) = route.unsent.get(&id) else {
+        let Some((result, failed)) = route.unsent.get(&id) else {
             continue;
         };
-        match deliver(&route.sender, result).await {
+        match deliver(&route.sender, result, *failed).await {
             Ok(()) => {
                 route.unsent.remove(&id);
             }
@@ -511,10 +516,10 @@ async fn retry_results(route: &Mutex<Route>) -> Result<Vec<LiveAgentEvent>> {
     Ok(events)
 }
 
-async fn deliver(sender: &LiveSender, result: &LiveToolResult) -> Result<()> {
+async fn deliver(sender: &LiveSender, result: &LiveToolResult, failed: bool) -> Result<()> {
     tokio::time::timeout(
         Duration::from_secs(2),
-        sender.send_tool_results(std::slice::from_ref(result)),
+        sender.deliver_results(std::slice::from_ref(result), failed),
     )
     .await
     .map_err(|_| Error::Protocol("live tool delivery timed out".into()))?

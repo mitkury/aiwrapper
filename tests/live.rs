@@ -440,10 +440,102 @@ impl LiveTransport for SocketFixture {
     }
 }
 
+#[tokio::test]
+async fn duplex_streams_pcm_and_jpeg_with_overlapping_captions() {
+    let fixture = SocketFixture::new(vec![
+        json!({"event_type":"interaction.created","interaction_id":"session"}),
+        json!({"event_type":"output.transcript.start","transcript_id":"u","source":"user"}),
+        json!({"event_type":"output.transcript.delta","transcript_id":"u","transcription_type":"interim","text":"Hi?"}),
+        json!({"event_type":"output.audio.start","stream_id":"s"}),
+        json!({"event_type":"output.audio.append","data":"AQD//w=="}),
+        json!({"event_type":"output.transcript.start","transcript_id":"m","source":"model"}),
+        json!({"event_type":"output.transcript.delta","transcript_id":"m","text":"Hello"}),
+        json!({"event_type":"output.transcript.delta","transcript_id":"u","text":"Hey!"}),
+        json!({"event_type":"output.audio.stop"}),
+        json!({"event_type":"output.transcript.stop","transcript_id":"m"}),
+        json!({"event_type":"output.transcript.stop","transcript_id":"u"}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Google, "models/gemini-live-duplex-1", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let (url, headers) = fixture.connection.lock().unwrap().clone().unwrap();
+    assert_eq!(
+        url,
+        "wss://generativelanguage.googleapis.com/v1beta/interactions/live"
+    );
+    assert_eq!(headers["x-goog-api-key"], "key");
+    let sender = &session.sender;
+    sender
+        .append_audio(&PcmFrame {
+            samples: vec![1, -1],
+            sample_rate: 16000,
+        })
+        .await
+        .unwrap();
+    sender.append_image("AQI=", "image/jpeg").await.unwrap();
+    assert!(sender.append_image("AQI=", "image/png").await.is_err());
+    assert!(sender.send_realtime_text("hi").await.is_err());
+    assert!(sender.end_audio().await.is_err());
+    let receiver = &mut session.receiver;
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::SpeechStarted { .. })
+    ));
+    assert!(matches!(
+        receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ResponseStarted)
+    ));
+    assert!(
+        matches!(receiver.next_event().await.unwrap(),Some(LiveEvent::Audio{frame,..}) if frame.sample_rate==24000 && frame.samples==[1,-1])
+    );
+    for (id, expected, finished) in [
+        ("m", "Hello", false),
+        ("u", "Hey!", false),
+        ("m", "", true),
+        ("u", "", true),
+    ] {
+        if finished && id == "m" {
+            assert!(matches!(
+                receiver.next_event().await.unwrap(),
+                Some(LiveEvent::ResponseEnded)
+            ));
+        }
+        let Some(LiveEvent::Transcript {
+            input,
+            text,
+            final_result,
+            id: Some(key),
+            ..
+        }) = receiver.next_event().await.unwrap()
+        else {
+            panic!("expected caption")
+        };
+        assert_eq!(
+            (key.as_str(), input, text.as_str(), final_result),
+            (id, id == "u", expected, finished)
+        );
+    }
+    sender.close().await.unwrap();
+    let sent = fixture.sent.lock().unwrap();
+    assert_eq!(sent[0]["event_type"], "interaction.create");
+    assert_eq!(sent[0]["model"], "gemini-live-duplex-1");
+    assert_eq!(sent[0]["store"], false);
+    assert_eq!(
+        sent[1],
+        json!({"event_type":"input.audio.append","data":"AQD//w=="})
+    );
+    assert_eq!(
+        sent[2],
+        json!({"event_type":"input.video.append","mime_type":"image/jpeg","data":"AQI="})
+    );
+    assert_eq!(sent[3], json!({"event_type":"interaction.cancel"}));
+}
+
 #[cfg(feature = "catalog")]
 #[tokio::test]
-async fn gemini_4_live_uses_the_embedded_google_model_for_audio() {
-    let model = models().id("gemini-4-live").unwrap();
+async fn gemini_live_1_uses_the_embedded_google_model_for_audio() {
+    let model = models().id("gemini-live-1").unwrap();
     assert!(model.can(&[
         aimodels::Capability::AudioIn,
         aimodels::Capability::AudioOut
@@ -454,7 +546,7 @@ async fn gemini_4_live_uses_the_embedded_google_model_for_audio() {
         .await
         .unwrap();
     let setup = fixture.sent.lock().unwrap()[0]["setup"].clone();
-    assert_eq!(setup["model"], "models/gemini-4-live");
+    assert_eq!(setup["model"], "models/gemini-live-1");
     assert_eq!(
         setup["generationConfig"]["responseModalities"],
         json!(["AUDIO"])

@@ -41,6 +41,9 @@ A host that supplies its own defaults can accept `agent.connect()`.
 | End the session | `await agent.close()`. Create a new client to reconnect |
 
 One visual source is active at a time. Capture defaults to one JPEG per second.
+Gemini Live caps automatic and manual capture together at one frame per second.
+The long edge is limited to 640 px for cameras, 960 px for Gemini Live canvases
+and 1280 px for screen sharing. Smaller sources keep their original size.
 Use HTTPS or localhost. Pass an existing `MediaStream` to `enableMicrophone(stream)`
 or `enableCamera({ source: stream })` to reuse WebRTC tracks. The client clones
 tracks. Your app owns the originals and WebRTC signaling.

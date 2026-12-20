@@ -10,9 +10,22 @@ frame-selection backend.
 [Start the playground](../README.md#run-the-playground) and open `/simulator`. You can
 also choose **3D simulator** in the Cascade toolbar before starting a session.
 
+Choose a conversation mode in the toolbar before starting. End the session
+to switch modes in the same room. Each mode keeps its prompt until reload.
+
+| Mode | What the agent receives |
+| --- | --- |
+| Cascade (default) | A transcript and selected images per turn. Use **Inspect request** to see them. |
+| Gemini Live 1 | Streaming microphone audio or typed messages, plus up to one JPEG per second. |
+| Gemini Live Duplex 1 | Continuous microphone audio plus up to one JPEG per second. Both speakers can talk at once. |
+
+Both Gemini modes use `GOOGLE_API_KEY`. Open `/simulator?mode=gemini-live-1`
+or `/simulator?mode=gemini-live-duplex-1` to preselect one. Duplex sends
+silence while muted. End the session to stop usage.
+
 Choose a thumbnail to enter a space. Switching resets the viewpoint and keeps
 the conversation and frame history. End the session and start another for an
-independent test. The suggested questions fill the message field for editing.
+independent test. In modes with text input, select a suggested question to edit it.
 
 | Space | Try this |
 | --- | --- |
@@ -21,6 +34,8 @@ independent test. The suggested questions fill the message field for editing.
 | Harbor | Look at the pier sign, turn toward the sailboats and ask for the pier number. |
 | Night Market | Run between the stalls and ask which food signs you passed. |
 | Orbital Lab | Compare the console labels on the left and right. Turn around to find the airlock. |
+
+### Inspect Cascade turns
 
 1. Open **Session settings** to choose a vision-capable model and speech
    output. **Recent history** is selected by default; choose **Latest frame
@@ -59,18 +74,21 @@ miss a brief view; the inspector makes that failure visible.
 a short tone. It does not recognize objects. Use a configured vision model for
 actual visual understanding. `tool: add {"a":2,"b":3}` also works with frames.
 When `DEEPGRAM_API_KEY` is missing, Cascade starts in typed offline mode.
-With `GOOGLE_API_KEY`, open `/speech-to-speech?input=room`, start a Gemini
-Live session and allow microphone access. Gemini handles
-voice and room images on its live connection. For the Cascade pipeline, configure
+For the Cascade pipeline, configure
 Deepgram for transcription and choose Deepgram Aura, OpenAI or ElevenLabs for speech output.
 Open `/simulator?tts=deepgram` to select Flux input and Aura output with the same key.
 
 All spaces use WebGL 2. The browser builds one scene at a time from local geometry and textures.
 
-The same visual-input selector offers a webcam on `/cascade`. Gemini Live can
-also receive room images, but sends them continuously through the provider's live
-protocol instead of using Cascade's batch selection. The batch inspector is for
-Cascade requests.
+The same visual-input selector offers a webcam on `/cascade`. Gemini Live streams
+each room view as a 960×540 JPEG. Webcam frames fit within 640 px on the long
+edge. The next capture waits one second after the browser finishes its previous
+upload. Switching rooms updates the next scheduled frame. The counter tracks
+uploads to the host. Gemini supplies no per-frame receipt.
+
+Gemini Live 1 uses `realtimeInput.video`. Duplex uses `input.video.append`.
+Neither path includes Cascade's timestamp captions or batches. The batch
+inspector is for Cascade requests.
 
 ## Selection policy
 

@@ -1,4 +1,6 @@
 //! Gemini/OpenAI socket protocols and their connection state.
+mod duplex;
+
 use super::{LiveEvent, LiveSession, LiveToolResult};
 use crate::{speech::PcmFrame, *};
 use async_trait::async_trait;
@@ -90,7 +92,7 @@ pub struct LiveConfig {
     pub connect_timeout: Duration,
     /// Restore only state exported from the same Gemini resumption handle.
     pub resumption: Option<LiveResumption>,
-    /// Gemini Live short-lived auth token, sent as access_token instead of key.
+    /// Use a Gemini short-lived auth token instead of an API key.
     pub ephemeral: bool,
 }
 impl LiveConfig {
@@ -99,7 +101,9 @@ impl LiveConfig {
         model: impl Into<String>,
         api_key: impl Into<String>,
     ) -> Self {
+        let model = model.into();
         let (voice, endpoint) = match provider {
+            LiveProvider::Google if duplex::matches(&model) => ("Fola", duplex::ENDPOINT),
             LiveProvider::Google => (
                 "Kore",
                 "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
@@ -108,7 +112,7 @@ impl LiveConfig {
         };
         Self {
             provider,
-            model: model.into(),
+            model,
             api_key: api_key.into(),
             voice: voice.into(),
             endpoint: endpoint.into(),
@@ -123,6 +127,11 @@ impl LiveConfig {
             on_usage: None,
         }
     }
+    /// Whether this Google model requires continuous audio via Live Interactions.
+    pub fn is_duplex(&self) -> bool {
+        self.provider == LiveProvider::Google && duplex::matches(&self.model)
+    }
+
     pub async fn connect(self) -> Result<LiveSession> {
         self.connect_with(&WebSocketTransport).await
     }
@@ -136,6 +145,8 @@ impl LiveConfig {
         if !matches!(url.scheme(), "ws" | "wss") {
             return Err(Error::Invalid("live endpoint must be ws or wss".into()));
         }
+        let duplex = self.is_duplex();
+        let interaction = duplex.then(|| duplex::setup(&self)).transpose()?;
         let resumed_calls = match self.resumption {
             Some(resumption)
                 if self.provider == LiveProvider::Google
@@ -171,7 +182,14 @@ impl LiveConfig {
             .and_then(|v| v["handle"].as_str())
             .map(str::to_owned);
         let mut headers = self.headers;
-        if self.provider == LiveProvider::Google {
+        if duplex {
+            if self.ephemeral {
+                url.query_pairs_mut()
+                    .append_pair("auth_token", &self.api_key);
+            } else {
+                headers.insert("x-goog-api-key".into(), self.api_key);
+            }
+        } else if self.provider == LiveProvider::Google {
             url.query_pairs_mut().append_pair(
                 if self.ephemeral {
                     "access_token"
@@ -184,7 +202,9 @@ impl LiveConfig {
             url.query_pairs_mut().append_pair("model", &self.model);
             headers.insert("authorization".into(), format!("Bearer {}", self.api_key));
         }
-        let setup = if self.provider == LiveProvider::Google {
+        let setup = if let Some(event) = interaction {
+            event
+        } else if self.provider == LiveProvider::Google {
             let tools: Vec<_> = self.tools.iter().map(|t| {
                 let mut declaration = json!({"name":t.name,"description":t.description,"parametersJsonSchema":t.parameters});
                 // A silent result is scheduled SILENT, which Gemini honors only for non-blocking calls.
@@ -238,7 +258,12 @@ impl LiveConfig {
                         "live connection closed before setup acknowledgement".into(),
                     ));
                 }
-                if value.get("setupComplete").is_some() || value["type"] == "session.updated" {
+                let ready = match self.provider {
+                    LiveProvider::Google if duplex => value["event_type"] == "interaction.created",
+                    LiveProvider::Google => value.get("setupComplete").is_some(),
+                    LiveProvider::Openai => value["type"] == "session.updated",
+                };
+                if ready {
                     break;
                 }
                 if queued.len() >= 128 {
@@ -249,6 +274,7 @@ impl LiveConfig {
                 queued.push_back(value);
             }
             let connection = Arc::new(LiveConnection {
+                duplex,
                 resumed_from: initial_handle.clone(),
                 state: Mutex::new(LiveState {
                     sender: Some(socket.sender),
@@ -261,6 +287,7 @@ impl LiveConfig {
                         .map(|t| t.name.clone())
                         .collect(),
                     calls: resumed_calls,
+                    transcripts: BTreeMap::new(),
                     resume_handle: initial_handle,
                     events: VecDeque::new(),
                     closed: false,
@@ -346,7 +373,9 @@ impl SocketSender {
             return Ok(());
         }
         let data = STANDARD.encode(frame.bytes());
-        self.send(if self.provider == LiveProvider::Google {
+        self.send(if self.connection.duplex {
+            json!({"event_type":"input.audio.append","data":data})
+        } else if self.provider == LiveProvider::Google {
             json!({"realtimeInput":{"audio":{"data":data,"mimeType":"audio/pcm;rate=16000"}}})
         } else {
             json!({"type":"input_audio_buffer.append","audio":data})
@@ -354,6 +383,11 @@ impl SocketSender {
         .await
     }
     pub async fn end_audio(&self) -> Result<()> {
+        if self.connection.duplex {
+            return Err(Error::Unsupported(
+                "Duplex requires continuous audio. Send zero PCM while muted.".into(),
+            ));
+        }
         self.send(if self.provider == LiveProvider::Google {
             json!({"realtimeInput":{"audioStreamEnd":true}})
         } else {
@@ -362,6 +396,9 @@ impl SocketSender {
         .await
     }
     pub async fn send_text(&self, text: &str, role: Role, turn_complete: bool) -> Result<()> {
+        if self.connection.duplex {
+            return Err(Error::Unsupported("Duplex requires audio input".into()));
+        }
         if role == Role::ToolResults {
             return Err(Error::Invalid(
                 "send_text requires user or assistant role".into(),
@@ -385,7 +422,7 @@ impl SocketSender {
     }
     /// User activity input; silent context uses send_text(..., false) instead.
     pub async fn send_realtime_text(&self, text: &str) -> Result<()> {
-        if self.provider == LiveProvider::Google {
+        if self.provider == LiveProvider::Google && !self.connection.duplex {
             self.send(json!({"realtimeInput":{"text":text}})).await
         } else {
             self.send_text(text, Role::User, true).await
@@ -404,13 +441,25 @@ impl SocketSender {
         })
     }
     pub async fn append_image(&self, data: &str, mime: &str) -> Result<()> {
+        if self.connection.duplex {
+            if mime != "image/jpeg" {
+                return Err(Error::Unsupported("Duplex video requires JPEG".into()));
+            }
+            return self
+                .send(json!({"event_type":"input.video.append","data":data,"mime_type":mime}))
+                .await;
+        }
         if !matches!(mime, "image/jpeg" | "image/png") {
             return Err(Error::Invalid("live image must be JPEG or PNG".into()));
         }
         self.send(if self.provider == LiveProvider::Google {json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}})}
             else {json!({"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_image","image_url":format!("data:{mime};base64,{data}")}]}})}).await
     }
-    pub async fn send_tool_results(&self, results: &[LiveToolResult]) -> Result<()> {
+    pub async fn send_tool_results(
+        &self,
+        results: &[LiveToolResult],
+        is_error: bool,
+    ) -> Result<()> {
         for result in results {
             if result.call_id.is_empty() || result.name.is_empty() {
                 return Err(Error::Invalid(
@@ -452,7 +501,16 @@ impl SocketSender {
         if active.is_empty() {
             return Ok(());
         }
-        if self.provider == LiveProvider::Google {
+        if self.connection.duplex {
+            if active.iter().any(|r| !r.images.is_empty()) {
+                return Err(Error::Unsupported(
+                    "Duplex tool results require JSON".into(),
+                ));
+            }
+            for r in &active {
+                state.send(json!({"event_type":"function_result","call_id":r.call_id,"name":r.name,"is_error":is_error,"result":r.result}), &self.connection.cancellation).await?;
+            }
+        } else if self.provider == LiveProvider::Google {
             let responses: Vec<_> = active.iter().map(|r| {
                 let mut response =
                     crate::provider::google_function_response(&r.call_id, &r.name, &r.result);
@@ -518,12 +576,20 @@ impl SocketSender {
         self.connection.cancellation.cancel();
         let result = tokio::time::timeout(Duration::from_secs(2), async {
             let mut state = self.connection.state.lock().await;
+            let cancel = self.connection.duplex && !state.closed;
             state.closed = true;
             state.events.clear();
             // Failed or cancelled writes consume the sink. Many Sink adapters
             // cannot be polled again after an error, including for close.
             match state.sender.take() {
-                Some(mut sender) => sender.close().await,
+                Some(mut sender) => {
+                    if cancel {
+                        sender
+                            .send(json!({"event_type":"interaction.cancel"}))
+                            .await?;
+                    }
+                    sender.close().await
+                }
                 None => Ok(()),
             }
         })
@@ -540,6 +606,7 @@ pub struct LiveResumption {
 // One lock orders state changes with socket writes. There is no background task:
 // the host must keep polling the receiver while sending input and running tools.
 struct LiveConnection {
+    duplex: bool,
     resumed_from: Option<String>,
     state: Mutex<LiveState>,
     cancellation: CancellationToken,
@@ -571,6 +638,7 @@ enum ToolState {
     Cancelled,
 }
 struct LiveState {
+    transcripts: BTreeMap<String, bool>,
     sender: Option<JsonSink>,
     phase: ResponsePhase,
     next_response: NextResponse,
@@ -689,6 +757,8 @@ impl SocketReceiver {
                             reason: value["reason"].as_str().map(str::to_owned),
                         });
                         Ok(())
+                    } else if connection.duplex {
+                        state.duplex_event(value)
                     } else if provider == LiveProvider::Google {
                         state.google(value)
                     } else {
@@ -843,7 +913,14 @@ impl LiveState {
         }
         let (raw, model, operation, request_id) = if provider == LiveProvider::Google {
             (
-                value.get("usageMetadata"),
+                if matches!(
+                    value["event_type"].as_str(),
+                    Some("interaction.completed" | "interaction.cancelled")
+                ) {
+                    value.get("usage")
+                } else {
+                    value.get("usageMetadata")
+                },
                 self.model.as_str(),
                 "live",
                 None,
