@@ -918,6 +918,24 @@ var models = {
     },
     "creatorId": "anthropic"
   },
+  "apus-ailab/APUS-Reflex4-10M": {
+    "id": "apus-ailab/APUS-Reflex4-10M",
+    "name": "APUS Reflex4-10M",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "creatorId": "apus"
+  },
   "assemblyai/assemblyai-tts-1-1": {
     "id": "assemblyai/assemblyai-tts-1-1",
     "name": "AssemblyAI TTS 1.1",
@@ -8823,6 +8841,44 @@ var models = {
     },
     "creatorId": "sensetime"
   },
+  "nex-agi/Nex-IC": {
+    "id": "nex-agi/Nex-IC",
+    "name": "Nex-IC",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "shanghai-innovation-institute"
+  },
+  "nex-agi/Nex-IC-Flash": {
+    "id": "nex-agi/Nex-IC-Flash",
+    "name": "Nex-IC Flash",
+    "license": "qwen-community-1.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "shanghai-innovation-institute"
+  },
   "OpenMOSS-Team/ETA0-27B": {
     "id": "OpenMOSS-Team/ETA0-27B",
     "name": "ETA0 27B",
@@ -10600,6 +10656,33 @@ var models = {
     "releasedAt": "2026-04-23",
     "creatorId": "xiaomi"
   },
+  "x2.2": {
+    "id": "x2.2",
+    "name": "Xmax X2.2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-10",
+    "creatorId": "xmax"
+  },
+  "x2.2-flash": {
+    "id": "x2.2-flash",
+    "extends": "x2.2",
+    "overrides": {
+      "name": "Xmax X2.2 Flash"
+    },
+    "releasedAt": "2026-12-10",
+    "creatorId": "xmax"
+  },
   "glm-5.4": {
     "id": "glm-5.4",
     "name": "GLM-5.4",
@@ -10920,7 +11003,23 @@ var providers = {
     "name": "Azure",
     "apiUrl": "",
     "apiDocsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/openai/reference",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "openai",
+        "include": [
+          "gpt-live-1.2"
+        ]
+      },
+      {
+        "creator": "meta",
+        "include": [
+          "muse-wonder-1.0",
+          "muse-spark-1.3",
+          "muse-ember-1.1"
+        ]
+      }
+    ]
   },
   "azure-speech": {
     "id": "azure-speech",
@@ -12076,6 +12175,15 @@ var providers = {
     "apiDocsUrl": "https://openrouter.ai/docs/api",
     "pricing": {},
     "models": [
+      {
+        "creator": "shanghai-innovation-institute",
+        "include": [
+          "nex-agi/Nex-IC"
+        ],
+        "idOverrides": {
+          "nex-agi/Nex-IC": "nex-agi/nex-ic"
+        }
+      },
       {
         "creator": "prime-intellect",
         "include": [
@@ -13477,6 +13585,12 @@ var providers = {
       }
     ]
   },
+  "xmax": {
+    "id": "xmax",
+    "name": "Xmax AI",
+    "apiUrl": "https://api.xmax.ai/open/api/v1",
+    "apiDocsUrl": "https://platform.xmax.ai/docs/capabilities/realtime-video"
+  },
   "zai": {
     "id": "zai",
     "name": "Z.ai",
@@ -13503,6 +13617,18 @@ var providers = {
   }
 };
 var organizations = {
+  "apus": {
+    "name": "APUS AI",
+    "websiteUrl": "https://www.apusai.com",
+    "country": "CHN",
+    "founded": 2014
+  },
+  "xmax": {
+    "name": "Xmax AI",
+    "websiteUrl": "https://xmax.ai",
+    "country": "CHN",
+    "founded": 2024
+  },
   "prime-intellect": {
     "name": "Prime Intellect",
     "websiteUrl": "https://www.primeintellect.ai",
