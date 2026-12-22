@@ -587,6 +587,40 @@ var models = {
     "releasedAt": "2026-08-07",
     "creatorId": "antgroup"
   },
+  "claude-opus-5-6": {
+    "id": "claude-opus-5-6",
+    "extends": "claude-opus-5-5",
+    "overrides": {
+      "name": "Claude Opus 5.6"
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "anthropic"
+  },
+  "claude-sonnet-5-6": {
+    "id": "claude-sonnet-5-6",
+    "extends": "claude-sonnet-5-5",
+    "overrides": {
+      "name": "Claude Sonnet 5.6"
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "anthropic"
+  },
+  "claude-opus-5-6:batch": {
+    "id": "claude-opus-5-6:batch",
+    "extends": "claude-opus-5-6",
+    "overrides": {
+      "name": "Claude Opus 5.6 Batch"
+    },
+    "creatorId": "anthropic"
+  },
+  "claude-sonnet-5-6:batch": {
+    "id": "claude-sonnet-5-6:batch",
+    "extends": "claude-sonnet-5-6",
+    "overrides": {
+      "name": "Claude Sonnet 5.6 Batch"
+    },
+    "creatorId": "anthropic"
+  },
   "claude-fable-5-2": {
     "id": "claude-fable-5-2",
     "extends": "claude-fable-5-1",
@@ -2055,6 +2089,136 @@ var models = {
     },
     "creatorId": "decagon"
   },
+  "nova-3": {
+    "id": "nova-3",
+    "name": "Deepgram Nova-3",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "deepgram"
+  },
+  "nova-3-medical": {
+    "id": "nova-3-medical",
+    "name": "Deepgram Nova-3 Medical",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "deepgram"
+  },
+  "flux-general-en-v1.0": {
+    "id": "flux-general-en-v1.0",
+    "name": "Deepgram Flux STT 1.0 English",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "aliases": [
+      "flux-general-en"
+    ],
+    "creatorId": "deepgram"
+  },
+  "flux-general-multi-v1.0": {
+    "id": "flux-general-multi-v1.0",
+    "name": "Deepgram Flux STT 1.0 Multilingual",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "aliases": [
+      "flux-general-multi"
+    ],
+    "creatorId": "deepgram"
+  },
+  "flux-tts": {
+    "id": "flux-tts",
+    "name": "Deepgram Flux TTS",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "deepgram"
+  },
+  "aura-2": {
+    "id": "aura-2",
+    "name": "Deepgram Aura-2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "deepgram"
+  },
+  "flux-general-en-v1.5": {
+    "id": "flux-general-en-v1.5",
+    "extends": "flux-general-en-v1.0",
+    "overrides": {
+      "name": "Deepgram Flux STT 1.5 English"
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "deepgram"
+  },
+  "flux-general-multi-v1.5": {
+    "id": "flux-general-multi-v1.5",
+    "extends": "flux-general-multi-v1.0",
+    "overrides": {
+      "name": "Deepgram Flux STT 1.5 Multilingual"
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "deepgram"
+  },
+  "accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot": {
+    "id": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Spot on Fireworks"
+    },
+    "creatorId": "deepseek"
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast": {
+    "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast",
+    "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "overrides": {
+      "name": "DeepSeek V4.1 Flash 1214 Ultrafast"
+    },
+    "creatorId": "deepseek"
+  },
   "deepseek-v4-1-flash-economy-261214": {
     "id": "deepseek-v4-1-flash-economy-261214",
     "extends": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -2319,6 +2483,22 @@ var models = {
     },
     "releasedAt": "2026-12-10",
     "creatorId": "elevenlabs"
+  },
+  "realtime-1-mini": {
+    "id": "realtime-1-mini",
+    "name": "Fish Audio Realtime1-Mini",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "audio-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "fish-audio"
   },
   "drama-3": {
     "id": "drama-3",
@@ -4204,6 +4384,45 @@ var models = {
     },
     "creatorId": "internlm"
   },
+  "inworld/inworld-stt-1.5": {
+    "id": "inworld/inworld-stt-1.5",
+    "name": "Inworld Realtime STT 1.5",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-17",
+    "creatorId": "inworld"
+  },
+  "inworld-tts-2": {
+    "id": "inworld-tts-2",
+    "name": "Inworld Realtime TTS 2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "inworld"
+  },
+  "inworld-tts-2-flash": {
+    "id": "inworld-tts-2-flash",
+    "extends": "inworld-tts-2",
+    "overrides": {
+      "name": "Inworld Realtime TTS 2 Flash"
+    },
+    "creatorId": "inworld"
+  },
   "JetBrains/Mellum2.1-12B-A2.5B-Instruct": {
     "id": "JetBrains/Mellum2.1-12B-A2.5B-Instruct",
     "name": "Mellum2.1 Instruct",
@@ -4265,6 +4484,27 @@ var models = {
       "zh"
     ],
     "creatorId": "kanzhun"
+  },
+  "k3.2-flash": {
+    "id": "k3.2-flash",
+    "name": "Kimi K3.2 Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-22",
+    "creatorId": "kimi"
   },
   "kimi-k3.1-pro": {
     "id": "kimi-k3.1-pro",
@@ -5247,6 +5487,14 @@ var models = {
     },
     "creatorId": "microsoft"
   },
+  "accounts/fireworks/routers/minimax-m3p1-flash-spot": {
+    "id": "accounts/fireworks/routers/minimax-m3p1-flash-spot",
+    "extends": "MiniMax-M3.1-Flash",
+    "overrides": {
+      "name": "MiniMax M3.1 Flash Spot on Fireworks"
+    },
+    "creatorId": "minimax"
+  },
   "MiniMax-M4-Highspeed": {
     "id": "MiniMax-M4-Highspeed",
     "extends": "MiniMax-M4",
@@ -5500,6 +5748,68 @@ var models = {
       "license": "modified-mit"
     },
     "creatorId": "minimax"
+  },
+  "voxtral-mini-transcribe-3-1": {
+    "id": "voxtral-mini-transcribe-3-1",
+    "extends": "voxtral-mini-transcribe-3-0",
+    "overrides": {
+      "name": "Voxtral Mini Transcribe 3.1",
+      "context": {
+        "type": "token",
+        "total": 64e3,
+        "maxOutput": null
+      }
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "mistral"
+  },
+  "voxtral-small-transcribe-3-1": {
+    "id": "voxtral-small-transcribe-3-1",
+    "extends": "voxtral-small-transcribe-3-0",
+    "overrides": {
+      "name": "Voxtral Small Transcribe 3.1",
+      "context": {
+        "type": "token",
+        "total": 64e3,
+        "maxOutput": null
+      }
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "mistral"
+  },
+  "voxtral-mini-transcribe-realtime-3-1": {
+    "id": "voxtral-mini-transcribe-realtime-3-1",
+    "extends": "voxtral-mini-transcribe-realtime-3-0",
+    "overrides": {
+      "name": "Voxtral Mini Transcribe Realtime 3.1"
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "mistral"
+  },
+  "voxtral-mini-tts-3-1": {
+    "id": "voxtral-mini-tts-3-1",
+    "extends": "voxtral-mini-tts-3-0",
+    "overrides": {
+      "name": "Voxtral Mini TTS 3.1"
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "mistral"
+  },
+  "voxtral-mini-transcribe-3-1:batch": {
+    "id": "voxtral-mini-transcribe-3-1:batch",
+    "extends": "voxtral-mini-transcribe-3-1",
+    "overrides": {
+      "name": "Voxtral Mini Transcribe 3.1 Batch"
+    },
+    "creatorId": "mistral"
+  },
+  "voxtral-small-transcribe-3-1:batch": {
+    "id": "voxtral-small-transcribe-3-1:batch",
+    "extends": "voxtral-small-transcribe-3-1",
+    "overrides": {
+      "name": "Voxtral Small Transcribe 3.1 Batch"
+    },
+    "creatorId": "mistral"
   },
   "mistral-5-nano": {
     "id": "mistral-5-nano",
@@ -9143,6 +9453,14 @@ var models = {
     "releasedAt": "2026-05-29",
     "creatorId": "stepfun"
   },
+  "subq-savant-1.5": {
+    "id": "subq-savant-1.5",
+    "extends": "subq-savant-1.4",
+    "overrides": {
+      "name": "SubQ Savant 1.5 Early Access"
+    },
+    "creatorId": "subq"
+  },
   "subq-snap-1.3": {
     "id": "subq-snap-1.3",
     "name": "SubQ Snap 1.3",
@@ -9231,6 +9549,23 @@ var models = {
       "name": "T-Decision-1 0.8B"
     },
     "creatorId": "t-tech"
+  },
+  "tbc/mischief-2": {
+    "id": "tbc/mischief-2",
+    "name": "TBC Mischief 2",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-21",
+    "creatorId": "tbc"
   },
   "hy-image-v3.5": {
     "id": "hy-image-v3.5",
@@ -10971,6 +11306,8 @@ var providers = {
         "creator": "anthropic",
         "include": "all",
         "exclude": [
+          "claude-opus-5-6:batch",
+          "claude-sonnet-5-6:batch",
           "claude-sonnet-4-5-20250929",
           "claude-opus-4-1-20250805",
           "claude-opus-4-20250514",
@@ -11005,6 +11342,13 @@ var providers = {
     "apiDocsUrl": "https://learn.microsoft.com/en-us/azure/ai-services/openai/reference",
     "pricing": {},
     "models": [
+      {
+        "creator": "anthropic",
+        "include": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6"
+        ]
+      },
       {
         "creator": "openai",
         "include": [
@@ -11176,6 +11520,8 @@ var providers = {
       {
         "creator": "anthropic",
         "include": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6",
           "claude-mythos-5-2",
           "claude-fable-5-2",
           "claude-haiku-5-5",
@@ -11185,6 +11531,8 @@ var providers = {
           "claude-opus-5"
         ],
         "idOverrides": {
+          "claude-opus-5-6": "global.anthropic.claude-opus-5-6",
+          "claude-sonnet-5-6": "global.anthropic.claude-sonnet-5-6",
           "claude-mythos-5-2": "anthropic.claude-mythos-5-2",
           "claude-sonnet-4-5-20250929": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
           "claude-fable-5-2": "anthropic.claude-fable-5-2",
@@ -11379,6 +11727,25 @@ var providers = {
       }
     ]
   },
+  "deepgram": {
+    "id": "deepgram",
+    "name": "Deepgram",
+    "apiUrl": "https://api.deepgram.com",
+    "apiDocsUrl": "https://developers.deepgram.com/docs/models-languages-overview",
+    "models": [
+      {
+        "creator": "deepgram",
+        "include": [
+          "nova-3",
+          "nova-3-medical",
+          "flux-general-en-v1.0",
+          "flux-general-multi-v1.0",
+          "flux-general-en-v1.5",
+          "flux-general-multi-v1.5"
+        ]
+      }
+    ]
+  },
   "deepinfra-decisions": {
     "id": "deepinfra-decisions",
     "name": "DeepInfra Decisions",
@@ -11448,6 +11815,23 @@ var providers = {
       }
     ]
   },
+  "fal": {
+    "id": "fal",
+    "name": "fal",
+    "apiUrl": "https://queue.fal.run",
+    "apiDocsUrl": "https://fal.ai/models/tbc/mischief/mischief-2/image-to-video/api",
+    "models": [
+      {
+        "creator": "tbc",
+        "include": [
+          "tbc/mischief-2"
+        ],
+        "idOverrides": {
+          "tbc/mischief-2": "tbc/mischief/mischief-2/image-to-video"
+        }
+      }
+    ]
+  },
   "fireworks-ai": {
     "id": "fireworks-ai",
     "name": "Fireworks AI",
@@ -11455,8 +11839,19 @@ var providers = {
     "apiDocsUrl": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1214",
     "models": [
       {
+        "creator": "minimax",
+        "include": [
+          "MiniMax-M3.1-Flash",
+          "accounts/fireworks/routers/minimax-m3p1-flash-spot"
+        ],
+        "idOverrides": {
+          "MiniMax-M3.1-Flash": "accounts/fireworks/models/minimax-m3p1-flash"
+        }
+      },
+      {
         "creator": "deepseek",
         "include": [
+          "accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
@@ -11475,6 +11870,7 @@ var providers = {
       {
         "creator": "fish-audio",
         "include": [
+          "realtime-1-mini",
           "s2.1-pro",
           "drama-3",
           "s3-pro",
@@ -11505,6 +11901,13 @@ var providers = {
     "apiDocsUrl": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/overview",
     "pricing": {},
     "models": [
+      {
+        "creator": "anthropic",
+        "include": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6"
+        ]
+      },
       {
         "creator": "openai",
         "include": [
@@ -11625,6 +12028,22 @@ var providers = {
       }
     ]
   },
+  "inworld-audio": {
+    "id": "inworld-audio",
+    "name": "Inworld Speech",
+    "apiUrl": "https://api.inworld.ai",
+    "apiDocsUrl": "https://docs.inworld.ai/models",
+    "models": [
+      {
+        "creator": "inworld",
+        "include": [
+          "inworld/inworld-stt-1.5",
+          "inworld-tts-2",
+          "inworld-tts-2-flash"
+        ]
+      }
+    ]
+  },
   "inworld": {
     "id": "inworld",
     "name": "Inworld Inference",
@@ -11652,6 +12071,20 @@ var providers = {
         "creator": "magicpath",
         "include": [
           "juice-1"
+        ]
+      }
+    ]
+  },
+  "kimi-code": {
+    "id": "kimi-code",
+    "name": "Kimi Code",
+    "apiUrl": "https://api.kimi.ai/coding/",
+    "apiDocsUrl": "https://www.kimi.com/code/docs/en/third-party-tools/claude-code.html",
+    "models": [
+      {
+        "creator": "kimi",
+        "include": [
+          "k3.2-flash"
         ]
       }
     ]
@@ -11830,7 +12263,10 @@ var providers = {
     "models": [
       {
         "creator": "minimax",
-        "include": "all"
+        "include": "all",
+        "exclude": [
+          "accounts/fireworks/routers/minimax-m3p1-flash-spot"
+        ]
       },
       {
         "creator": "deepseek",
@@ -11854,6 +12290,8 @@ var providers = {
         "creator": "mistral",
         "include": "all",
         "exclude": [
+          "voxtral-mini-transcribe-3-1:batch",
+          "voxtral-small-transcribe-3-1:batch",
           "mistral-ocr-4-0",
           "mistralai/Mistral-Multimodal-Embed-1B"
         ]
@@ -12176,6 +12614,32 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "tbc",
+        "include": [
+          "tbc/mischief-2"
+        ]
+      },
+      {
+        "creator": "inworld",
+        "include": [
+          "inworld/inworld-stt-1.5",
+          "inworld-tts-2",
+          "inworld-tts-2-flash"
+        ],
+        "idOverrides": {
+          "inworld-tts-2": "inworld/inworld-tts-2",
+          "inworld-tts-2-flash": "inworld/inworld-tts-2-flash"
+        }
+      },
+      {
+        "creator": "subq",
+        "include": [
+          "subq-savant-1.5",
+          "subq-snap-1.3"
+        ],
+        "idPrefix": "subquadratic/"
+      },
+      {
         "creator": "shanghai-innovation-institute",
         "include": [
           "nex-agi/Nex-IC"
@@ -12319,6 +12783,8 @@ var providers = {
       {
         "creator": "anthropic",
         "include": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6",
           "claude-fable-5-2",
           "claude-haiku-5-5",
           "claude-sonnet-5-5",
@@ -12338,6 +12804,8 @@ var providers = {
         ],
         "idPrefix": "anthropic/",
         "idOverrides": {
+          "claude-opus-5-6": "anthropic/claude-opus-5.6",
+          "claude-sonnet-5-6": "anthropic/claude-sonnet-5.6",
           "claude-fable-5-2": "anthropic/claude-fable-5.2",
           "claude-fable-5-1": "anthropic/claude-fable-5.1",
           "claude-opus-4-8": "anthropic/claude-opus-4.8",
@@ -12628,6 +13096,11 @@ var providers = {
       {
         "creator": "mistral",
         "include": [
+          "voxtral-mini-transcribe-3-1",
+          "voxtral-small-transcribe-3-1",
+          "voxtral-mini-tts-3-1",
+          "voxtral-mini-transcribe-3-1:batch",
+          "voxtral-small-transcribe-3-1:batch",
           "mistral-5-nano",
           "mistral-5-flash",
           "mistral-large-4",
@@ -12639,6 +13112,11 @@ var providers = {
           "ministral-3b-2512"
         ],
         "idOverrides": {
+          "voxtral-mini-transcribe-3-1": "mistralai/voxtral-mini-transcribe-3-1",
+          "voxtral-small-transcribe-3-1": "mistralai/voxtral-small-transcribe-3-1",
+          "voxtral-mini-tts-3-1": "mistralai/voxtral-mini-tts-3-1",
+          "voxtral-mini-transcribe-3-1:batch": "mistralai/voxtral-mini-transcribe-3-1:batch",
+          "voxtral-small-transcribe-3-1:batch": "mistralai/voxtral-small-transcribe-3-1:batch",
           "mistral-5-nano": "mistralai/mistral-5-nano",
           "mistral-5-flash": "mistralai/mistral-5-flash",
           "mistral-large-4": "mistralai/mistral-large-4-0",
@@ -12748,6 +13226,7 @@ var providers = {
       {
         "creator": "bytedance",
         "include": [
+          "dreamina-seedance-2-6-flash-261215",
           "doubao-seedance-2-6-261215",
           "doubao-seed-audio-1-5-261128",
           "doubao-seed-tts-3.0",
@@ -12755,6 +13234,7 @@ var providers = {
           "doubao-seedream-5-5-261028"
         ],
         "idOverrides": {
+          "dreamina-seedance-2-6-flash-261215": "bytedance/seedance-2.6-flash",
           "doubao-seedance-2-6-261215": "bytedance/seedance-2.6",
           "doubao-seed-audio-1-5-261128": "bytedance-seed/seed-audio-1-5",
           "doubao-seed-tts-3.0": "bytedance-seed/seed-tts-3-0",
@@ -13112,7 +13592,8 @@ var providers = {
         "creator": "subq",
         "include": [
           "subq-snap-1.3",
-          "subq-savant-1.4"
+          "subq-savant-1.4",
+          "subq-savant-1.5"
         ]
       }
     ]
@@ -13307,6 +13788,44 @@ var providers = {
     "apiDocsUrl": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
     "models": [
       {
+        "creator": "deepgram",
+        "include": [
+          "nova-3",
+          "nova-3-medical",
+          "flux-general-en-v1.0",
+          "flux-general-multi-v1.0",
+          "flux-tts",
+          "aura-2"
+        ],
+        "idPrefix": "deepgram/",
+        "idOverrides": {
+          "flux-general-en-v1.0": "deepgram/flux-general-en",
+          "flux-general-multi-v1.0": "deepgram/flux-general-multi"
+        }
+      },
+      {
+        "creator": "subq",
+        "include": [
+          "subq-savant-1.5"
+        ],
+        "idPrefix": "subquadratic/"
+      },
+      {
+        "creator": "anthropic",
+        "include": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6",
+          "claude-opus-5-6:batch",
+          "claude-sonnet-5-6:batch"
+        ],
+        "idOverrides": {
+          "claude-opus-5-6": "anthropic/claude-opus-5.6",
+          "claude-sonnet-5-6": "anthropic/claude-sonnet-5.6",
+          "claude-opus-5-6:batch": "anthropic/claude-opus-5.6-batch",
+          "claude-sonnet-5-6:batch": "anthropic/claude-sonnet-5.6-batch"
+        }
+      },
+      {
         "creator": "bytedance",
         "include": [
           "doubao-seedance-2-6-261215"
@@ -13326,9 +13845,19 @@ var providers = {
         "creator": "mistral",
         "include": [
           "mistral-5-nano",
-          "mistral-5-flash"
+          "mistral-5-flash",
+          "voxtral-mini-transcribe-3-1",
+          "voxtral-small-transcribe-3-1",
+          "voxtral-mini-transcribe-realtime-3-1",
+          "voxtral-mini-tts-3-1"
         ],
-        "idPrefix": "mistral/"
+        "idPrefix": "mistral/",
+        "idOverrides": {
+          "voxtral-mini-transcribe-3-1": "mistral/voxtral-mini-transcribe-3.1",
+          "voxtral-small-transcribe-3-1": "mistral/voxtral-small-transcribe-3.1",
+          "voxtral-mini-transcribe-realtime-3-1": "mistral/voxtral-mini-transcribe-realtime-3.1",
+          "voxtral-mini-tts-3-1": "mistral/voxtral-mini-tts-3.1"
+        }
       },
       {
         "creator": "typesafe",
@@ -13340,9 +13869,11 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast": "deepseek/deepseek-v4.1-flash-1214-ultrafast",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214"
         }
       },
@@ -13617,6 +14148,24 @@ var providers = {
   }
 };
 var organizations = {
+  "tbc": {
+    "name": "The Biological Computing Co.",
+    "websiteUrl": "https://www.tbc.co",
+    "country": "USA",
+    "founded": 2022
+  },
+  "inworld": {
+    "name": "Inworld AI",
+    "websiteUrl": "https://inworld.ai",
+    "country": "USA",
+    "founded": 2021
+  },
+  "deepgram": {
+    "name": "Deepgram",
+    "websiteUrl": "https://deepgram.com",
+    "country": "USA",
+    "founded": 2015
+  },
   "apus": {
     "name": "APUS AI",
     "websiteUrl": "https://www.apusai.com",
