@@ -76,6 +76,42 @@ var models = {
     },
     "creatorId": "aleph-alpha"
   },
+  "happyoyster-1.5-adventure": {
+    "id": "happyoyster-1.5-adventure",
+    "name": "HappyOyster 1.5 Adventure",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "480p",
+        "720p"
+      ]
+    },
+    "releasedAt": "2026-12-22",
+    "creatorId": "alibaba-cloud"
+  },
+  "happyshrimp-2.0": {
+    "id": "happyshrimp-2.0",
+    "name": "HappyShrimp 2.0",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": 600
+    },
+    "releasedAt": "2026-12-25",
+    "creatorId": "alibaba-cloud"
+  },
   "happywan": {
     "id": "happywan",
     "name": "HappyWan",
@@ -344,6 +380,26 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "amini"
+  },
+  "inclusionAI/Ling-3.3-flash": {
+    "id": "inclusionAI/Ling-3.3-flash",
+    "name": "Ling 3.3 Flash",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
   },
   "inclusionAI/LemonDecider-4B-preview": {
     "id": "inclusionAI/LemonDecider-4B-preview",
@@ -4841,6 +4897,43 @@ var models = {
     "releasedAt": "2026-10-15",
     "creatorId": "krea"
   },
+  "kling/kling-v4-flash-video-generation": {
+    "id": "kling/kling-v4-flash-video-generation",
+    "name": "Kling 4.0 Flash",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "720p"
+      ]
+    },
+    "creatorId": "kuaishou"
+  },
+  "kling/kling-v4-flash-omni-reference-video-generation": {
+    "id": "kling/kling-v4-flash-omni-reference-video-generation",
+    "name": "Kling 4.0 Flash Omni",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "720p"
+      ]
+    },
+    "creatorId": "kuaishou"
+  },
   "kling-4.5-preview": {
     "id": "kling-4.5-preview",
     "name": "Kling 4.5 Preview",
@@ -9255,6 +9348,26 @@ var models = {
     },
     "creatorId": "scaledown"
   },
+  "sensenova/SenseNova-Decision-4B": {
+    "id": "sensenova/SenseNova-Decision-4B",
+    "name": "SenseNova Decision 4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": 0
+    },
+    "aliases": [
+      "sensenova/SenseNova-Decision-4B-GGUF-Q8",
+      "sensenova/SenseNova-Decision-4B-GGUF-Q4"
+    ],
+    "creatorId": "sensetime"
+  },
   "sensenova-6.9-flash": {
     "id": "sensenova-6.9-flash",
     "name": "SenseNova 6.9 Flash",
@@ -10431,6 +10544,27 @@ var models = {
     "releasedAt": "2026-08-20",
     "creatorId": "upstage"
   },
+  "vllm-sr/mobius-1": {
+    "id": "vllm-sr/mobius-1",
+    "name": "MOBIUS-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 0
+    },
+    "aliases": [
+      "vllm-sr/mobius-1-fp8",
+      "vllm-sr/mobius-1-int4"
+    ],
+    "releasedAt": "2026-12-24",
+    "creatorId": "vllm-sr"
+  },
   "grok-4.7": {
     "id": "grok-4.7",
     "name": "Grok 4.7",
@@ -11248,6 +11382,22 @@ var models = {
     "releasedAt": "2026-12-10",
     "creatorId": "xmax"
   },
+  "zai-org/GLM-5.3-Fast": {
+    "id": "zai-org/GLM-5.3-Fast",
+    "extends": "glm-5.3",
+    "overrides": {
+      "name": "GLM-5.3 Fast (Baseten)"
+    },
+    "creatorId": "zai"
+  },
+  "accounts/fireworks/routers/glm-5p3-flash-ultrafast": {
+    "id": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+    "extends": "glm-5.3-flash",
+    "overrides": {
+      "name": "GLM-5.3 Flash Ultra-fast (Fireworks)"
+    },
+    "creatorId": "zai"
+  },
   "glm-5.4": {
     "id": "glm-5.4",
     "name": "GLM-5.4",
@@ -11465,12 +11615,25 @@ var providers = {
     "apiDocsUrl": "https://help.aliyun.com/en/model-studio/models",
     "models": [
       {
+        "creator": "kuaishou",
+        "include": [
+          "kling-4.5-preview",
+          "kling/kling-v4-flash-video-generation",
+          "kling/kling-v4-flash-omni-reference-video-generation"
+        ],
+        "idOverrides": {
+          "kling-4.5-preview": "kling/kling-v4.5-preview-video-generation"
+        }
+      },
+      {
         "creator": "alibaba-cloud",
         "include": [
           "happywan",
           "happywan-prime",
           "wan3.0-video",
-          "wan3.0-video-prime"
+          "wan3.0-video-prime",
+          "happyoyster-1.5-adventure",
+          "happyshrimp-2.0"
         ]
       },
       {
@@ -11539,6 +11702,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/Ling-3.3-flash",
           "inclusionAI/LemonDecider-4B-preview",
           "inclusionAI/Skill-Venus-Embedding-0.6B",
           "inclusionAI/SingVL_S1_27B",
@@ -11710,6 +11874,15 @@ var providers = {
     "pricing": {},
     "models": [
       {
+        "creator": "nvidia",
+        "include": [
+          "nvidia/nemotron-3.5-super-vl-120b-a12b"
+        ],
+        "idOverrides": {
+          "nvidia/nemotron-3.5-super-vl-120b-a12b": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
+        }
+      },
+      {
         "creator": "baseten",
         "include": [
           "decision-models/baseten-bison-latest",
@@ -11719,13 +11892,19 @@ var providers = {
       {
         "creator": "deepseek",
         "include": [
-          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
-        ]
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
+        }
       },
       {
         "creator": "zai",
         "include": [
-          "glm-5.4"
+          "glm-5.4",
+          "zai-org/GLM-5.3-Fast"
         ],
         "idOverrides": {
           "glm-5.4": "zai-org/GLM-5.4"
@@ -11764,6 +11943,22 @@ var providers = {
         ],
         "idOverrides": {
           "claude-fable-5-2": "eu.anthropic.claude-fable-5-2"
+        }
+      }
+    ]
+  },
+  "bedrock-india": {
+    "id": "bedrock-india",
+    "name": "Amazon Bedrock India",
+    "apiDocsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-5-6.html",
+    "models": [
+      {
+        "creator": "anthropic",
+        "include": [
+          "claude-sonnet-5-6"
+        ],
+        "idOverrides": {
+          "claude-sonnet-5-6": "in.anthropic.claude-sonnet-5-6"
         }
       }
     ]
@@ -12176,6 +12371,12 @@ var providers = {
     "apiUrl": "https://api.fireworks.ai/inference/v1",
     "apiDocsUrl": "https://fireworks.ai/models/deepseek-ai/deepseek-v4p1-flash-1214",
     "models": [
+      {
+        "creator": "zai",
+        "include": [
+          "accounts/fireworks/routers/glm-5p3-flash-ultrafast"
+        ]
+      },
       {
         "creator": "minimax",
         "include": [
@@ -13878,6 +14079,17 @@ var providers = {
     "apiDocsUrl": "https://docs.dev.runwayml.com/guides/models/",
     "models": [
       {
+        "creator": "kuaishou",
+        "include": [
+          "kling-4.5-preview",
+          "kling/kling-v4-flash-omni-reference-video-generation"
+        ],
+        "idOverrides": {
+          "kling-4.5-preview": "kling_4_5",
+          "kling/kling-v4-flash-omni-reference-video-generation": "kling_4_flash"
+        }
+      },
+      {
         "creator": "bytedance",
         "include": [
           "doubao-seedance-2-6-261215"
@@ -14039,8 +14251,11 @@ var providers = {
           "tencent/Hy-MT3-30B-A3B",
           "tencent/Hy-MT3-7B",
           "tencent/Hy-MT3-1.8B",
-          "tencent/Hy4.1-flash"
-        ]
+          "hy4-flash"
+        ],
+        "idOverrides": {
+          "tencent/Hy4.1-flash": "hy4-flash"
+        }
       },
       {
         "creator": "deepseek",
@@ -14484,6 +14699,20 @@ var providers = {
       }
     ]
   },
+  "vllm-sr": {
+    "id": "vllm-sr",
+    "name": "Semantic Router Labs System One",
+    "apiUrl": "https://app.vllm-sr.ai/v1",
+    "apiDocsUrl": "https://app.vllm-sr.ai/docs",
+    "models": [
+      {
+        "creator": "vllm-sr",
+        "include": [
+          "vllm-sr/mobius-1"
+        ]
+      }
+    ]
+  },
   "volcano-ark": {
     "id": "volcano-ark",
     "name": "Volcano Ark",
@@ -14579,7 +14808,17 @@ var providers = {
     "name": "Z.ai",
     "apiUrl": "https://api.z.ai/api/paas/v4",
     "apiDocsUrl": "https://docs.z.ai/guides/overview/overview",
-    "pricing": {}
+    "pricing": {},
+    "models": [
+      {
+        "creator": "zai",
+        "include": "all",
+        "exclude": [
+          "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+          "zai-org/GLM-5.3-Fast"
+        ]
+      }
+    ]
   },
   "zenmux": {
     "id": "zenmux",
@@ -14617,6 +14856,12 @@ var providers = {
   }
 };
 var organizations = {
+  "vllm-sr": {
+    "name": "Semantic Router Labs",
+    "websiteUrl": "https://vllm-sr.ai",
+    "country": "USA",
+    "founded": 2026
+  },
   "pulse": {
     "name": "Pulse",
     "websiteUrl": "https://www.runpulse.com",
