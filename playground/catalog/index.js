@@ -381,6 +381,44 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/Agent-Venus-35BA3B": {
+    "id": "inclusionAI/Agent-Venus-35BA3B",
+    "name": "Agent-Venus 35B A3B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "img-in",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Agent-Venus-125BA6B": {
+    "id": "inclusionAI/Agent-Venus-125BA6B",
+    "name": "Agent-Venus 125B A6B",
+    "license": "qwen-community-1.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "img-in",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/Ling-3.3-flash": {
     "id": "inclusionAI/Ling-3.3-flash",
     "name": "Ling 3.3 Flash",
@@ -2622,6 +2660,32 @@ var models = {
     "releasedAt": "2026-12-10",
     "creatorId": "elevenlabs"
   },
+  "EverWorld/EverWorld-Omni-1.0": {
+    "id": "EverWorld/EverWorld-Omni-1.0",
+    "name": "EverWorld Omni 1.0",
+    "license": "minimax-h3-community-license-agreement",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "everworld"
+  },
+  "EverWorld/EverWorld-Omni-1.0-Turbo": {
+    "id": "EverWorld/EverWorld-Omni-1.0-Turbo",
+    "extends": "EverWorld/EverWorld-Omni-1.0",
+    "overrides": {
+      "name": "EverWorld Omni 1.0 Turbo"
+    },
+    "creatorId": "everworld"
+  },
   "realtime-1-mini": {
     "id": "realtime-1-mini",
     "name": "Fish Audio Realtime1-Mini",
@@ -2767,6 +2831,26 @@ var models = {
     },
     "releasedAt": "2026-12-02",
     "creatorId": "fish-audio"
+  },
+  "fortytwo/laser-blue": {
+    "id": "fortytwo/laser-blue",
+    "name": "Laser Blue",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "img-in",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": 393216
+    },
+    "creatorId": "fortytwo"
   },
   "relic-y2k-20b-chat": {
     "id": "relic-y2k-20b-chat",
@@ -5077,6 +5161,50 @@ var models = {
     },
     "releasedAt": "2026-10-27",
     "creatorId": "liquid"
+  },
+  "llm-jp/llm-jp-4.2-8b-thinking": {
+    "id": "llm-jp/llm-jp-4.2-8b-thinking",
+    "name": "LLM-jp 4.2 8B Thinking",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "ja"
+    ],
+    "aliases": [
+      "llm-jp/llm-jp-4.2-8b-thinking-FP8",
+      "llm-jp/llm-jp-4.2-8b-thinking-GGUF"
+    ],
+    "creatorId": "llm-jp"
+  },
+  "llm-jp/llm-jp-live-v1": {
+    "id": "llm-jp/llm-jp-live-v1",
+    "name": "LLM-jp-Live-v1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "audio-out",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "ja"
+    ],
+    "creatorId": "llm-jp"
   },
   "juice-1": {
     "id": "juice-1",
@@ -9874,6 +10002,14 @@ var models = {
     "releasedAt": "2026-12-21",
     "creatorId": "tbc"
   },
+  "tencent/Hy4.1-flash:tee": {
+    "id": "tencent/Hy4.1-flash:tee",
+    "extends": "tencent/Hy4.1-flash",
+    "overrides": {
+      "name": "Tencent Hy4.1 Flash (TEE)"
+    },
+    "creatorId": "tencent"
+  },
   "tencent/Hy4.1-flash": {
     "id": "tencent/Hy4.1-flash",
     "name": "Tencent Hy4.1 Flash",
@@ -10543,6 +10679,50 @@ var models = {
     ],
     "releasedAt": "2026-08-20",
     "creatorId": "upstage"
+  },
+  "valendra/sherryomni-1.0": {
+    "id": "valendra/sherryomni-1.0",
+    "name": "SherryOmni 1.0",
+    "license": "mit-and-apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "audio-in",
+      "audio-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 32768,
+      "maxOutput": null
+    },
+    "languages": [
+      "es",
+      "en",
+      "pt",
+      "fr",
+      "it",
+      "de"
+    ],
+    "creatorId": "valendra"
+  },
+  "valendra/sherryomni-1.0-fp8": {
+    "id": "valendra/sherryomni-1.0-fp8",
+    "extends": "valendra/sherryomni-1.0",
+    "overrides": {
+      "name": "SherryOmni 1.0 FP8"
+    },
+    "creatorId": "valendra"
+  },
+  "valendra/sherryomni-1.0-nvfp4": {
+    "id": "valendra/sherryomni-1.0-nvfp4",
+    "extends": "valendra/sherryomni-1.0",
+    "overrides": {
+      "name": "SherryOmni 1.0 NVFP4"
+    },
+    "creatorId": "valendra"
   },
   "vllm-sr/mobius-1": {
     "id": "vllm-sr/mobius-1",
@@ -11702,7 +11882,8 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
-          "inclusionAI/Ling-3.3-flash",
+          "inclusionAI/Agent-Venus-35BA3B",
+          "inclusionAI/Agent-Venus-125BA6B",
           "inclusionAI/LemonDecider-4B-preview",
           "inclusionAI/Skill-Venus-Embedding-0.6B",
           "inclusionAI/SingVL_S1_27B",
@@ -11711,9 +11892,12 @@ var providers = {
           "lingsante-medguard-4b",
           "inclusionAI/Ming-Image-0.2-Design",
           "inclusionAI/LingSante-3.1-air-VL",
-          "inclusionAI/LingSante-3.1-flash",
-          "inclusionAI/Ling-3.2-air"
-        ]
+          "inclusionAI/LingSante-3.1-flash"
+        ],
+        "idOverrides": {
+          "inclusionAI/Ling-3.3-flash": "Ling-3.3-flash",
+          "inclusionAI/Ling-3.2-air": "Ling-3.2-air"
+        }
       }
     ]
   },
@@ -12116,6 +12300,23 @@ var providers = {
       }
     ]
   },
+  "chutes": {
+    "id": "chutes",
+    "name": "Chutes",
+    "apiUrl": "https://llm.chutes.ai/v1",
+    "apiDocsUrl": "https://llm.chutes.ai/v1/models",
+    "models": [
+      {
+        "creator": "tencent",
+        "include": [
+          "tencent/Hy4.1-flash:tee"
+        ],
+        "idOverrides": {
+          "tencent/Hy4.1-flash:tee": "tencent/Hy4.1-Flash-TEE"
+        }
+      }
+    ]
+  },
   "cloudflare-workers-ai": {
     "id": "cloudflare-workers-ai",
     "name": "Cloudflare Workers AI",
@@ -12308,6 +12509,7 @@ var providers = {
       {
         "creator": "antgroup",
         "include": [
+          "inclusionAI/Ling-3.3-flash",
           "inclusionAI/LingSante-3.1-air-VL",
           "Ling-3.2-flash"
         ],
@@ -12416,6 +12618,38 @@ var providers = {
           "transcribe-2-pro",
           "transcribe-stream-2"
         ]
+      }
+    ]
+  },
+  "fortytwo": {
+    "id": "fortytwo",
+    "name": "Fortytwo",
+    "apiUrl": "https://api.fortytwo.network/v1",
+    "apiDocsUrl": "https://docs.fortytwo.network/docs/models",
+    "models": [
+      {
+        "creator": "fortytwo",
+        "include": [
+          "fortytwo/laser-blue"
+        ]
+      },
+      {
+        "creator": "deepseek",
+        "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214": "deepseek/deepseek-v4.1-flash-1214"
+        }
+      },
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen4-35b-a3b"
+        ],
+        "idOverrides": {
+          "qwen4-35b-a3b": "qwen/qwen4-35b-a3b"
+        }
       }
     ]
   },
@@ -13581,12 +13815,14 @@ var providers = {
       {
         "creator": "antgroup",
         "include": [
+          "inclusionAI/Ling-3.2-air",
           "Ling-3.2-flash",
           "lingdt-decision-fast-1.0",
           "inclusionAI/LingSante-3.1-air-VL",
           "Ling-3.1-flash"
         ],
         "idOverrides": {
+          "inclusionAI/Ling-3.2-air": "inclusionai/ling-3.2-air",
           "Ling-3.2-flash": "inclusionai/ling-3.2-flash",
           "lingdt-decision-fast-1.0": "antdigital/lingdt-decision-fast-1.0:free",
           "inclusionAI/LingSante-3.1-air-VL": "inclusionai/lingsante-3.1-air-vl",
@@ -13647,12 +13883,14 @@ var providers = {
           "hy-world2-panorama",
           "hy4-flash",
           "hy4",
-          "tencent/Hy4.1-flash"
+          "tencent/Hy4.1-flash",
+          "tencent/Hy4.1-flash:tee"
         ],
         "idPrefix": "tencent/",
         "idOverrides": {
           "hy-world2-panorama": "tencent/hy-world-2.1-panorama",
-          "tencent/Hy4.1-flash": "tencent/hy4.1-flash"
+          "tencent/Hy4.1-flash": "tencent/hy4.1-flash",
+          "tencent/Hy4.1-flash:tee": "tencent/hy4.1-flash:tee"
         }
       },
       {
@@ -13782,9 +14020,13 @@ var providers = {
       {
         "creator": "kimi",
         "include": [
-          "kimi-k3.1-pro"
+          "kimi-k3.1-pro",
+          "k3.2-flash"
         ],
-        "idPrefix": "moonshotai/"
+        "idPrefix": "moonshotai/",
+        "idOverrides": {
+          "k3.2-flash": "moonshotai/kimi-k3.2-flash"
+        }
       },
       {
         "creator": "aws",
@@ -14251,7 +14493,8 @@ var providers = {
           "tencent/Hy-MT3-30B-A3B",
           "tencent/Hy-MT3-7B",
           "tencent/Hy-MT3-1.8B",
-          "hy4-flash"
+          "hy4-flash",
+          "tencent/Hy4.1-flash:tee"
         ],
         "idOverrides": {
           "tencent/Hy4.1-flash": "hy4-flash"
@@ -14676,6 +14919,15 @@ var providers = {
         }
       },
       {
+        "creator": "kimi",
+        "include": [
+          "k3.2-flash"
+        ],
+        "idOverrides": {
+          "k3.2-flash": "moonshotai/kimi-k3.2-flash"
+        }
+      },
+      {
         "creator": "tencent",
         "include": [
           "hy4-flash",
@@ -14827,6 +15079,15 @@ var providers = {
     "apiDocsUrl": "https://zenmux.ai/docs/guide/quickstart",
     "models": [
       {
+        "creator": "antgroup",
+        "include": [
+          "inclusionAI/Ling-3.2-air"
+        ],
+        "idOverrides": {
+          "inclusionAI/Ling-3.2-air": "inclusionai/ling-3.2-air"
+        }
+      },
+      {
         "creator": "tencent",
         "include": [
           "hy4-flash"
@@ -14856,6 +15117,30 @@ var providers = {
   }
 };
 var organizations = {
+  "everworld": {
+    "name": "EverWorld",
+    "websiteUrl": "https://everworld.games/en/",
+    "country": "CHN",
+    "founded": 2026
+  },
+  "fortytwo": {
+    "name": "Fortytwo",
+    "websiteUrl": "https://fortytwo.network",
+    "country": "ARE",
+    "founded": 2024
+  },
+  "llm-jp": {
+    "name": "LLM-jp",
+    "websiteUrl": "https://llm-jp.nii.ac.jp/en/",
+    "country": "JPN",
+    "founded": 2023
+  },
+  "valendra": {
+    "name": "Valendra Tech",
+    "websiteUrl": "https://valendra.tech/en",
+    "country": "ESP",
+    "founded": 2025
+  },
   "vllm-sr": {
     "name": "Semantic Router Labs",
     "websiteUrl": "https://vllm-sr.ai",
