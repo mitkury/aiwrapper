@@ -381,6 +381,60 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1": {
+    "id": "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1",
+    "name": "Uni-Merge Qwen3.5 0.8B DomainMix 16-in-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1": {
+    "id": "inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1",
+    "name": "Uni-Merge Qwen3.5 0.8B General 10-in-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1": {
+    "id": "inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1",
+    "name": "Uni-Merge Qwen3.5 4B DomainMix 16-in-1",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/Agent-Venus-35BA3B": {
     "id": "inclusionAI/Agent-Venus-35BA3B",
     "name": "Agent-Venus 35B A3B",
@@ -5206,6 +5260,27 @@ var models = {
     ],
     "creatorId": "llm-jp"
   },
+  "LoyalAI/Loyal-Puli-1.5-30B": {
+    "id": "LoyalAI/Loyal-Puli-1.5-30B",
+    "name": "Loyal Puli 1.5 30B",
+    "license": "no-anthropic-license-v1.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 131072,
+      "maxOutput": null
+    },
+    "aliases": [
+      "LoyalAI/Loyal-Puli-1.5-30B-GGUF"
+    ],
+    "creatorId": "loyal"
+  },
   "juice-1": {
     "id": "juice-1",
     "name": "Juice 1",
@@ -6476,6 +6551,19 @@ var models = {
     ],
     "creatorId": "mistral"
   },
+  "drex-max-v2.5": {
+    "id": "drex-max-v2.5",
+    "extends": "drex-max-v2",
+    "overrides": {
+      "name": "Drex Max v2.5"
+    },
+    "releasedAt": "2026-12-24",
+    "aliases": [
+      "drex-latest",
+      "nacedm-latest"
+    ],
+    "creatorId": "nace-ai"
+  },
   "drex-max-v2": {
     "id": "drex-max-v2",
     "name": "Drex Max v2",
@@ -6490,9 +6578,6 @@ var models = {
       "maxOutput": 0
     },
     "releasedAt": "2026-12-11",
-    "aliases": [
-      "drex-latest"
-    ],
     "creatorId": "nace-ai"
   },
   "neuphonic/neutts-mini-1": {
@@ -11882,6 +11967,9 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1",
+          "inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1",
+          "inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1",
           "inclusionAI/Agent-Venus-35BA3B",
           "inclusionAI/Agent-Venus-125BA6B",
           "inclusionAI/LemonDecider-4B-preview",
@@ -13143,6 +13231,7 @@ var providers = {
       {
         "creator": "nace-ai",
         "include": [
+          "drex-max-v2.5",
           "drex-max-v2"
         ]
       }
@@ -14919,6 +15008,14 @@ var providers = {
         }
       },
       {
+        "creator": "nace-ai",
+        "include": [
+          "drex-max-v2.5",
+          "drex-max-v2"
+        ],
+        "idPrefix": "nace-ai/"
+      },
+      {
         "creator": "kimi",
         "include": [
           "k3.2-flash"
@@ -15117,6 +15214,12 @@ var providers = {
   }
 };
 var organizations = {
+  "loyal": {
+    "name": "Loyal AI",
+    "websiteUrl": "https://loyal.ai/",
+    "country": "USA",
+    "founded": 2026
+  },
   "everworld": {
     "name": "EverWorld",
     "websiteUrl": "https://everworld.games/en/",
