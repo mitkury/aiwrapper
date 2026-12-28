@@ -46,7 +46,7 @@ export function updateTranscript(
 	}
 	const previous = rows[index];
 	if (!event.text && (!previous || !event.final_result)) return rows;
-	const append = mode === 'gemini' || (mode === 'openai' && !event.final_result);
+	const append = mode === 'gemini' || (mode === 'openai' && (!event.final_result || !event.text));
 	const text = append ? (previous?.text ?? '') + event.text : event.text;
 	const row = {
 		...previous,

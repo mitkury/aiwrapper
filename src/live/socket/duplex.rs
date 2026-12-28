@@ -22,9 +22,6 @@ pub(super) fn setup(config: &LiveConfig) -> Result<Value> {
             "Duplex does not support SILENT tool scheduling".into(),
         ));
     }
-    let tools: Vec<_> = config.tools.iter().map(|t| json!({
-        "type":"function","name":t.name,"description":t.description,"parameters":t.parameters
-    })).collect();
     let mut event = json!({
         "event_type":"interaction.create",
         "model":config.model.trim_start_matches("models/"),
@@ -34,7 +31,7 @@ pub(super) fn setup(config: &LiveConfig) -> Result<Value> {
             "speech_config":[{"voice":config.voice}],
             "audio_config":{"input_stream":"audio/pcm;rate=16000"}
         },
-        "tools":tools
+        "tools":config.function_tools()
     });
     for (key, value) in &config.settings {
         if matches!(key.as_str(), "event_type" | "store" | "model" | "tools") {
@@ -103,7 +100,7 @@ impl LiveState {
                 time_left: Value::Null,
             }),
             "interaction.completed" | "interaction.cancelled" => {
-                self.closed = true;
+                self.status = SocketStatus::Closed;
                 self.events.push_back(LiveEvent::Closed {
                     code: Some(1000),
                     reason: Some(kind.into()),

@@ -12,6 +12,16 @@ it('appends OpenAI deltas and replaces them with the final transcript', () => {
 	expect(rows.map((r) => r.text)).toEqual(['Good morning!']);
 });
 
+it('keeps spoken GPT-Live text when the last fragment only closes a caption', () => {
+	const event = { ...first, id: 'live-1' };
+	let rows = updateTranscript([], event, 'openai');
+	rows = updateTranscript(rows, { ...event, id: 'live-2', input: true, text: 'Yes' }, 'openai');
+	rows = updateTranscript(rows, { ...event, text: ' morning' }, 'openai');
+	rows = updateTranscript(rows, { ...event, text: '', final_result: true }, 'openai');
+	expect(rows[0]).toMatchObject({ text: 'Good morning', finished: true });
+	expect(rows[1]).toMatchObject({ text: 'Yes', finished: false });
+});
+
 it('keeps interleaved Gemini speakers separate and closes an anonymous utterance', () => {
 	let rows = updateTranscript([], first, 'gemini');
 	rows = updateTranscript(rows, { ...first, input: true, text: 'Hello' }, 'gemini');

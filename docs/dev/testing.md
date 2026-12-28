@@ -21,6 +21,9 @@ below use local fixtures unless explicitly marked as live.
 
 These make billable requests. Export `OPENAI_API_KEY` and `GOOGLE_API_KEY`
 for live voice. The language suite also requires `ANTHROPIC_API_KEY`.
+The OpenAI voice tests send text turns. Leave `OPENAI_SPEECH_TO_SPEECH_MODEL`
+unset or choose a Realtime model. Use the [playground](../../playground/README.md)
+to check GPT-Live with a microphone and video.
 
 ```sh
 cargo test --locked --test provider_live -- --ignored

@@ -277,20 +277,70 @@ Connections wait for setup acknowledgement and have a bounded setup timeout.
 Both `CascadeConfig::connect` and `LiveConfig::connect` return a `LiveSession`.
 The host can use one media loop across modes. Read `session.sender.input_profile()`
 on each connection, clone the sender for capture and keep polling the receiver.
-The host owns resampling, playback and transport. Gemini takes 16 kHz input
+The host owns resampling, playback and transport. Over WebSocket, Gemini takes 16 kHz input
 and OpenAI takes 24 kHz. Both return 24 kHz audio.
 
 | Profile field | Host behavior |
 | --- | --- |
-| `sample_rate` | Send mono signed 16-bit PCM at this rate. Skip microphone setup for `None`. |
+| `sample_rate` | Send mono signed 16-bit PCM at this rate. Skip PCM capture for `None`. |
 | `continuous_audio` | When true, send zero samples during mute and skip `end_audio`. |
 | `text_input` | Enable typed turns only when true. |
-| `streaming_video` | When true, allow one independent camera upload. Otherwise keep frames ordered with the turn. |
+| `streaming_video` | Use the negotiated video track for WebRTC. For streaming JPEGs allow one upload at a time. |
 
 Pass [timestamped frames](native-vision.md#rust-integration) through
-`append_camera_frame` in every mode. To change modes, stop the old capture
+`append_camera_frame` for Cascade, Gemini and OpenAI Realtime. To change modes, stop the old capture
 tasks, clear queued playback and close the session. Connect again and read
 the new profile. Each sender clone belongs to its original session.
+
+### GPT-Live
+
+Use the checkout for this feature. For camera sessions, the host creates a
+[WebRTC offer](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live)
+with two-way audio, send-only H.264 video and an `oai-events` data channel.
+
+```rust,no_run
+use aiwrapper::{Result, live::{LiveConfig, LiveProvider, LiveSession}};
+
+async fn camera_session(key: String, offer: &str) -> Result<(LiveSession, String)> {
+    let mut config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", key);
+    config.instructions = "Use the camera as context. Describe it only when asked.".into();
+    config.connect_webrtc(offer).await
+}
+```
+
+Apply the returned SDP answer to the peer and send media on its tracks.
+Rust authenticates the session and consumes the [sideband](https://developers.openai.com/api/docs/guides/voice-server-controls?api=live)
+for transcripts, tools and usage. The browser data channel carries no events
+in either direction. The peer plays remote audio directly. On HTTP 502, 503
+or 504, Rust retries sideband attachment up to three times using the same
+session ID. It sends the session creation request once.
+`sample_rate` is `None` and `streaming_video` is true. The sender rejects
+PCM and JPEG uploads. Keep the API key and tool execution on the server.
+
+For voice alone use `connect()` with `gpt-live-1.2`, `gpt-live-1.1` or
+`gpt-live-1`. Send continuous 24 kHz PCM, including silence during mute,
+and play `LiveEvent::Audio` independently of captions.
+
+Both paths accept speech turns only. Track transcript deltas by ID. An empty
+final delta completes the accumulated text. Each speaker has a separate
+one-second gap threshold on the caption timeline and an idle timeout.
+`ResponseStarted` and `ResponseEnded` approximate spoken replies. Overlap
+alone never emits `Interrupted`. GPT-Live controls turn taking. Manual
+interruption, truncation and silent tools are unavailable.
+
+Providing tools enables [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation)
+with `gpt-6-luna` by default. Override the model using
+`config.settings.insert("delegation".into(), serde_json::json!({"type":"responses","responses":{"model":"..."}}))`.
+Delegated work is billed separately. Return JSON for every pending call.
+After setup, invalid commands and failed delegated responses emit a
+`ProviderState` with `kind: "live-error"` and the provider error. Keep polling
+for further speech and tool calls.
+
+With `LiveSession` call `sender.close()` and keep polling through `Closed`
+before releasing the peer. `LiveAgent::close` drains for up to two seconds.
+See [usage](usage.md) for finalization.
+
+### Gemini Live
 
 [Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1)
 uses `BidiGenerateContent`. Pass `gemini-live-duplex-1` to the same constructor
@@ -307,9 +357,11 @@ scheduling or Bidi resumption. Call `close` to cancel the interaction.
 See the [Rust cascade guide](native-cascade.md) for the browser test path,
 provider setup, playback semantics, and current limits.
 
+### Live tools and lifecycle
+
 Live tool results contain JSON plus an optional `images: Vec<LiveImage>`.
 Use base64 JPEG/PNG bytes. Gemini Bidi keeps images inside their function response;
-OpenAI sends them as an adjacent user image item before continuing. Cancelled
+OpenAI Realtime sends them as an adjacent user image item before continuing. Cancelled
 results suppress both JSON and images. The text API’s `tool-content` envelope
 is not a live result format. `LiveSession` leaves execution to the host: respond to `ToolCall` with
 `send_tool_results`, while keeping the receiver polled. Results must match
@@ -319,7 +371,7 @@ Duplicate, unknown or mismatched results fail before writing the batch.
 A silent tool (`ToolDefinition::silent`, or `Tool::silent()`) ends the model's
 turn: its result is recorded without prompting a reply. Use it for a tool the
 model calls when it should say nothing. Gemini Bidi declares it non-blocking and
-schedules its result `SILENT`; OpenAI records the output without
+schedules its result `SILENT`; OpenAI Realtime records the output without
 `response.create`. A host that must never play sound after such a call should
 still drop audio until the next turn, since the model decides when to call it.
 
@@ -360,7 +412,11 @@ Sender clones then fail promptly; repeated cleanup does not poll a failed sink.
 
 The host connects a replacement while continuing to poll the current agent, then
 calls `agent.replace(session, tools)`. Forward its returned events as final events
-from the retired connection. Matching Gemini resumption retains outstanding work
+from the retired connection. For GPT-Live, replacement waits up to two seconds
+for final usage. If closing the old session fails, the returned events include
+`live-finalization-incomplete` and the new session remains active.
+
+Matching Gemini resumption retains outstanding work
 and retries undelivered results without running handlers again. A fresh connection
 cancels old work and fences late results. Call IDs belong to a provider conversation: matching resumption retains their
 namespace, while a fresh connection advances `generation`. Persistence callbacks
@@ -393,7 +449,7 @@ Bidi endpoint uses the constrained Live method and `access_token`. Live Interact
 The host still owns provisioning, expiration, permissions and reconnect policy.
 Custom transport headers and endpoints support private proxies.
 
-OpenAI tool results may arrive individually or together. The next response starts
+OpenAI Realtime tool results may arrive individually or together. The next response starts
 only after the current response ends and all its tools have results. Continue
 polling `next_event` during tool execution so these transitions can happen.
 `ResponseEnded` marks one provider response, including responses that request
@@ -401,9 +457,9 @@ tools; it does not mean a whole tool conversation has finished. New completed
 text input interrupts the current response and starts another after it ends.
 The adapter follows OpenAI's [Realtime response lifecycle](https://developers.openai.com/api/docs/guides/realtime-conversations).
 
-OpenAI supports explicit interruption and audio truncation with the host's
+OpenAI Realtime supports explicit interruption and audio truncation with the host's
 actual playback cursor. Gemini interruptions follow provider input-activity
-settings. Explicit OpenAI interruption is harmless when idle and suppresses
+settings. Explicit Realtime interruption is harmless when idle and suppresses
 subsequent audio, output transcripts and tool calls for the interrupted response.
 It emits `Interrupted` and `ToolsCancelled` for outstanding calls; hosts should
 stop those handlers where possible. Generated audio is not evidence of what the
@@ -447,7 +503,7 @@ connect these providers and report playback.
 | Text compression | Opt-in model-input projection and persistable checkpoints |
 | Speech | Recorded OpenAI, Google Cloud and Gemini transcription, streaming Deepgram Flux, OpenAI/ElevenLabs/Deepgram Aura synthesis |
 | Cascade | Rust STT → LLM → TTS through LiveSession/LiveAgent; browser at `/cascade` |
-| Native live models | Gemini and OpenAI: PCM, text, images, manual tools, transcripts, interruption events and lifecycle controls |
+| Native live models | Gemini Live, OpenAI Realtime and GPT-Live. Media, text and turn controls vary by model. |
 | Model catalog | Embedded AIModels catalog (default `catalog` feature): `models()`, default output limits, Responses reasoning gating |
 | Image generation | Through OpenAI Responses |
 

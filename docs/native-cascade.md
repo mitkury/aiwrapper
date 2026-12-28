@@ -49,9 +49,7 @@ the prompt, room and language model fixed. The recorded Voice page has
 separate settings. The example speech clients also accept `OPENAI_BASE_URL`,
 `ELEVENLABS_BASE_URL` and `DEEPGRAM_BASE_URL` for HTTP synthesis.
 
-For a speech-to-speech comparison use `/speech-to-speech` for OpenAI Realtime
-or `/speech-to-speech?input=room` for Gemini Live. Gemini receives continuous
-room images. Cascade selects a batch when a turn commits.
+Compare OpenAI Realtime at `/speech-to-speech` with [GPT-Live and Gemini Live](native-vision.md#explore-the-simulator) in the simulator. GPT-Live 1.2 receives WebRTC video. Gemini receives consecutive JPEGs. Cascade selects a batch when a turn commits.
 
 ## System instructions
 
@@ -177,7 +175,7 @@ Multilingual mode uses immediate interruptions and disables English listening cu
 ### Choosing silence
 
 The Rust playground host exposes `keep_silent` in Cascade, Gemini Live 1 and
-OpenAI Realtime. Gemini Live Duplex 1 manages silence continuously. Default instructions ask the model to call it alone, without spoken text,
+OpenAI Realtime. Gemini Live Duplex 1 and GPT-Live manage silence continuously. Default instructions ask the model to call it alone, without spoken text,
 when the current input needs no reply (such as a filler, background remark, or a
 request to wait). It uses the existing silent-tool behavior: record the result
 without starting a follow-up response, and keep listening. The call and result

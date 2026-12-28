@@ -1,5 +1,7 @@
 //! Gemini/OpenAI socket protocols and their connection state.
 mod duplex;
+mod gpt_live;
+mod setup;
 
 use super::{CameraFrame, LiveEvent, LiveInputProfile, LiveSession, LiveToolResult};
 use crate::{speech::PcmFrame, *};
@@ -45,7 +47,17 @@ impl LiveTransport for WebSocketTransport {
         // Do not include the URL in errors: some protocols put credentials in its query.
         let (socket, _) = tokio_tungstenite::connect_async(request)
             .await
-            .map_err(|_| Error::Protocol("WebSocket handshake failed".into()))?;
+            .map_err(|error| match error {
+                tokio_tungstenite::tungstenite::Error::Http(response) => Error::Http {
+                    status: response.status().as_u16(),
+                    body: response
+                        .status()
+                        .canonical_reason()
+                        .unwrap_or("WebSocket handshake failed")
+                        .into(),
+                },
+                _ => Error::Protocol("WebSocket handshake failed".into()),
+            })?;
         let (sender, receiver) = socket.split();
         let sender = sender
             .sink_map_err(|_| Error::Protocol("WebSocket send failed".into()))
@@ -57,8 +69,14 @@ impl LiveTransport for WebSocketTransport {
         let receiver = receiver.filter_map(|message| async move {
             match message {
                 Ok(WsMessage::Text(text)) => Some(serde_json::from_str(&text).map_err(Error::from)),
-                Ok(WsMessage::Binary(bytes)) => Some(serde_json::from_slice(&bytes).map_err(Error::from)),
-                Ok(WsMessage::Close(frame)) => Some(Ok(json!({"__closed":true,"code":frame.as_ref().map(|f|u16::from(f.code)),"reason":frame.map(|f|f.reason.to_string())}))),
+                Ok(WsMessage::Binary(bytes)) => {
+                    Some(serde_json::from_slice(&bytes).map_err(Error::from))
+                }
+                Ok(WsMessage::Close(frame)) => Some(Ok(json!({
+                    "__closed": true,
+                    "code": frame.as_ref().map(|f| u16::from(f.code)),
+                    "reason": frame.map(|f| f.reason.to_string())
+                }))),
                 Ok(_) => None,
                 Err(_) => Some(Err(Error::Protocol("WebSocket receive failed".into()))),
             }
@@ -95,233 +113,77 @@ pub struct LiveConfig {
     /// Use a Gemini short-lived auth token instead of an API key.
     pub ephemeral: bool,
 }
-impl LiveConfig {
-    pub fn new(
-        provider: LiveProvider,
-        model: impl Into<String>,
-        api_key: impl Into<String>,
-    ) -> Self {
-        let model = model.into();
-        let (voice, endpoint) = match provider {
-            LiveProvider::Google if duplex::matches(&model) => ("Fola", duplex::ENDPOINT),
-            LiveProvider::Google => (
-                "Kore",
-                "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
-            ),
-            LiveProvider::Openai => ("marin", "wss://api.openai.com/v1/realtime"),
-        };
-        Self {
-            provider,
-            model,
-            api_key: api_key.into(),
-            voice: voice.into(),
-            endpoint: endpoint.into(),
-            instructions: String::new(),
-            tools: vec![],
-            settings: BTreeMap::new(),
-            headers: BTreeMap::new(),
-            cancellation: CancellationToken::new(),
-            connect_timeout: Duration::from_secs(15),
-            resumption: None,
-            ephemeral: false,
-            on_usage: None,
+
+#[derive(Clone, Copy, PartialEq)]
+enum Protocol {
+    Gemini,
+    Duplex,
+    Realtime,
+    GptLive(gpt_live::Media),
+}
+
+impl Protocol {
+    fn for_model(provider: LiveProvider, model: &str) -> Self {
+        match provider {
+            LiveProvider::Google if duplex::matches(model) => Self::Duplex,
+            LiveProvider::Google => Self::Gemini,
+            LiveProvider::Openai if gpt_live::matches(model) => Self::GptLive(gpt_live::Media::Pcm),
+            LiveProvider::Openai => Self::Realtime,
         }
-    }
-    /// Whether this Google model requires continuous audio via Live Interactions.
-    pub fn is_duplex(&self) -> bool {
-        self.provider == LiveProvider::Google && duplex::matches(&self.model)
     }
 
-    pub async fn connect(self) -> Result<LiveSession> {
-        self.connect_with(&WebSocketTransport).await
-    }
-    pub async fn connect_with(mut self, transport: &dyn LiveTransport) -> Result<LiveSession> {
-        self.cancellation = self.cancellation.child_token();
-        if self.model.trim().is_empty() {
-            return Err(Error::Invalid("live model is required".into()));
-        }
-        let mut url = reqwest::Url::parse(&self.endpoint)
-            .map_err(|_| Error::Invalid("invalid live endpoint".into()))?;
-        if !matches!(url.scheme(), "ws" | "wss") {
-            return Err(Error::Invalid("live endpoint must be ws or wss".into()));
-        }
-        let duplex = self.is_duplex();
-        let interaction = duplex.then(|| duplex::setup(&self)).transpose()?;
-        let resumed_calls = match self.resumption {
-            Some(resumption)
-                if self.provider == LiveProvider::Google
-                    && self
-                        .settings
-                        .get("sessionResumption")
-                        .and_then(|v| v["handle"].as_str())
-                        == Some(resumption.handle.as_str()) =>
-            {
-                resumption.calls
-            }
-            Some(_) => {
-                return Err(Error::Invalid(
-                    "resumption state requires its original Gemini handle".into(),
-                ));
-            }
-            None => BTreeMap::new(),
-        };
-        if self.ephemeral && self.provider != LiveProvider::Google {
-            return Err(Error::Invalid(
-                "ephemeral mode applies only to Gemini; OpenAI uses bearer credentials".into(),
-            ));
-        }
-        if self.ephemeral
-            && url.host_str() == Some("generativelanguage.googleapis.com")
-            && url.path().ends_with(".BidiGenerateContent")
-        {
-            url.set_path(&format!("{}Constrained", url.path()));
-        }
-        let initial_handle = self
-            .settings
-            .get("sessionResumption")
-            .and_then(|v| v["handle"].as_str())
-            .map(str::to_owned);
-        let mut headers = self.headers;
-        if duplex {
-            if self.ephemeral {
-                url.query_pairs_mut()
-                    .append_pair("auth_token", &self.api_key);
-            } else {
-                headers.insert("x-goog-api-key".into(), self.api_key);
-            }
-        } else if self.provider == LiveProvider::Google {
-            url.query_pairs_mut().append_pair(
-                if self.ephemeral {
-                    "access_token"
-                } else {
-                    "key"
-                },
-                &self.api_key,
-            );
-        } else {
-            url.query_pairs_mut().append_pair("model", &self.model);
-            headers.insert("authorization".into(), format!("Bearer {}", self.api_key));
-        }
-        let setup = if let Some(event) = interaction {
-            event
-        } else if self.provider == LiveProvider::Google {
-            let tools: Vec<_> = self.tools.iter().map(|t| {
-                let mut declaration = json!({"name":t.name,"description":t.description,"parametersJsonSchema":t.parameters});
-                // A silent result is scheduled SILENT, which Gemini honors only for non-blocking calls.
-                if t.silent {
-                    declaration["behavior"] = json!("NON_BLOCKING");
-                }
-                declaration
-            }).collect();
-            let mut setup = json!({"model":format!("models/{}",self.model.trim_start_matches("models/")),
-                "generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":self.voice}}}},
-                "systemInstruction":{"parts":[{"text":self.instructions}]},"inputAudioTranscription":{},"outputAudioTranscription":{}});
-            if !tools.is_empty() {
-                setup["tools"] = json!([{"functionDeclarations":tools}]);
-            }
-            for (key, value) in self.settings {
-                setup[key] = value;
-            }
-            json!({"setup":setup})
-        } else {
-            let tools: Vec<_> = self.tools.iter().map(|t|json!({"type":"function","name":t.name,"description":t.description,"parameters":t.parameters})).collect();
-            let mut session = json!({"type":"realtime","output_modalities":["audio"],"instructions":self.instructions,
-                "tools":tools,"audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-4o-mini-transcribe"},
-                    "turn_detection":{"type":"server_vad","create_response":true,"interrupt_response":true}},
-                    "output":{"format":{"type":"audio/pcm","rate":24000},"voice":self.voice}}});
-            for (key, value) in self.settings {
-                session[key] = value;
-            }
-            json!({"type":"session.update","session":session})
-        };
-        let model = setup["setup"]["model"]
-            .as_str()
-            .unwrap_or(&self.model)
-            .trim_start_matches("models/")
-            .to_string();
-        let transcription_model = setup["session"]["audio"]["input"]["transcription"]["model"]
-            .as_str()
-            .map(str::to_owned);
-        let operation = async {
-            let mut socket = transport.connect(url.to_string(), headers).await?;
-            socket.sender.send(setup).await?;
-            let mut queued = VecDeque::new();
-            loop {
-                let value = socket.receiver.next().await.ok_or_else(|| {
-                    Error::Protocol("live connection closed before setup acknowledgement".into())
-                })??;
-                if let Some(error) = value.get("error") {
-                    return Err(Error::Protocol(error.to_string()));
-                }
-                if value["__closed"] == true {
-                    return Err(Error::Protocol(
-                        "live connection closed before setup acknowledgement".into(),
-                    ));
-                }
-                let ready = match self.provider {
-                    LiveProvider::Google if duplex => value["event_type"] == "interaction.created",
-                    LiveProvider::Google => value.get("setupComplete").is_some(),
-                    LiveProvider::Openai => value["type"] == "session.updated",
-                };
-                if ready {
-                    break;
-                }
-                if queued.len() >= 128 {
-                    return Err(Error::Protocol(
-                        "too many events before setup acknowledgement".into(),
-                    ));
-                }
-                queued.push_back(value);
-            }
-            let connection = Arc::new(LiveConnection {
-                duplex,
-                resumed_from: initial_handle.clone(),
-                state: Mutex::new(LiveState {
-                    sender: Some(socket.sender),
-                    phase: ResponsePhase::Idle,
-                    next_response: NextResponse::None,
-                    silent_tools: self
-                        .tools
-                        .iter()
-                        .filter(|t| t.silent)
-                        .map(|t| t.name.clone())
-                        .collect(),
-                    calls: resumed_calls,
-                    transcripts: BTreeMap::new(),
-                    resume_handle: initial_handle,
-                    events: VecDeque::new(),
-                    closed: false,
-                    model,
-                    transcription_model,
-                    on_usage: self.on_usage,
-                }),
-                cancellation: self.cancellation.clone(),
-                changed: Notify::new(),
-            });
-            let sender = SocketSender {
-                provider: self.provider,
-                connection: connection.clone(),
-            };
-            let receiver = SocketReceiver {
-                provider: self.provider,
-                receiver: socket.receiver,
-                connection,
-                queued,
-                processing: None,
-            };
-            Ok(LiveSession::from_socket(sender, receiver, self.tools))
-        };
-        tokio::select! {
-            biased;
-            _ = self.cancellation.cancelled() => Err(Error::Cancelled),
-            result = tokio::time::timeout(self.connect_timeout,operation) => result.map_err(|_|Error::Protocol("live setup timed out".into()))?,
+    fn provider(self) -> LiveProvider {
+        match self {
+            Self::Gemini | Self::Duplex => LiveProvider::Google,
+            Self::Realtime | Self::GptLive(_) => LiveProvider::Openai,
         }
     }
+
+    fn is_gpt_live(self) -> bool {
+        matches!(self, Self::GptLive(_))
+    }
+}
+
+enum SocketStatus {
+    Open(JsonSink),
+    Closing,
+    Closed,
+    Finalized,
+}
+
+impl SocketStatus {
+    // Only an open connection owns a writable sink. A cancelled or failed
+    // write must never leave that sink available to another sender clone.
+    fn take_sender(&mut self) -> Option<JsonSink> {
+        match std::mem::replace(self, Self::Closed) {
+            Self::Open(sender) => Some(sender),
+            status => {
+                *self = status;
+                None
+            }
+        }
+    }
+
+    fn closed(&self) -> bool {
+        matches!(self, Self::Closed | Self::Finalized)
+    }
+}
+
+fn realtime_message(role: Role, content: Vec<Value>) -> Value {
+    let mut message = json!({
+        "type": "conversation.item.create",
+        "item": {"type": "message", "role": role}
+    });
+    message["item"]["content"] = Value::Array(content);
+    message
+}
+
+fn realtime_image(data: &str, mime: &str) -> Value {
+    json!({"type": "input_image", "image_url": format!("data:{mime};base64,{data}")})
 }
 
 #[derive(Clone)]
 pub(super) struct SocketSender {
-    provider: LiveProvider,
     connection: Arc<LiveConnection>,
 }
 impl SocketSender {
@@ -347,15 +209,18 @@ impl SocketSender {
         Ok(resumed)
     }
     pub fn input_profile(&self) -> LiveInputProfile {
+        let protocol = self.connection.protocol;
+        let rtc = protocol == Protocol::GptLive(gpt_live::Media::WebRtc);
+        let continuous = matches!(protocol, Protocol::Duplex | Protocol::GptLive(_));
         LiveInputProfile {
-            sample_rate: Some(self.input_sample_rate()),
-            continuous_audio: self.connection.duplex,
-            text_input: !self.connection.duplex,
-            streaming_video: self.provider == LiveProvider::Google,
+            sample_rate: (!rtc).then(|| self.input_sample_rate()),
+            continuous_audio: continuous,
+            text_input: !continuous,
+            streaming_video: rtc || protocol.provider() == LiveProvider::Google,
         }
     }
     fn input_sample_rate(&self) -> u32 {
-        if self.provider == LiveProvider::Google {
+        if self.connection.protocol.provider() == LiveProvider::Google {
             16000
         } else {
             24000
@@ -370,6 +235,9 @@ impl SocketSender {
             .await
     }
     pub async fn append_audio(&self, frame: &PcmFrame) -> Result<()> {
+        if self.connection.protocol == Protocol::GptLive(gpt_live::Media::WebRtc) {
+            return Err(Error::Unsupported("Use the WebRTC microphone track".into()));
+        }
         frame.validate()?;
         if frame.sample_rate != self.input_sample_rate() {
             return Err(Error::Invalid(format!(
@@ -381,30 +249,33 @@ impl SocketSender {
             return Ok(());
         }
         let data = STANDARD.encode(frame.bytes());
-        self.send(if self.connection.duplex {
-            json!({"event_type":"input.audio.append","data":data})
-        } else if self.provider == LiveProvider::Google {
-            json!({"realtimeInput":{"audio":{"data":data,"mimeType":"audio/pcm;rate=16000"}}})
-        } else {
-            json!({"type":"input_audio_buffer.append","audio":data})
+        self.send(match self.connection.protocol {
+            Protocol::GptLive(_) => json!({"type":"session.input_audio.append","audio":data}),
+            Protocol::Duplex => json!({"event_type":"input.audio.append","data":data}),
+            Protocol::Gemini => {
+                json!({"realtimeInput":{"audio":{"data":data,"mimeType":"audio/pcm;rate=16000"}}})
+            }
+            Protocol::Realtime => json!({"type":"input_audio_buffer.append","audio":data}),
         })
         .await
     }
     pub async fn end_audio(&self) -> Result<()> {
-        if self.connection.duplex {
+        if self.input_profile().continuous_audio {
             return Err(Error::Unsupported(
                 "Duplex requires continuous audio. Send zero PCM while muted.".into(),
             ));
         }
-        self.send(if self.provider == LiveProvider::Google {
-            json!({"realtimeInput":{"audioStreamEnd":true}})
-        } else {
-            json!({"type":"input_audio_buffer.commit"})
-        })
+        self.send(
+            if self.connection.protocol.provider() == LiveProvider::Google {
+                json!({"realtimeInput":{"audioStreamEnd":true}})
+            } else {
+                json!({"type":"input_audio_buffer.commit"})
+            },
+        )
         .await
     }
     pub async fn send_text(&self, text: &str, role: Role, turn_complete: bool) -> Result<()> {
-        if self.connection.duplex {
+        if self.input_profile().continuous_audio {
             return Err(Error::Unsupported("Duplex requires audio input".into()));
         }
         if role == Role::ToolResults {
@@ -412,11 +283,26 @@ impl SocketSender {
                 "send_text requires user or assistant role".into(),
             ));
         }
-        if self.provider == LiveProvider::Google {
-            self.send(json!({"clientContent":{"turns":[{"role":if role==Role::Assistant {"model"} else {"user"},"parts":[{"text":text}]}],"turnComplete":turn_complete}})).await
+        if self.connection.protocol.provider() == LiveProvider::Google {
+            let author = if role == Role::Assistant {
+                "model"
+            } else {
+                "user"
+            };
+            self.send(json!({"clientContent": {
+                "turns": [{"role": author, "parts": [{"text": text}]}],
+                "turnComplete": turn_complete
+            }}))
+            .await
         } else {
+            let kind = if role == Role::Assistant {
+                "output_text"
+            } else {
+                "input_text"
+            };
+            let message = realtime_message(role, vec![json!({"type": kind, "text": text})]);
             let mut state = self.connection.state.lock().await;
-            state.send(json!({"type":"conversation.item.create","item":{"type":"message","role":if role==Role::Assistant {"assistant"} else {"user"},"content":[{"type":if role==Role::Assistant {"output_text"} else {"input_text"},"text":text}]}}), &self.connection.cancellation).await?;
+            state.send(message, &self.connection.cancellation).await?;
             if turn_complete {
                 state.interrupt(true, &self.connection.cancellation).await?;
                 state.next_response = NextResponse::User;
@@ -430,7 +316,7 @@ impl SocketSender {
     }
     /// User activity input; silent context uses send_text(..., false) instead.
     pub async fn send_realtime_text(&self, text: &str) -> Result<()> {
-        if self.provider == LiveProvider::Google && !self.connection.duplex {
+        if self.connection.protocol == Protocol::Gemini {
             self.send(json!({"realtimeInput":{"text":text}})).await
         } else {
             self.send_text(text, Role::User, true).await
@@ -449,7 +335,12 @@ impl SocketSender {
         })
     }
     fn image_message(&self, data: &str, mime: &str) -> Result<Value> {
-        if self.connection.duplex {
+        if self.connection.protocol.is_gpt_live() {
+            return Err(Error::Unsupported(
+                "GPT-Live video requires an H.264 WebRTC track".into(),
+            ));
+        }
+        if self.connection.protocol == Protocol::Duplex {
             if mime != "image/jpeg" {
                 return Err(Error::Unsupported("Duplex video requires JPEG".into()));
             }
@@ -458,16 +349,11 @@ impl SocketSender {
         if !matches!(mime, "image/jpeg" | "image/png") {
             return Err(Error::Invalid("live image must be JPEG or PNG".into()));
         }
-        Ok(match self.provider {
+        Ok(match self.connection.protocol.provider() {
             LiveProvider::Google => {
                 json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}})
             }
-            LiveProvider::Openai => json!({
-                "type":"conversation.item.create",
-                "item":{"type":"message","role":"user","content":[
-                    {"type":"input_image","image_url":format!("data:{mime};base64,{data}")}
-                ]}
-            }),
+            LiveProvider::Openai => realtime_message(Role::User, vec![realtime_image(data, mime)]),
         })
     }
     pub async fn append_image(&self, data: &str, mime: &str) -> Result<()> {
@@ -516,13 +402,14 @@ impl SocketSender {
         crate::error::check_cancel(&self.connection.cancellation)?;
         // Validate the whole batch before writing anything, including across sender clones.
         let mut ids = HashSet::new();
+        let mut active = Vec::new();
         for result in results {
             if !ids.insert(&result.call_id) {
                 return Err(Error::Invalid("duplicate live tool result in batch".into()));
             }
             match state.calls.get(&result.call_id) {
                 Some(ToolState::Cancelled) => continue,
-                Some(ToolState::Pending(name)) if name == &result.name => {}
+                Some(ToolState::Pending(name)) if name == &result.name => active.push(result),
                 _ => {
                     return Err(Error::Invalid(
                         "live tool result must match a pending call id and name".into(),
@@ -530,60 +417,75 @@ impl SocketSender {
                 }
             }
         }
-        let active: Vec<_> = results
-            .iter()
-            .filter(|r| !matches!(state.calls.get(&r.call_id), Some(ToolState::Cancelled)))
-            .collect();
         if active.is_empty() {
             return Ok(());
         }
-        if self.connection.duplex {
-            if active.iter().any(|r| !r.images.is_empty()) {
-                return Err(Error::Unsupported(
-                    "Duplex tool results require JSON".into(),
-                ));
+        let cancellation = &self.connection.cancellation;
+        match self.connection.protocol {
+            Protocol::GptLive(_) => {
+                return state.gpt_results(&active, is_error, cancellation).await;
             }
-            for r in &active {
-                state.send(json!({"event_type":"function_result","call_id":r.call_id,"name":r.name,"is_error":is_error,"result":r.result}), &self.connection.cancellation).await?;
+            Protocol::Duplex => {
+                if active.iter().any(|r| !r.images.is_empty()) {
+                    return Err(Error::Unsupported(
+                        "Duplex tool results require JSON".into(),
+                    ));
+                }
+                for r in &active {
+                    let message = json!({
+                        "event_type": "function_result",
+                        "call_id": r.call_id,
+                        "name": r.name,
+                        "is_error": is_error,
+                        "result": r.result
+                    });
+                    state.send(message, cancellation).await?;
+                }
             }
-        } else if self.provider == LiveProvider::Google {
-            let responses: Vec<_> = active.iter().map(|r| {
-                let mut response =
-                    crate::provider::google_function_response(&r.call_id, &r.name, &r.result);
-                if state.silent_tools.contains(&r.name) {
-                    response["scheduling"] = json!("SILENT");
-                }
-                if !r.images.is_empty() {
-                    response["parts"] = json!(r.images.iter().map(|image| json!({"inlineData":{"mimeType":image.mime_type,"data":image.data}})).collect::<Vec<_>>());
-                }
-                response
-            }).collect();
-            state
-                .send(
-                    json!({"toolResponse":{"functionResponses":responses}}),
-                    &self.connection.cancellation,
-                )
-                .await?;
-        } else {
-            for r in &active {
-                state.send(json!({"type":"conversation.item.create","item":{"type":"function_call_output","call_id":r.call_id,"output":crate::provider::output_text(&r.result)}}), &self.connection.cancellation).await?;
-                if !r.images.is_empty() {
-                    state.send(json!({"type":"conversation.item.create","item":{"type":"message","role":"user","content":r.images.iter().map(|image| json!({"type":"input_image","image_url":format!("data:{};base64,{}",image.mime_type,image.data)})).collect::<Vec<_>>()}}), &self.connection.cancellation).await?;
+            Protocol::Gemini => {
+                let responses: Vec<_> = active.iter().map(|r| state.gemini_result(r)).collect();
+                let message = json!({"toolResponse": {"functionResponses": responses}});
+                state.send(message, cancellation).await?;
+            }
+            Protocol::Realtime => {
+                for r in &active {
+                    let message = json!({
+                        "type": "conversation.item.create",
+                        "item": {
+                            "type": "function_call_output",
+                            "call_id": r.call_id,
+                            "output": crate::provider::output_text(&r.result)
+                        }
+                    });
+                    state.send(message, cancellation).await?;
+                    if !r.images.is_empty() {
+                        let images = r
+                            .images
+                            .iter()
+                            .map(|image| realtime_image(&image.data, &image.mime_type))
+                            .collect();
+                        state
+                            .send(realtime_message(Role::User, images), cancellation)
+                            .await?;
+                    }
                 }
             }
         }
         for result in active {
             state.calls.insert(result.call_id.clone(), ToolState::Sent);
         }
-        if self.provider == LiveProvider::Openai {
-            state
-                .continue_response(&self.connection.cancellation)
-                .await?;
+        if self.connection.protocol == Protocol::Realtime {
+            state.continue_response(cancellation).await?;
         }
         Ok(())
     }
     pub async fn interrupt(&self) -> Result<()> {
-        if self.provider == LiveProvider::Google {
+        if self.connection.protocol.is_gpt_live() {
+            return Err(Error::Unsupported(
+                "GPT-Live manages overlapping speech".into(),
+            ));
+        }
+        if self.connection.protocol.provider() == LiveProvider::Google {
             return Err(Error::Unsupported(
                 "Gemini interruptions follow input activity detection".into(),
             ));
@@ -600,34 +502,68 @@ impl SocketSender {
         content_index: usize,
         played_ms: u64,
     ) -> Result<()> {
-        if self.provider == LiveProvider::Google {
+        if self.connection.protocol != Protocol::Realtime {
             return Err(Error::Unsupported(
-                "Gemini does not expose audio truncation".into(),
+                "This model does not expose audio truncation".into(),
             ));
         }
-        self.send(json!({"type":"conversation.item.truncate","item_id":item_id,"content_index":content_index,"audio_end_ms":played_ms})).await
+        self.send(json!({
+            "type": "conversation.item.truncate",
+            "item_id": item_id,
+            "content_index": content_index,
+            "audio_end_ms": played_ms
+        }))
+        .await
+    }
+    pub(super) fn needs_final_usage(&self) -> bool {
+        self.connection.protocol.is_gpt_live()
+    }
+    pub(super) async fn check_finalized(&self) -> Result<()> {
+        if !matches!(
+            self.connection.state.lock().await.status,
+            SocketStatus::Finalized
+        ) {
+            return Err(Error::Protocol(
+                "GPT-Live ended before session.closed confirmed final usage".into(),
+            ));
+        }
+        Ok(())
     }
     pub async fn close(&self) -> Result<()> {
+        if self.needs_final_usage() {
+            return tokio::time::timeout(Duration::from_secs(2), async {
+                let mut state = self.connection.state.lock().await;
+                if matches!(state.status, SocketStatus::Open(_)) {
+                    state
+                        .send(
+                            json!({"type":"session.close"}),
+                            &self.connection.cancellation,
+                        )
+                        .await?;
+                    state.status = SocketStatus::Closing;
+                }
+                Ok(())
+            })
+            .await
+            .map_err(|_| {
+                self.connection.cancellation.cancel();
+                Error::Protocol("GPT-Live close timed out".into())
+            })?;
+        }
         // Wake blocked readers/writers before waiting for the transport's close handshake.
         self.connection.cancellation.cancel();
         let result = tokio::time::timeout(Duration::from_secs(2), async {
             let mut state = self.connection.state.lock().await;
-            let cancel = self.connection.duplex && !state.closed;
-            state.closed = true;
             state.events.clear();
-            // Failed or cancelled writes consume the sink. Many Sink adapters
-            // cannot be polled again after an error, including for close.
-            match state.sender.take() {
-                Some(mut sender) => {
-                    if cancel {
-                        sender
-                            .send(json!({"event_type":"interaction.cancel"}))
-                            .await?;
-                    }
-                    sender.close().await
-                }
-                None => Ok(()),
+            let Some(mut sender) = state.status.take_sender() else {
+                return Ok(());
+            };
+            if self.connection.protocol == Protocol::Duplex {
+                sender
+                    .send(json!({"event_type":"interaction.cancel"}))
+                    .await?;
             }
+            sender.close().await
         })
         .await;
         result.map_err(|_| Error::Protocol("WebSocket close timed out".into()))?
@@ -642,7 +578,7 @@ pub struct LiveResumption {
 // One lock orders state changes with socket writes. There is no background task:
 // the host must keep polling the receiver while sending input and running tools.
 struct LiveConnection {
-    duplex: bool,
+    protocol: Protocol,
     resumed_from: Option<String>,
     state: Mutex<LiveState>,
     cancellation: CancellationToken,
@@ -674,8 +610,8 @@ enum ToolState {
     Cancelled,
 }
 struct LiveState {
+    captions: gpt_live::Captions,
     transcripts: BTreeMap<String, bool>,
-    sender: Option<JsonSink>,
     phase: ResponsePhase,
     next_response: NextResponse,
     /// Tools whose calls end the turn without a reply ([`ToolDefinition::silent`]).
@@ -683,13 +619,12 @@ struct LiveState {
     calls: BTreeMap<String, ToolState>,
     resume_handle: Option<String>,
     events: VecDeque<LiveEvent>,
-    closed: bool,
+    status: SocketStatus,
     model: String,
     transcription_model: Option<String>,
     on_usage: Option<UsageHandler>,
 }
 pub(super) struct SocketReceiver {
-    provider: LiveProvider,
     receiver: BoxStream<'static, Result<Value>>,
     connection: Arc<LiveConnection>,
     queued: VecDeque<Value>,
@@ -709,13 +644,18 @@ impl SocketReceiver {
     pub async fn next_events(&mut self) -> Result<Option<Vec<LiveEvent>>> {
         self.receive(true).await
     }
-    pub(super) async fn drain_received(&mut self) -> Result<Vec<LiveEvent>> {
+    async fn finish_processing(&mut self) -> Result<()> {
         if let Some(processing) = &mut self.processing {
             let result = processing.await;
             self.processing = None;
             result
                 .map_err(|error| Error::Protocol(format!("live receive task failed: {error}")))??;
         }
+        Ok(())
+    }
+
+    pub(super) async fn drain_received(&mut self) -> Result<Vec<LiveEvent>> {
+        self.finish_processing().await?;
         Ok(self
             .connection
             .state
@@ -733,16 +673,10 @@ impl SocketReceiver {
     }
     async fn receive(&mut self, batch: bool) -> Result<Option<Vec<LiveEvent>>> {
         loop {
-            if let Some(processing) = &mut self.processing {
-                let result = processing.await;
-                self.processing = None;
-                result.map_err(|error| {
-                    Error::Protocol(format!("live receive task failed: {error}"))
-                })??;
-            }
-            {
+            self.finish_processing().await?;
+            let deadline = {
                 let mut state = self.connection.state.lock().await;
-                if !state.closed {
+                if !state.status.closed() {
                     crate::error::check_cancel(&self.connection.cancellation)?;
                 }
                 if !state.events.is_empty() {
@@ -751,10 +685,11 @@ impl SocketReceiver {
                     let count = if batch { state.events.len() } else { 1 };
                     return Ok(Some(state.events.drain(..count).collect()));
                 }
-                if state.closed {
+                if state.status.closed() {
                     return Ok(None);
                 }
-            }
+                state.captions.deadline()
+            };
             let value = if let Some(value) = self.queued.pop_front() {
                 Ok(value)
             } else {
@@ -762,49 +697,21 @@ impl SocketReceiver {
                     biased;
                     _ = self.connection.cancellation.cancelled() => continue,
                     _ = self.connection.changed.notified() => continue,
+                    // Consume buffered fragments before interpreting a delayed poll as silence.
                     value = self.receiver.next() => value.unwrap_or_else(|| Ok(json!({"__closed":true}))),
+                    _ = async { if let Some(at) = deadline { tokio::time::sleep_until(at).await } }, if deadline.is_some() => {
+                        self.connection.state.lock().await.flush_captions(false);
+                        continue;
+                    }
                 }
             };
             let connection = self.connection.clone();
-            let provider = self.provider;
             self.processing = Some(tokio::spawn(async move {
                 let mut state = connection.state.lock().await;
-                let result = async {
-                    crate::error::check_cancel(&connection.cancellation)?;
-                    let value = value?;
-                    state.report_usage(provider, &value);
-                    if let Some(error) = value.get("error").filter(|_| {
-                        provider != LiveProvider::Openai
-                            || value["type"] != "conversation.item.input_audio_transcription.failed"
-                    }) {
-                        // A response may end while cancellation is in flight.
-                        if provider == LiveProvider::Openai
-                            && error["code"] == "response_cancel_not_active"
-                        {
-                            return Ok(());
-                        }
-                        return Err(Error::Protocol(error.to_string()));
-                    }
-                    if value["__closed"] == true {
-                        state.closed = true;
-                        connection.cancellation.cancel();
-                        state.events.push_back(LiveEvent::Closed {
-                            code: value["code"].as_u64().and_then(|v| v.try_into().ok()),
-                            reason: value["reason"].as_str().map(str::to_owned),
-                        });
-                        Ok(())
-                    } else if connection.duplex {
-                        state.duplex_event(value)
-                    } else if provider == LiveProvider::Google {
-                        state.google(value)
-                    } else {
-                        state.openai(value, &connection.cancellation).await
-                    }
-                }
-                .await;
+                let result = state.process(&connection, value).await;
                 if result.is_err() {
                     connection.cancellation.cancel();
-                    state.closed = true;
+                    state.status = SocketStatus::Closed;
                     state.events.clear();
                 }
                 result
@@ -821,15 +728,43 @@ impl Drop for SocketReceiver {
 }
 
 impl LiveState {
+    async fn process(&mut self, connection: &LiveConnection, value: Result<Value>) -> Result<()> {
+        crate::error::check_cancel(&connection.cancellation)?;
+        let value = value?;
+        let protocol = connection.protocol;
+        self.report_usage(protocol.provider(), &value);
+
+        if value["__closed"] == true
+            || (protocol.is_gpt_live() && value["type"] == "session.closed")
+        {
+            if protocol.is_gpt_live() {
+                self.finish_gpt(&value);
+            } else {
+                self.status = SocketStatus::Closed;
+                connection.cancellation.cancel();
+            }
+            self.events.push_back(LiveEvent::Closed {
+                code: value["code"].as_u64().and_then(|v| v.try_into().ok()),
+                reason: value["reason"].as_str().map(str::to_owned),
+            });
+            return Ok(());
+        }
+
+        match protocol {
+            Protocol::GptLive(media) => self.gpt_event(value, media),
+            Protocol::Realtime => self.openai(value, &connection.cancellation).await,
+            _ if value.get("error").is_some() => Err(Error::Protocol(value["error"].to_string())),
+            Protocol::Gemini => self.google(value),
+            Protocol::Duplex => self.duplex_event(value),
+        }
+    }
+
     async fn send(&mut self, value: Value, cancellation: &CancellationToken) -> Result<()> {
         crate::error::check_cancel(cancellation)?;
         let mut sender = self
-            .sender
-            .take()
+            .status
+            .take_sender()
             .ok_or_else(|| Error::Protocol("live connection is closed".into()))?;
-        // A host may drop this future on its own deadline. Keep the connection
-        // closed unless the entire write succeeds, and wake the receiver on drop.
-        self.closed = true;
         let guard = cancellation.clone().drop_guard();
         let result = tokio::select! {
             biased;
@@ -837,8 +772,7 @@ impl LiveState {
             result = sender.send(value) => result,
         };
         if result.is_ok() {
-            self.sender = Some(sender);
-            self.closed = false;
+            self.status = SocketStatus::Open(sender);
             guard.disarm();
         } else {
             self.events.clear();
@@ -961,6 +895,31 @@ impl LiveState {
                 "live",
                 None,
             )
+        } else if value["type"] == "session.closed" {
+            (
+                value.get("usage"),
+                self.model.as_str(),
+                "live",
+                value["session"]["id"].as_str(),
+            )
+        } else if value["type"] == "response.event"
+            && matches!(
+                value["event"]["type"].as_str(),
+                Some(
+                    "response.completed"
+                        | "response.cancelled"
+                        | "response.failed"
+                        | "response.incomplete"
+                )
+            )
+        {
+            let response = &value["event"]["response"];
+            (
+                response.get("usage"),
+                response["model"].as_str().unwrap_or("unknown"),
+                "responses",
+                response["id"].as_str(),
+            )
         } else if value["type"] == "response.done" {
             (
                 value["response"].get("usage"),
@@ -996,6 +955,23 @@ impl LiveState {
             crate::usage::emit_usage(&self.on_usage, event);
         }
     }
+    fn gemini_result(&self, result: &LiveToolResult) -> Value {
+        let mut response = crate::provider::google_function_response(
+            &result.call_id,
+            &result.name,
+            &result.result,
+        );
+        if self.silent_tools.contains(&result.name) {
+            response["scheduling"] = json!("SILENT");
+        }
+        if !result.images.is_empty() {
+            response["parts"] = Value::Array(result.images.iter().map(|image| {
+                json!({"inlineData": {"mimeType": image.mime_type, "data": image.data}})
+            }).collect());
+        }
+        response
+    }
+
     fn google(&mut self, value: Value) -> Result<()> {
         if let Some(update) = value.get("sessionResumptionUpdate") {
             self.resume_handle = if update["resumable"] == true {
@@ -1117,6 +1093,15 @@ impl LiveState {
         )
     }
     async fn openai(&mut self, value: Value, cancellation: &CancellationToken) -> Result<()> {
+        if let Some(error) = value.get("error")
+            && value["type"] != "conversation.item.input_audio_transcription.failed"
+        {
+            // The response can end while cancellation is in flight.
+            if error["code"] == "response_cancel_not_active" {
+                return Ok(());
+            }
+            return Err(Error::Protocol(error.to_string()));
+        }
         let kind = value["type"].as_str().unwrap_or("");
         match kind {
             "response.created" => {

@@ -22,7 +22,6 @@
 	import { models } from '../../../catalog/index.js';
 	import { spaces } from '$lib/simulator/spaces';
 
-	import RoomSimulator from './RoomSimulator.svelte';
 	import FrameStrip from './FrameStrip.svelte';
 	import FrameReview from './FrameReview.svelte';
 	import TurnTimelineView from './TurnTimeline.svelte';
@@ -53,7 +52,7 @@
 	let { live: initialLive = false, simulator = false }: { live?: boolean; simulator?: boolean } =
 		$props();
 	let live = $state(false);
-	const geminiModels = ['gemini-live-1', 'gemini-live-duplex-1'];
+	const simulatorModels = ['gpt-live-1.2', 'gemini-live-1', 'gemini-live-duplex-1'];
 	let liveDefaults: Record<string, { model: string; voice: string }> = {};
 	let ready = $state(false);
 	let instructions = $state('');
@@ -65,7 +64,15 @@
 		model = $state(''),
 		sttModel = $state('flux-general-en');
 	const liveId = $derived(model.replace(/^models\//, ''));
-	const duplex = $derived(live && provider === 'google' && liveId === 'gemini-live-duplex-1');
+	const gptLive = $derived(
+		live && provider === 'openai' && ['gpt-live-1', 'gpt-live-1.1', 'gpt-live-1.2'].includes(model)
+	);
+	const supportsVideo = $derived(
+		!live || provider === 'google' || (gptLive && model === 'gpt-live-1.2')
+	);
+	const duplex = $derived(
+		gptLive || (live && provider === 'google' && liveId === 'gemini-live-duplex-1')
+	);
 	const languageProvider = $derived(getProviderConfig(provider));
 	const speechDefaults = {
 		elevenlabs: { label: 'ElevenLabs', model: 'eleven_v4_turbo', voice: 'CwhRBWXzGAHq8TQ4Fs17' },
@@ -87,14 +94,13 @@
 	let micStatus = $state('Waiting for microphone'),
 		micLevel = $state(0);
 	let client = $state.raw<AgentClient>();
-	let phase = $state<'Disconnected' | 'Connecting' | 'Listening' | 'Responding' | 'Disconnecting'>(
-		'Disconnected'
-	);
-	const connected = $derived(phase === 'Listening' || phase === 'Responding');
+	let phase = $state<'Disconnected' | 'Connecting' | 'Connected' | 'Disconnecting'>('Disconnected');
+	const connected = $derived(phase === 'Connected');
+	let responding = $state(false);
 	let error = $state<SessionError>(),
 		text = $state(''),
 		mic = $state(true);
-	let space = $state.raw(spaces[0]);
+	let space = $state.raw<(typeof spaces)[number]>(spaces[0]);
 	let composerInput = $state<HTMLInputElement>();
 	async function showSettings() {
 		settingsOpen = true;
@@ -107,18 +113,30 @@
 	let conversationFeed = $state<HTMLDivElement>();
 	let followConversation = $state(true);
 	let playing = $state(false);
+	const status = $derived.by(() => {
+		if (phase === 'Disconnected') {
+			if (error) return 'Needs attention';
+			return ready ? 'Ready' : 'Loading';
+		}
+		if (!connected) return phase;
+		if (playing) return 'Speaking';
+		if (responding) return 'Responding';
+		if (offline || !mic || muted) return duplex ? 'Mic muted' : 'Ready for text';
+		return 'Listening';
+	});
 	$effect(() => {
 		const latest = transcripts.at(-1)?.text;
 		if (latest && followConversation)
 			void tick().then(() => conversationFeed?.scrollTo({ top: conversationFeed.scrollHeight }));
 	});
-	const camera = $derived(cameraSource !== 'off');
+	const camera = $derived(supportsVideo && cameraSource !== 'off');
+	const webRTC = $derived(gptLive && camera);
 	let cameraContext = $state<'recent' | 'latest'>('recent');
 	let frameLimit = $state(12);
 	let fps = $state(1);
 	let frameSettings: HTMLDivElement;
 	let sessionOffline = $state(false);
-	const captureRate = $derived(live ? 1 : fps);
+	const captureRate = $derived(webRTC ? 12 : live ? 1 : fps);
 	async function showFrameSettings() {
 		settingsOpen = true;
 		await tick();
@@ -230,13 +248,12 @@
 			if (e.type === 'response-ended') timeline.mark(undefined, 'modelEnd', at);
 		}
 		if (e.type === 'audio') {
-			if (!live && phase === 'Responding' && e.frame.samples.length)
-				timeline.mark(e.item_id, 'audio', at);
+			if (!live && responding && e.frame.samples.length) timeline.mark(e.item_id, 'audio', at);
 			return;
 		}
-		if (e.type === 'response-started') phase = 'Responding';
+		if (e.type === 'response-started') responding = true;
 		if (e.type === 'interrupted') {
-			phase = 'Listening';
+			responding = false;
 			cue = undefined;
 			if (!live) timeline.stop(at, false);
 		}
@@ -245,7 +262,7 @@
 				? e.type === 'response-ended'
 				: e.type === 'provider-state' && e.state.kind === 'synthesis-complete'
 		)
-			phase = 'Listening';
+			responding = false;
 		if (e.type === 'transcription-failed') {
 			report({
 				stage: 'transcription',
@@ -322,7 +339,6 @@
 				requestSnapshots = retained.requests;
 				droppedRequests += retained.dropped;
 			}
-			if (e.state.kind === 'connected') phase = 'Listening';
 			log(e.state.kind || 'provider-state', e.state);
 			return;
 		}
@@ -362,28 +378,30 @@
 		agent.on('microphone', micStats);
 		agent.on('level', sample);
 		try {
-			await agent.connect({
-				offline,
-				live,
-				microphone: mic,
-				adaptiveInterruptions: useDetector,
-				listenerInstructions: useListener ? listenerInstructions : undefined,
-				instructions,
-				cameraContext,
-				cameraFrameLimit: frameLimit,
-				provider,
-				model: live ? model : getModelIdForProvider(languageProvider, model),
-				sttModel,
-				tts,
-				ttsModel,
-				voice
-			});
+			const common = { provider, microphone: mic, instructions, voice };
+			await agent.connect(
+				live
+					? { ...common, live: true, model, webRTC }
+					: {
+							...common,
+							offline,
+							adaptiveInterruptions: useDetector,
+							listenerInstructions: useListener ? listenerInstructions : undefined,
+							cameraContext,
+							cameraFrameLimit: frameLimit,
+							model: getModelIdForProvider(languageProvider, model),
+							sttModel,
+							tts,
+							ttsModel
+						}
+			);
 			if (client !== agent) return;
 			if (mic && !offline) {
 				const { echoCancellation, noiseSuppression, autoGainControl, sampleRate, channelCount } =
 					await agent.enableMicrophone();
 				if (client !== agent) return;
 				micReady = true;
+				if (webRTC) micStatus = 'Microphone active · WebRTC';
 				log('microphone-settings', {
 					echoCancellation,
 					noiseSuppression,
@@ -392,9 +410,11 @@
 					channelCount
 				});
 			}
-			if (cameraSource === 'room' && roomCanvas)
+			if (camera && cameraSource === 'room' && roomCanvas)
 				await agent.enableCamera({ source: roomCanvas, fps: captureRate });
-			if (cameraSource === 'webcam') await agent.enableCamera({ preview: video, fps: captureRate });
+			if (camera && cameraSource === 'webcam')
+				await agent.enableCamera({ preview: video, fps: captureRate });
+			if (client === agent) phase = 'Connected';
 		} catch (e) {
 			if (client === agent) fail(e);
 		}
@@ -444,7 +464,7 @@
 		run((agent) => agent.setMuted(muted));
 	}
 	function stopReply() {
-		phase = 'Listening';
+		responding = false;
 		cue = undefined;
 		if (!live) timeline.stop(elapsed(), false);
 		run((agent) => agent.interrupt());
@@ -454,7 +474,7 @@
 		const value = text;
 		text = '';
 		cue = undefined;
-		phase = 'Listening';
+		responding = false;
 		if (!live) {
 			timeline.stop(elapsed());
 			timeline.begin('typed', elapsed(), undefined, value);
@@ -468,9 +488,12 @@
 		phase = 'Disconnecting';
 		forwarded = undefined;
 		cue = undefined;
-		micReady = muted = playing = false;
+		micReady = muted = playing = responding = false;
 		micLevel = 0;
-		await agent.close().catch((e) => log('session-cleanup-error', String(e)));
+		await agent.close().catch((e) => {
+			if (error) log('session-cleanup-error', String(e));
+			else report(e instanceof AgentError ? e : { message: String(e) });
+		});
 		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
 		phase = 'Disconnected';
 	}
@@ -489,9 +512,9 @@
 		if (previous) {
 			({ provider, model, voice, instructions, offline, mic } = previous);
 		} else {
-			provider = 'google';
+			provider = next === 'gpt-live-1.2' ? 'openai' : 'google';
 			model = next;
-			voice = duplex ? 'Fola' : liveDefaults.google.voice;
+			voice = liveDefaults[provider].voice;
 			instructions = duplex ? prompts.duplex : prompts.live;
 			offline = false;
 			mic = true;
@@ -499,13 +522,17 @@
 		clearSession();
 	}
 
+	function applyLiveModel() {
+		if (instructions === prompts.live || instructions === prompts.duplex)
+			instructions = duplex ? prompts.duplex : prompts.live;
+		if (duplex) mic = true;
+		if (!supportsVideo) cameraSource = 'off';
+	}
 	function chooseProvider() {
 		if (live) {
 			model = liveDefaults[provider].model;
 			voice = liveDefaults[provider].voice;
-			instructions = duplex ? prompts.duplex : prompts.live;
-			if (duplex) mic = true;
-			if (provider !== 'google') cameraSource = 'off';
+			applyLiveModel();
 			return;
 		}
 		model = configured[provider]?.model || languageProvider.defaultModel;
@@ -521,7 +548,7 @@
 			.then((r) => r.json())
 			.then((v) => {
 				prompts = v.instructions;
-				instructions = v.instructions.cascade;
+				instructions = initialLive && !simulator ? prompts.live : v.instructions.cascade;
 				liveDefaults = v.live;
 				listenerInstructions = v.instructions.listener;
 				deliveryProfiles = v.instructions.delivery;
@@ -548,7 +575,7 @@
 					if (tts === 'elevenlabs' && v.voice) voice = v.voice;
 					offline = !(configured[provider]?.configured && keys.deepgram && keys[tts]);
 					const modeParam = params.get('mode');
-					if (simulator && modeParam && geminiModels.includes(modeParam)) chooseMode(modeParam);
+					if (simulator && modeParam && simulatorModels.includes(modeParam)) chooseMode(modeParam);
 					else if (initialLive) chooseMode(v.live.google.model.replace(/^models\//, ''));
 				}
 			})
@@ -575,7 +602,9 @@
 					{#if !live && mic}Deepgram{sttModel === 'flux-general-multi' ? ' Multilingual' : ''}
 						<ArrowRight size={13} />{/if}
 					{languageProvider.label}
-					{#if live && camera}
+					{#if webRTC}
+						· H.264 video
+					{:else if live && camera}
 						· {connected
 							? `${frameId} frame${frameId === 1 ? '' : 's'} uploaded`
 							: 'Up to 1 frame/s'}{/if}
@@ -589,21 +618,7 @@
 		</div>
 		<div class="session-status">
 			<span class:active={connected} class:attention={Boolean(error)} class="status-dot"></span>
-			<span role="status"
-				>{phase === 'Disconnected'
-					? error
-						? 'Needs attention'
-						: ready
-							? 'Ready'
-							: 'Loading'
-					: playing && connected
-						? 'Speaking'
-						: connected && phase === 'Listening' && (offline || !mic || muted)
-							? duplex
-								? 'Mic muted'
-								: 'Ready for text'
-							: phase}</span
-			>
+			<span role="status">{status}</span>
 		</div>
 		<div class="session-actions">
 			{#if simulator}
@@ -615,15 +630,15 @@
 					onchange={(event) => chooseMode(event.currentTarget.value)}
 				>
 					<option value="cascade">Cascade</option>
-					{#each geminiModels as id}
+					{#each simulatorModels as id}
 						<option value={id}>{models.id(id)?.name ?? id}</option>
 					{/each}
-					{#if live && !geminiModels.includes(mode)}
+					{#if live && !simulatorModels.includes(mode)}
 						<option value={mode}>{mode}</option>
 					{/if}
 				</select>
 			{/if}
-			{#if !live || provider === 'google'}
+			{#if supportsVideo}
 				<select
 					class="input-mode"
 					aria-label="Session input"
@@ -674,6 +689,7 @@
 					!ready ||
 					(duplex && !connected) ||
 					phase === 'Connecting' ||
+					phase === 'Disconnecting' ||
 					(connected && !micReady)}
 				onclick={() => {
 					if (connected) mute();
@@ -690,7 +706,7 @@
 				>{/if}
 		</div>
 		{#if connected || offline || !mic}<div class="input-status">
-				{#if connected && mic && !offline}<meter
+				{#if connected && mic && !offline && !webRTC}<meter
 						min="0"
 						max="1"
 						value={muted ? 0 : micLevel}
@@ -754,24 +770,38 @@
 		/>
 	{/if}
 	<div class="workspace" class:no-visual={!camera}>
-		{#if cameraSource === 'room'}<RoomSimulator
-				bind:canvas={roomCanvas}
-				bind:space
-				onchange={() => {
-					if (connected && !live) run((agent) => agent.captureFrame());
-				}}
-				active={connected && frameId > 0}
-				fps={captureRate}
-				onfailure={(message) => {
-					if (client) fail(message);
-				}}
-			/>
+		{#if cameraSource === 'room'}
+			{#await import('./RoomSimulator.svelte')}
+				<div class="camera-preview" role="status">Loading 3D room…</div>
+			{:then { default: RoomSimulator }}
+				<RoomSimulator
+					bind:canvas={roomCanvas}
+					bind:space
+					onchange={() => {
+						if (connected && !live) run((agent) => agent.captureFrame());
+					}}
+					active={connected && (webRTC || frameId > 0)}
+					streaming={webRTC}
+					fps={captureRate}
+					onfailure={(message) => {
+						if (client) fail(message);
+					}}
+				/>
+			{:catch}
+				<div class="camera-preview" role="alert">
+					Couldn’t load the 3D room. Reload or choose another input.
+				</div>
+			{/await}
 		{:else if cameraSource === 'webcam'}
 			<section class="camera-card" aria-label="Camera preview">
 				<div class="card-heading">
 					<h2>Agent view</h2>
 					<span class="small-label"
-						>{connected ? `Webcam · ${captureRate} fps` : 'Webcam preview'}</span
+						>{connected
+							? webRTC
+								? 'Webcam · WebRTC'
+								: `Webcam · ${captureRate} fps`
+							: 'Webcam preview'}</span
 					>
 				</div>
 				<div class="camera-preview">
@@ -871,8 +901,8 @@
 						<p>
 							{duplex
 								? connected
-									? 'You can speak while Gemini is talking.'
-									: 'Start a session and speak naturally. Gemini listens continuously, even while talking. Muted time still counts toward usage.'
+									? 'You can speak while the agent is talking.'
+									: 'Start a session and speak naturally. The agent listens continuously, even while talking. Muted time still counts toward usage.'
 								: offline
 									? 'Type a message to test the pipeline with an echo reply.'
 									: connected
@@ -999,7 +1029,7 @@
 								onchange={chooseProvider}
 							>
 								<option value="openai"
-									>OpenAI Realtime{configured.openai?.configured
+									>OpenAI{configured.openai?.configured
 										? ' · configured'
 										: ' · key missing'}</option
 								>
@@ -1015,15 +1045,16 @@
 								aria-label="Live model ID"
 								readonly={simulator}
 								bind:value={model}
-								onchange={() => {
-									if (provider === 'google') {
-										instructions = duplex ? prompts.duplex : prompts.live;
-										if (duplex) mic = true;
-									}
-								}}
+								onchange={applyLiveModel}
 							/></label
 						>
-						<label>Voice<input aria-label="Voice ID" bind:value={voice} /></label>
+						<label
+							>Voice<input
+								aria-label="Voice ID"
+								bind:value={voice}
+								placeholder={provider === 'openai' ? 'marin' : duplex ? 'Fola' : 'Kore'}
+							/></label
+						>
 					</div>
 					{#if duplex}<p class="text-sm text-neutral-600">
 							Voice only. Microphone audio and replies can overlap. End the session to stop usage.
@@ -1130,7 +1161,7 @@
 							>Visual input<select
 								aria-label="Visual input"
 								bind:value={cameraSource}
-								disabled={live && provider !== 'google'}
+								disabled={!supportsVideo}
 							>
 								<option value="off">Off</option><option value="webcam">Webcam</option><option
 									value="room">3D simulator</option
@@ -1167,7 +1198,9 @@
 					</div>
 					{#if camera}
 						<p class="mt-3 text-sm text-slate-600">
-							{#if live}Frames stream directly to the live provider at 1 fps.
+							{#if webRTC}The browser streams H.264 video over WebRTC. OpenAI samples the video.
+								Individual frame receipts are unavailable.
+							{:else if live}Frames stream directly to the live provider at 1 fps.
 							{:else}
 								{#if cameraContext === 'latest'}Each request uses only the newest frame.
 								{:else}Use up to {frameLimit} frames since your last turn. If there are more, keep up

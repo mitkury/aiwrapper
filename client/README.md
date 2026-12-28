@@ -19,10 +19,7 @@ const agent = new AgentClient({ url: "/api/cascade" });
 agent.on("transcript", ({ input, text }) => console.log(input ? "You" : "Agent", text));
 agent.on("error", console.error);
 
-await agent.connect({
-  offline: true, provider: "anthropic", model: "mock",
-  sttModel: "flux-general-en", tts: "elevenlabs", ttsModel: "mock", voice: "mock"
-});
+await agent.connect({ offline: true, provider: "anthropic", model: "mock" });
 await agent.sendText('tool: add {"a":2,"b":3}');
 ```
 
@@ -54,14 +51,40 @@ and closes the session. `on` returns an unsubscribe function. Use `transcript` f
 and final text (`final_result`), `playback` for rendered audio and `event` for
 raw packets. Raw packets may contain sensitive session data.
 
-`frame` reports the ID after upload to the host. For streaming video, `frameForwarded`
+`frame` reports the ID after upload to the host. For streaming JPEGs, `frameForwarded`
 provides `{ id, capturedAtMs, data }` after the host writes to the provider socket.
 `data` is the original base64 JPEG. The model may still skip a frame.
+
+## GPT-Live video
+
+With the playground host, connect and attach the microphone and canvas.
+
+```ts
+await agent.connect({
+  live: true, provider: "openai", model: "gpt-live-1.2",
+  microphone: true, webRTC: true
+});
+await agent.enableMicrophone();
+await agent.enableCamera({ source: canvas });
+```
+
+Keep drawing the canvas.
+WebRTC carries media directly. The SDK receives captions through the host.
+JPEG receipts and PCM playback cursors are unavailable. Mute with `setMuted`
+and end with `await agent.close()`. Omit `webRTC` for speech alone.
 
 ## Host contract
 
 - POST the session settings to the base URL. Return `X-Session-Id` and stream
   newline-delimited JSON. Forward the Rust `connected` state with its input sample rate, or `null` for typed input.
+- For WebRTC, pass the posted `sdp` offer to Rust’s `connect_webrtc` and return
+  the answer as `connected` state field `sdp`, with `inputSampleRate: null`,
+  `continuousAudio: true`, `textInput: false` and `frameReceipts: false`.
+- Set `finalizeOnClose` in `connected` from `sender.requires_finalization()`.
+  For GPT-Live audio and video, handle `{"type":"close"}` by awaiting
+  `LiveAgent::close`. Send `{"type":"finalized"}` on success or an `error`
+  packet on failure, then end the stream. The client waits up to 3.5 seconds
+  for confirmation and releases media even if `close()` rejects.
 - POST one command or an ordered batch to `<url>/<id>`. Playback cursors precede
   the stop acknowledgement so Rust can correct interrupted history.
 - For duplex, send `continuousAudio: true` and `textInput: false` in `connected`.

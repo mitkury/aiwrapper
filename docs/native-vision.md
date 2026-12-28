@@ -16,8 +16,15 @@ to switch modes in the same room. Each mode keeps its prompt until reload.
 | Mode | What the agent receives |
 | --- | --- |
 | Cascade (default) | A transcript and selected images per turn. Use **Inspect request** to see them. |
+| GPT-Live 1.2 | Continuous speech with an H.264 WebRTC video track for the room or webcam. Choose No video for voice over WebSocket. |
 | Gemini Live 1 | Streaming microphone audio or typed messages, plus up to one JPEG per second. |
 | Gemini Live Duplex 1 | Continuous microphone audio plus up to one JPEG per second. Both speakers can talk at once. |
+
+Open `/simulator?mode=gpt-live-1.2` with `OPENAI_API_KEY` configured.
+The room canvas streams at up to 12 fps. OpenAI samples the video internally.
+The simulator cannot show which individual frames the model processed.
+Test with “What color is the vase?” in Sun Gallery, then switch rooms
+and ask what changed. End the session to stop billing.
 
 Both Gemini modes use `GOOGLE_API_KEY`. Open `/simulator?mode=gemini-live-1`
 or `/simulator?mode=gemini-live-duplex-1` to preselect one. Duplex sends
@@ -159,11 +166,12 @@ async fn send_view(
 }
 ```
 
-Use the same helper for Cascade and native live sessions. Keep a single
+Use this helper for Cascade, Gemini and OpenAI Realtime. For GPT-Live use
+the [WebRTC video track](native.md#gpt-live). Keep a single
 increasing frame ID and a nondecreasing capture clock per session. Use JPEG
 for compatibility across modes.
 
-**Native live.** A successful call writes the image to the socket. The ID and
+**Gemini and OpenAI Realtime.** A successful call writes the image to the socket. The ID and
 time stay local. The receiver emits `frame-forwarded` with `id`, `capturedAtMs`
 and `encodedBytes`. Consecutive unread updates collapse to the latest frame.
 For `input_profile().streaming_video`, keep one upload in flight and sample

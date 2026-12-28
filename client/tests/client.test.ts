@@ -327,3 +327,127 @@ it('closes a failed input stream instead of accepting undeliverable commands', a
 	expect(error).toHaveBeenCalledOnce();
 	expect(context.close).toHaveBeenCalledOnce();
 });
+
+function rtcHost(direction = 'sendrecv') {
+	const session = host();
+	const close = vi.fn();
+	const replaceTrack = vi.fn(async () => {});
+	const setRemoteDescription = vi.fn();
+	vi.stubGlobal('Audio', class {});
+	vi.stubGlobal('RTCRtpSender', { getCapabilities: () => null });
+	vi.stubGlobal(
+		'RTCPeerConnection',
+		class {
+			addTransceiver(kind: string) {
+				return { sender: { replaceTrack }, currentDirection: kind === 'audio' ? direction : 'sendonly' };
+			}
+			createDataChannel() {
+				return { readyState: 'open' };
+			}
+			createOffer() {
+				return { sdp: 'a=rtpmap:97 H264/90000' };
+			}
+			setLocalDescription() {}
+			setRemoteDescription = setRemoteDescription;
+			close = close;
+		}
+	);
+	const start = () => session.connect(
+		{ live: true, provider: 'openai', model: 'gpt-live-1.2', webRTC: true },
+		null,
+		{ sdp: 'answer', finalizeOnClose: true, continuousAudio: true, textInput: false }
+	);
+	return { ...session, start, close, replaceTrack, setRemoteDescription };
+}
+
+it('rejects a one-way WebRTC audio answer and closes the peer', async () => {
+	const { start, close } = rtcHost('recvonly');
+	await expect(start()).rejects.toThrow('two-way audio');
+	expect(close).toHaveBeenCalledOnce();
+});
+
+it('requests final usage after a microphone disconnect while the host is still available', async () => {
+	const { client, start, commands, stream, close } = rtcHost();
+	const track = { stop: vi.fn(), getSettings: () => ({}), onended: () => {} };
+	const error = vi.fn();
+	client.on('error', error);
+	await start();
+	await client.enableMicrophone({
+		getAudioTracks: () => [{ clone: () => track }]
+	} as unknown as MediaStream);
+	track.onended();
+	expect(error).toHaveBeenCalledWith(new Error('Microphone disconnected'));
+	await vi.waitFor(() => expect(commands).toEqual([{ type: 'close' }]));
+	expect(close).not.toHaveBeenCalled();
+	stream().enqueue(new TextEncoder().encode('{"type":"finalized"}\n'));
+	await client.close();
+	expect(close).toHaveBeenCalledOnce();
+});
+
+it('uses negotiated tracks for video and audio and keeps SDP out of the event log', async () => {
+	const { client, start, request, commands, stream, close, replaceTrack, setRemoteDescription } = rtcHost();
+	const track = { stop: vi.fn(), enabled: true, getSettings: () => ({}) };
+	const camera = { stop: vi.fn() };
+	class Canvas {
+		captureStream() {
+			return { getVideoTracks: () => [camera] };
+		}
+	}
+	vi.stubGlobal('HTMLCanvasElement', Canvas);
+	const event = vi.fn();
+	client.on('event', event);
+	await start();
+	expect(JSON.parse(request.mock.calls[0][1].body).sdp).toContain('H264');
+	expect(setRemoteDescription).toHaveBeenCalledWith({ type: 'answer', sdp: 'answer' });
+	expect(event.mock.calls[0][0].event.state.sdp).toBeUndefined();
+	await client.enableMicrophone({
+		getAudioTracks: () => [{ clone: () => track }]
+	} as unknown as MediaStream);
+	await client.setMuted(true);
+	expect(track.enabled).toBe(false);
+	await client.enableCamera({ source: new Canvas() as unknown as HTMLCanvasElement });
+	expect(replaceTrack.mock.calls).toEqual([[track], [camera]]);
+	await expect(client.sendText('no')).rejects.toThrow('audio input');
+	expect(commands).toEqual([]);
+	const shutdown = client.close();
+	await vi.waitFor(() => expect(commands).toEqual([{ type: 'close' }]));
+	expect(close).not.toHaveBeenCalled();
+	stream().enqueue(new TextEncoder().encode('{"type":"finalized"}\n'));
+	stream().close();
+	await shutdown;
+	expect(track.stop).toHaveBeenCalledOnce();
+	expect(camera.stop).toHaveBeenCalledOnce();
+	expect(close).toHaveBeenCalledOnce();
+});
+
+it('rejects an unconfirmed audio session close and releases the transport', async () => {
+	const { client, connect, commands, stream, request } = host();
+	await connect({ live: true }, 24000, { finalizeOnClose: true });
+	const shutdown = client.close();
+	stream().close();
+	await expect(shutdown).rejects.toThrow('Session stream closed unexpectedly');
+	expect(commands).toEqual([{ type: 'close' }]);
+	expect(request.mock.calls.at(-1)?.[1].method).toBe('DELETE');
+});
+
+it('preserves the host error during finalization', async () => {
+	const { client, connect, stream } = host();
+	await connect({ live: true }, 24000, { finalizeOnClose: true });
+	const shutdown = client.close();
+	stream().enqueue(new TextEncoder().encode('{"type":"error","message":"Missing final usage"}\n'));
+	await expect(shutdown).rejects.toThrow('Missing final usage');
+});
+
+it('releases the transport if the host never confirms finalization', async () => {
+	const { client, connect, request } = host();
+	await connect({ live: true }, 24000, { finalizeOnClose: true });
+	vi.useFakeTimers();
+	try {
+		const result = expect(client.close()).rejects.toThrow('finalization timed out');
+		await vi.advanceTimersByTimeAsync(3500);
+		await result;
+		expect(request.mock.calls.at(-1)?.[1].method).toBe('DELETE');
+	} finally {
+		vi.useRealTimers();
+	}
+});

@@ -1,3 +1,4 @@
+import { LiveRtc } from './live-rtc.js';
 import { CascadePlayer, type Cursor, type PlaybackMoment } from './cascade-player.js';
 import { camera, microphone, type CameraOptions, type MicStats } from './media.js';
 import { Session, type Packet } from './transport.js';
@@ -6,6 +7,8 @@ export type { CameraOptions, MicStats, Packet, PlaybackMoment };
 export type SessionConfig = {
 	offline?: boolean;
 	live?: boolean;
+	/** Negotiate WebRTC audio and video with a compatible Rust host. */
+	webRTC?: boolean;
 	provider?: string;
 	model?: string;
 	instructions?: string;
@@ -35,6 +38,8 @@ type ProviderState = {
 	continuousAudio?: boolean;
 	textInput?: boolean;
 	frameReceipts?: boolean;
+	finalizeOnClose?: boolean;
+	sdp?: string;
 };
 type ModelEvent =
 	| ({ type: 'transcript' } & Transcript)
@@ -91,6 +96,8 @@ export class AgentClient {
 	private phase: 'new' | 'connecting' | 'active' | 'closed' = 'new';
 	private config: SessionConfig = {};
 	private player?: CascadePlayer;
+	private rtc?: LiveRtc;
+	private listening?: Promise<void>;
 	private timer?: ReturnType<typeof setInterval>;
 	private response = 0;
 	private responding = false;
@@ -129,31 +136,49 @@ export class AgentClient {
 		this.started = performance.now();
 		this.config = { ...config };
 		try {
-			const player = new CascadePlayer(
-				(cursor) => {
-					if (this.phase === 'closed') return;
-					if (!this.config.live) void this.command(cursor);
-					else if (this.cursor?.item === cursor.item && this.cursor.index === cursor.index)
-						this.cursor = cursor;
-				},
-				(moment) => this.emit('playback', moment)
-			);
-			this.player = player;
-			await player.resume();
-			this.session.signal.throwIfAborted();
-			this.timer = setInterval(() => {
-				player.poll();
-				const active = !this.input?.continuousAudio || this.responding;
-				this.emit('playing', active && player.bufferedSeconds > 0);
-			}, 100);
-			const events = this.session.events(this.options.url, this.config);
+			let sdp: string | undefined;
+			if (config.webRTC) {
+				if (!config.live) throw new Error('WebRTC requires a live session');
+				this.rtc = new LiveRtc(this.session.signal, this.fail);
+				sdp = await this.rtc.offer();
+			} else {
+				const player = new CascadePlayer(
+					(cursor) => {
+						if (this.phase === 'closed') return;
+						if (!this.config.live) void this.command(cursor);
+						else if (this.cursor?.item === cursor.item && this.cursor.index === cursor.index)
+							this.cursor = cursor;
+					},
+					(moment) => this.emit('playback', moment)
+				);
+				this.player = player;
+				await player.resume();
+				this.session.signal.throwIfAborted();
+				this.timer = setInterval(() => {
+					player.poll();
+					const active = !this.input?.continuousAudio || this.responding;
+					this.emit('playing', active && player.bufferedSeconds > 0);
+				}, 100);
+			}
+			const events = this.session.events(this.options.url, { ...this.config, sdp });
 			while (this.phase === 'connecting') {
 				const packet = await events.next();
 				if (packet.done) throw new Error('Session ended before connecting');
+				if (this.rtc && packet.value.type === 'model') {
+					const event = packet.value.event as ModelEvent;
+					if (event.type === 'provider-state' && event.state.kind === 'connected') {
+						await this.rtc.accept(event.state.sdp);
+						delete event.state.sdp;
+					}
+				}
 				this.receive(packet.value);
 				this.session.signal.throwIfAborted();
 			}
-			this.listen(events).catch(this.fail);
+			this.listening = this.listen(events);
+			void this.listening.catch((error) => {
+				this.listening = undefined;
+				this.fail(error);
+			});
 		} catch (error) {
 			await this.close().catch(console.error);
 			throw error;
@@ -161,7 +186,12 @@ export class AgentClient {
 	}
 
 	private async listen(events: AsyncIterable<Packet>) {
-		for await (const packet of events) this.receive(packet);
+		for await (const packet of events) {
+			if (this.phase === 'closed' && this.input?.finalizeOnClose) {
+				if (packet.type === 'finalized') return;
+				if (packet.type === 'error') throw new SessionError(packet);
+			} else this.receive(packet);
+		}
 	}
 
 	private receive(packet: Packet) {
@@ -191,6 +221,7 @@ export class AgentClient {
 			if (e.type === 'transcript') this.emit('transcript', e);
 			if (e.type === 'response-started') {
 				this.responding = true;
+				if (this.rtc) this.emit('playing', true);
 				this.response++;
 			}
 			// Duplex audio can lead or trail captions and carry silence between replies.
@@ -204,6 +235,7 @@ export class AgentClient {
 			if (e.type === 'interrupted') this.clearPlayback();
 			if (live ? e.type === 'response-ended' : state?.kind === 'synthesis-complete') {
 				this.responding = false;
+				if (this.rtc) this.emit('playing', false);
 				this.player?.finishReply();
 			}
 			if (!live && state?.kind === 'playback-stop-requested') {
@@ -243,6 +275,7 @@ export class AgentClient {
 
 	async interrupt() {
 		this.active();
+		if (this.input?.continuousAudio) throw new Error('This session manages overlapping speech');
 		this.clearPlayback();
 		if (!this.config.live || this.config.provider === 'openai')
 			await this.command({ type: 'interrupt' });
@@ -255,28 +288,30 @@ export class AgentClient {
 	async enableMicrophone(stream?: MediaStream) {
 		this.active();
 		const rate = this.input?.inputSampleRate;
-		if (!rate || this.config.offline || this.config.microphone === false)
+		if ((!this.rtc && !rate) || this.config.offline || this.config.microphone === false)
 			throw new Error('Microphone disabled for this session');
 		if (this.mic) throw new Error('Microphone already enabled');
 		const mic = new AbortController();
 		this.mic = mic;
 		try {
-			this.track = await microphone(
-				mic.signal,
-				this.player!.context,
-				rate,
-				stream,
-				async (samples, rms) => {
-					this.emit('level', rms);
-					await this.command({
-						type: 'audio',
-						samples: Array.from(samples),
-						playing: this.config.adaptiveInterruptions && this.player?.playing
-					});
-				},
-				(stats) => this.emit('microphone', stats),
-				this.fail
-			);
+			this.track = this.rtc
+				? await this.rtc.enableMicrophone(mic.signal, stream)
+				: await microphone(
+						mic.signal,
+						this.player!.context,
+						rate!,
+						stream,
+						async (samples, rms) => {
+							this.emit('level', rms);
+							await this.command({
+								type: 'audio',
+								samples: Array.from(samples),
+								playing: this.config.adaptiveInterruptions && this.player?.playing
+							});
+						},
+						(stats) => this.emit('microphone', stats),
+						this.fail
+					);
 			return this.track.getSettings();
 		} catch (error) {
 			mic.abort();
@@ -316,7 +351,11 @@ export class AgentClient {
 		const receipts = this.input?.frameReceipts === true;
 		const video = new AbortController();
 		this.video = video;
+		const stop = () => {
+			if (this.video === video) this.stopCamera();
+		};
 		try {
+			if (this.rtc) return await this.rtc.enableCamera(video.signal, options, screen, stop);
 			const snapshot = await camera(
 				video.signal,
 				{
@@ -334,14 +373,12 @@ export class AgentClient {
 					await this.command(timed ? { ...image, id, capturedAtMs } : image, receipts);
 					if (!video.signal.aborted) this.emit('frame', id);
 				},
-				() => {
-					if (!video.signal.aborted) this.stopCamera();
-				},
+				stop,
 				this.fail
 			);
 			if (!video.signal.aborted) this.snapshot = snapshot;
 		} catch (error) {
-			video.abort();
+			stop();
 			throw error;
 		}
 	}
@@ -368,6 +405,19 @@ export class AgentClient {
 		this.stopCamera();
 		const player = this.player;
 		this.player = undefined;
-		await Promise.all([this.session.close(), player?.close()]);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			if (this.input?.finalizeOnClose && this.listening) {
+				await Promise.race([
+					Promise.all([this.session.send({ type: 'close' }), this.listening]),
+					new Promise<never>((_, reject) => {
+						timer = setTimeout(() => reject(new Error('Live session finalization timed out')), 3500);
+					})
+				]);
+			}
+		} finally {
+			clearTimeout(timer);
+			await Promise.all([this.session.close(), player?.close()]);
+		}
 	}
 }

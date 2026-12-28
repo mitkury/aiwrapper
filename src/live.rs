@@ -26,6 +26,22 @@ pub struct LiveSession {
     offered: HashSet<String>,
 }
 impl LiveSession {
+    async fn shutdown(&mut self) -> Result<()> {
+        if let SenderBackend::Socket(sender) = &self.sender.backend
+            && sender.needs_final_usage()
+        {
+            return tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                sender.close().await?;
+                while self.receiver.next_events().await?.is_some() {}
+                sender.check_finalized().await
+            })
+            .await
+            .map_err(|_| Error::Protocol("Timed out waiting for final Live usage".into()))?;
+        }
+        self.receiver.cancel_pending_receive();
+        self.sender.close().await
+    }
+
     fn from_socket(
         sender: SocketSender,
         receiver: SocketReceiver,
@@ -53,13 +69,13 @@ enum SenderBackend {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LiveInputProfile {
-    /// Mono PCM rate in Hz, or None for text-only sessions.
+    /// Mono PCM rate in Hz, or None for WebRTC tracks or text-only sessions.
     pub sample_rate: Option<u32>,
     /// Keep sending PCM while muted (zero the samples).
     pub continuous_audio: bool,
     /// Accepts user turns through `send_realtime_text`.
     pub text_input: bool,
-    /// Camera frames can travel independently of ordered turn commands.
+    /// Independent video, via camera frames or a negotiated WebRTC track.
     pub streaming_video: bool,
 }
 
@@ -69,6 +85,11 @@ pub struct LiveSender {
     backend: SenderBackend,
 }
 impl LiveSender {
+    /// Keep reading after `close` until the provider confirms final usage.
+    pub fn requires_finalization(&self) -> bool {
+        matches!(&self.backend, SenderBackend::Socket(s) if s.needs_final_usage())
+    }
+
     pub fn input_profile(&self) -> LiveInputProfile {
         match &self.backend {
             SenderBackend::Socket(sender) => sender.input_profile(),
@@ -175,6 +196,7 @@ impl LiveSender {
             )),
         }
     }
+    /// For GPT-Live, poll the receiver through `Closed` for final usage after requesting close.
     pub async fn close(&self) -> Result<()> {
         match &self.backend {
             SenderBackend::Socket(sender) => sender.close().await,

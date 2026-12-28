@@ -3,6 +3,13 @@ use aiwrapper::{live::*, *};
 use serde_json::json;
 use std::time::Duration;
 
+fn require_realtime_for_openai(config: &LiveConfig) {
+    assert!(
+        !config.is_gpt_live(),
+        "These prompts require OpenAI Realtime. Unset OPENAI_SPEECH_TO_SPEECH_MODEL and test GPT-Live with a microphone in the simulator."
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires live voice credentials and makes billable requests"]
 async fn live_voice_produces_audio_and_completes() {
@@ -26,6 +33,7 @@ async fn live_voice_produces_audio_and_completes() {
             .filter(|v| !v.is_empty())
             .unwrap_or(default_model.into());
         let mut config = LiveConfig::new(provider, model, api_key);
+        require_realtime_for_openai(&config);
         if config.is_duplex() {
             config.instructions = "Greet the user briefly when the session starts.".into();
             let mut session = config.connect().await.unwrap();
@@ -89,6 +97,7 @@ async fn openai_live_tools_interrupt_and_next_turn() {
         model,
         std::env::var("OPENAI_API_KEY").expect("live key required"),
     );
+    require_realtime_for_openai(&config);
     config.instructions = "Keep answers very brief. Use add when asked to add numbers. After its result, say the answer without calling it again.".into();
     config.tools = vec![ToolDefinition {
         name: "add".into(),

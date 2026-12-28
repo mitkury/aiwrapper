@@ -24,6 +24,7 @@ struct Config {
     camera_frame_limit: Option<usize>,
     #[serde(default)]
     live: bool,
+    sdp: Option<String>,
     #[serde(default)]
     microphone: bool,
     #[serde(default)]
@@ -31,9 +32,12 @@ struct Config {
     listener_instructions: Option<String>,
     provider: Provider,
     model: String,
+    #[serde(default)]
     stt_model: String,
-    tts: SpeechProvider,
+    tts: Option<SpeechProvider>,
+    #[serde(default)]
     tts_model: String,
+    #[serde(default)]
     voice: String,
     #[serde(default)]
     instructions: Option<String>,
@@ -75,10 +79,11 @@ fn key(name: &str) -> Result<String> {
 async fn write(value: Value) -> Result<()> {
     let mut bytes = serde_json::to_vec(&value)?;
     bytes.push(b'\n');
-    tokio::time::timeout(
-        Duration::from_secs(5),
-        tokio::io::stdout().write_all(&bytes),
-    )
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let mut stdout = tokio::io::stdout();
+        stdout.write_all(&bytes).await?;
+        stdout.flush().await
+    })
     .await
     .map_err(|_| Error::Protocol("browser stopped reading events".into()))?
     .map_err(|e| Error::Protocol(e.to_string()))
@@ -154,22 +159,8 @@ async fn run() -> Result<()> {
             json!({"type":"object","properties":{},"additionalProperties":false}),
             |_, _| async { Ok(json!({"silent":true})) },
         ).silent(),
-        Tool::new(
-            "get_time",
-            "Get the current Unix time",
-            json!({"type":"object","properties":{},"additionalProperties":false}),
-            |_, _| async {
-                Ok(
-                    json!({"unixSeconds":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()}),
-                )
-            },
-        ),
-        Tool::new(
-            "add",
-            "Add two numbers",
-            json!({"type":"object","properties":{"a":{"type":"number"},"b":{"type":"number"}},"required":["a","b"],"additionalProperties":false}),
-            |v, _| async move { Ok(json!(v["a"].as_f64().unwrap() + v["b"].as_f64().unwrap())) },
-        ),
+        support::get_time(),
+        support::add(),
     ];
     let live = config.live;
     let definitions = tools.iter().map(|tool| tool.definition.clone()).collect();
@@ -184,17 +175,19 @@ async fn run() -> Result<()> {
         } else {
             None
         };
-    let (session, mut listener) =
+    let (session, mut listener, answer) =
         connect(config, definitions, cancel.clone(), detector.as_ref()).await?;
     let mut agent = LiveAgent::new(session, tools, Default::default())?;
     let sender = agent.sender();
     let profile = sender.input_profile();
+    let finalize = sender.requires_finalization();
     if live {
         write(
             json!({"type":"model","event":{"type":"provider-state","state":{
                 "kind":"connected", "runtime":"rust", "inputSampleRate":profile.sample_rate,
+                "finalizeOnClose":finalize,
                 "continuousAudio":profile.continuous_audio, "textInput":profile.text_input,
-                "frameReceipts":profile.streaming_video
+                "frameReceipts":profile.streaming_video && answer.is_none(), "sdp":answer
             }}}),
         )
         .await?;
@@ -280,9 +273,17 @@ async fn run() -> Result<()> {
         }
     }.await;
     input.abort();
+    let closed = tokio::time::timeout(Duration::from_secs(3), agent.close()).await;
     cancel.cancel();
-    let _ = tokio::time::timeout(Duration::from_secs(3), agent.close()).await;
-    result
+    result?;
+    if finalize {
+        closed
+            .map_err(|_| Error::Protocol("Live shutdown timed out".into()))
+            .and_then(|result| result)
+            .map_err(|e| e.at_stage(ProviderStage::Live))?;
+        write(json!({"type":"finalized"})).await?;
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -306,7 +307,7 @@ async fn connect(
     tools: Vec<ToolDefinition>,
     cancel: CancellationToken,
     detector: Option<&backchannel::Detector>,
-) -> Result<(LiveSession, Option<listener::Listener>)> {
+) -> Result<(LiveSession, Option<listener::Listener>, Option<String>)> {
     let defaults: VoiceInstructions =
         serde_json::from_str(include_str!("voice-instructions.json"))?;
     if config
@@ -338,9 +339,12 @@ async fn connect(
             live.voice = config.voice;
         }
         live.tools = tools;
-        let prompt = if live.is_duplex() {
+        let prompt = if live.is_duplex() || live.is_gpt_live() {
             if !config.microphone {
-                return Err(Error::Invalid("Duplex requires a microphone".into()));
+                return Err(Error::Invalid(format!(
+                    "{} requires a microphone",
+                    live.model
+                )));
             }
             live.tools.retain(|tool| !tool.silent);
             defaults.duplex
@@ -352,45 +356,60 @@ async fn connect(
         if let Ok(endpoint) = std::env::var("AIWRAPPER_LIVE_ENDPOINT") {
             live.endpoint = endpoint;
         }
+        if let Some(offer) = config.sdp {
+            return live
+                .connect_webrtc(&offer)
+                .await
+                .map(|(session, answer)| (session, None, Some(answer)))
+                .map_err(|e| e.at_stage(ProviderStage::Live));
+        }
         return live
             .connect()
             .await
-            .map(|session| (session, None))
+            .map(|session| (session, None, None))
             .map_err(|e| e.at_stage(ProviderStage::Live));
     }
     let mut instructions = config.instructions.unwrap_or(defaults.cascade);
     let mut cues = BTreeMap::new();
-    if !config.offline
-        && !instructions.trim().is_empty()
-        && let Some(delivery) = defaults
-            .delivery
-            .into_iter()
-            .find(|d| d.provider == config.tts && d.models.contains(&config.tts_model))
-    {
-        instructions.push_str("\n\n");
-        instructions.push_str(&delivery.prompt);
-        cues = delivery.cues;
-    }
     let mut cascade = if config.offline {
         CascadeConfig::new(
             Arc::new(MockLang::interactive()),
             Arc::new(MockSpeechOutput),
         )
     } else {
+        let tts = config
+            .tts
+            .ok_or_else(|| Error::Invalid("Cascade requires a speech provider".into()))?;
+        if config.tts_model.trim().is_empty()
+            || (config.microphone && config.stt_model.trim().is_empty())
+        {
+            return Err(Error::Invalid(
+                "Select a speech model for each enabled Cascade stage".into(),
+            ));
+        }
+        if !instructions.trim().is_empty()
+            && let Some(delivery) = defaults
+                .delivery
+                .into_iter()
+                .find(|d| d.provider == tts && d.models.contains(&config.tts_model))
+        {
+            instructions.push_str("\n\n");
+            instructions.push_str(&delivery.prompt);
+            cues = delivery.cues;
+        }
         let language = language_config(config.provider, config.model)
             .and_then(Lang::new)
             .map_err(|e| e.at_stage(ProviderStage::Language))?;
-        let client = config
-            .tts
+        let client = tts
             .client()
             .map_err(|e| e.at_stage(ProviderStage::Speech))?;
-        let speech: Arc<dyn SpeechOutput> = match config.tts {
+        let speech: Arc<dyn SpeechOutput> = match tts {
             SpeechProvider::Deepgram => Arc::new(DeepgramAura {
                 speech: client,
                 model: config.tts_model,
             }),
             SpeechProvider::Openai | SpeechProvider::Elevenlabs => {
-                let elevenlabs = config.tts == SpeechProvider::Elevenlabs;
+                let elevenlabs = tts == SpeechProvider::Elevenlabs;
                 let voice = if elevenlabs && config.voice.trim().is_empty() {
                     key("ELEVENLABS_VOICE_ID")?
                 } else {
@@ -441,7 +460,7 @@ async fn connect(
         }
         _ => None,
     };
-    Ok((cascade.connect_with_speech_cues(cues)?, listener))
+    Ok((cascade.connect_with_speech_cues(cues)?, listener, None))
 }
 
 #[cfg(test)]

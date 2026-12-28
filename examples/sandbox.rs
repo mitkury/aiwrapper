@@ -49,28 +49,7 @@ async fn run() -> Result<()> {
         };
     let mut agent = ChatAgent::new(provider);
     agent.conversation.messages = request.messages;
-    agent.tools = vec![
-        Tool::new(
-            "add",
-            "Add two numbers",
-            json!({"type":"object","properties":{"a":{"type":"number"},"b":{"type":"number"}},"required":["a","b"],"additionalProperties":false}),
-            |args, _| async move {
-                Ok(json!(
-                    args["a"].as_f64().unwrap() + args["b"].as_f64().unwrap()
-                ))
-            },
-        ),
-        Tool::new(
-            "get_time",
-            "Get the current Unix time",
-            json!({"type":"object","properties":{},"additionalProperties":false}),
-            |_, _| async {
-                Ok(
-                    json!({"unixSeconds":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()}),
-                )
-            },
-        ),
-    ];
+    agent.tools = vec![support::add(), support::get_time()];
     if let Some(budget) = env("AIWRAPPER_COMPRESSION_TOKENS") {
         agent.compression =
             Some(Compression::new(budget.parse().map_err(|_| {

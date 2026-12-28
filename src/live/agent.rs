@@ -302,7 +302,9 @@ impl LiveAgent {
     /// Install an already-connected replacement at an event boundary. Establish
     /// it while the old receiver is still polled. Unrelated resumptions fail
     /// before either session changes; old sender clones remain old connections.
-    /// Return any final events already received from the retired connection.
+    /// Return events already received from the retired connection. If final
+    /// usage cannot be confirmed, the returned events include a
+    /// `live-finalization-incomplete` diagnostic. The new session stays active.
     pub async fn replace(
         &mut self,
         next: LiveSession,
@@ -323,7 +325,7 @@ impl LiveAgent {
                     reason: Some(error.to_string()),
                 }]
             });
-        let retired = self.accept_model_events(received)?;
+        let mut retired = self.accept_model_events(received)?;
         let mut route = self.route.lock().await;
         let resumed = next
             .sender
@@ -338,21 +340,30 @@ impl LiveAgent {
             route.generation = self.generation;
             route.unsent.clear();
         }
-        let old = std::mem::replace(&mut self.session, next);
+        let mut old = std::mem::replace(&mut self.session, next);
         route.sender = self.session.sender.clone();
         self.tools = tools;
         self.connected = true;
         drop(route);
         self.retry.notify_one();
-        let _ = old.sender.close().await;
+        if let Err(error) = old.shutdown().await
+            && old.sender.requires_finalization()
+        {
+            retired.push(LiveAgentEvent::Model {
+                event: LiveEvent::ProviderState {
+                    state: json!({"kind":"live-finalization-incomplete","error":error.to_string()}),
+                },
+            });
+        }
         Ok(retired)
     }
 
+    /// For GPT-Live, wait up to two seconds for `session.closed`. An early
+    /// disconnect leaves final usage unconfirmed and returns an error.
     pub async fn close(mut self) -> Result<()> {
         self.cancellation.cancel();
         self.requests.take();
-        self.session.receiver.cancel_pending_receive();
-        let closed = self.session.sender.close().await;
+        let closed = self.session.shutdown().await;
         if let Some(worker) = self.worker.take() {
             worker
                 .await

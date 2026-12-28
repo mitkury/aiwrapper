@@ -18,10 +18,19 @@
 	import { walk, type World } from '$lib/simulator/world';
 	import { spaces } from '$lib/simulator/spaces';
 
+	import { gallery } from '$lib/simulator/gallery';
+	import { glasshouse } from '$lib/simulator/garden';
+	import { harbor } from '$lib/simulator/harbor';
+	import { market } from '$lib/simulator/market';
+	import { lab } from '$lib/simulator/lab';
+
+	const builders = { gallery, glasshouse, harbor, market, lab };
+
 	let {
 		canvas = $bindable(),
 		space = $bindable(spaces[0]),
 		active = false,
+		streaming = false,
 		fps = 1,
 		onfailure,
 		onchange
@@ -29,6 +38,7 @@
 		canvas?: HTMLCanvasElement;
 		space?: (typeof spaces)[number];
 		active?: boolean;
+		streaming?: boolean;
 		fps?: number;
 		onfailure: (message: string) => void;
 		onchange: () => void;
@@ -127,7 +137,11 @@
 		const camera = new T.PerspectiveCamera(60, 16 / 9, 0.04, 120);
 		camera.rotation.order = 'YXZ';
 		let world: World;
-		const draw = () => renderer.render(world.scene, camera);
+		let lastDraw = 0;
+		const draw = () => {
+			renderer.render(world.scene, camera);
+			lastDraw = performance.now();
+		};
 		reset = () => {
 			keys.clear();
 			camera.position.set(...world.spawn);
@@ -141,7 +155,7 @@
 				return;
 			}
 			world?.dispose();
-			world = next.build();
+			world = builders[next.id]();
 			renderer.shadowMap.needsUpdate = true;
 			reset();
 			if (canvas) {
@@ -164,11 +178,14 @@
 			frame = requestAnimationFrame(move);
 			const dt = Math.min((now - previous) / 1000, 0.05);
 			previous = now;
-			if (!keys.size) return;
 			const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
 			const side = held('KeyD') - held('KeyA');
 			const turn = held('ArrowLeft') - held('ArrowRight');
-			if (!(forward || side || turn)) return;
+			if (!(forward || side || turn)) {
+				// A stationary canvas needs a redraw to keep its video track moving.
+				if (streaming && active && now - lastDraw >= 500) draw();
+				return;
+			}
 			camera.rotation.y += turn * dt * 1.95;
 			walk(
 				camera.position,
@@ -222,7 +239,9 @@
 			{#if failure}<p role="alert">{failure}</p>
 			{:else}
 				<div class="badge">
-					<Scan size={16} />{space.name}{#if active}<span>{fps} fps</span>{/if}
+					<Scan size={16} />{space.name}{#if active}<span
+							>{streaming ? 'WebRTC' : fps + ' fps'}</span
+						>{/if}
 				</div>
 				<div class="tools">
 					<button

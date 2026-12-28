@@ -10,11 +10,26 @@ import { WebSocketServer } from 'ws';
 const binary = name => fileURLToPath(new URL(`../../target/debug/examples/${name}${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url));
 const pcm = Buffer.from([0, 0, 1, 0, 255, 127, 0, 128]);
 let spoken;
+let livePosts = 0;
 const http = createServer(async (request, response) => {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
   const body = Buffer.concat(chunks);
-  if (request.url === '/v1/chat/completions' || request.url === '/v1/api/chat') {
+  if (request.url === '/v1/live/sessions') {
+    livePosts++;
+    assert.equal(request.headers.authorization, 'Bearer fixture');
+    const {session, transport} = JSON.parse(body);
+    assert.equal(session.model, 'gpt-live-1.2');
+    assert.equal(session.audio.format, undefined);
+    assert.deepEqual(session.client.data_channel, {
+      allowed_client_events: [], allowed_server_events: []
+    });
+    assert.deepEqual(session.delegation.responses.tools.map(t => t.name), ['get_time', 'add']);
+    assert.equal(transport.type, 'webrtc');
+    assert.match(transport.sdp, /H264/);
+    response.writeHead(201);
+    response.end(JSON.stringify({session:{id:'live_123'}, transport:{type:'webrtc', sdp:'answer'}}));
+  } else if (request.url === '/v1/chat/completions' || request.url === '/v1/api/chat') {
     assert.equal(request.headers.authorization, undefined, 'Local language endpoints may be keyless');
     const messages = JSON.parse(body).messages;
     const prompt = messages.find(m => m.role === 'system')?.content ?? '';
@@ -205,7 +220,7 @@ async function live(provider, model = 'fixture') {
   const timeout = setTimeout(() => child.kill(), 10_000);
   const closed = once(child, 'close');
   const send = value => child.stdin.write(JSON.stringify(value) + '\n');
-  send({ live: true, offline: false, microphone: true, provider, model, voice: 'voice', sttModel: '', tts: 'openai', ttsModel: '' });
+  send({ live: true, offline: false, microphone: true, provider, model, voice: 'voice' });
   let heard = false, tool = false, forwarded = false;
   try {
     for await (const line of createInterface({ input: child.stdout })) {
@@ -242,6 +257,76 @@ async function live(provider, model = 'fixture') {
     await new Promise(resolve => server.close(resolve));
   }
 }
+async function gptLiveVideo(scenario) {
+  let attempts = 0;
+  const postsBefore = livePosts;
+  const server = new WebSocketServer({
+    server: http,
+    verifyClient({ req }, done) {
+      assert.equal(req.url, '/v1/live/sessions/live_123/attach');
+      attempts++;
+      if (scenario === 'unauthorized') return done(false, 401, 'secret fixture');
+      if (scenario === 'unavailable' || (scenario === 'retry' && attempts === 1)) return done(false, 503);
+      done(true);
+    }
+  });
+  let finalized = false;
+  let failure;
+  server.on('connection', (socket, request) => {
+    assert.equal(request.url, '/v1/live/sessions/live_123/attach');
+    assert.equal(request.headers.authorization, 'Bearer fixture');
+    socket.on('message', bytes => {
+      assert.equal(JSON.parse(bytes).type, 'session.close');
+      if (scenario === 'early-close') return socket.close();
+      socket.send(JSON.stringify({ type: 'session.closed', usage: { seconds: 5 } }));
+    });
+    socket.send(JSON.stringify({ type: 'session.output_audio.delta', delta: pcm.toString('base64') }));
+    socket.send(JSON.stringify({ type: 'session.output_transcript.delta', delta: 'Hello.' }));
+  });
+  const child = spawn(binary('cascade'), [], { env: { ...process.env, OPENAI_API_KEY: 'fixture',
+    AIWRAPPER_LIVE_ENDPOINT: base.replace('http:', 'ws:') + '/live/sessions' } });
+  const timeout = setTimeout(() => child.kill(), 10000);
+  const closed = once(child, 'close');
+  const sdp = 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 H264/90000\r\n';
+  child.stdin.write(JSON.stringify({ live: true, offline: false, microphone: true, provider: 'openai',
+    model: 'gpt-live-1.2', sdp }) + '\n');
+  let connected = false;
+  try {
+    for await (const line of createInterface({input: child.stdout})) {
+      const packet = JSON.parse(line);
+      if (packet.type === 'error') failure = packet;
+      if (packet.type === 'finalized') finalized = true;
+      const e = packet.event;
+      assert.notEqual(e?.type, 'audio', 'Reflected WebRTC audio must not play twice');
+      if (e?.state?.kind === 'connected') {
+        assert.equal(e.state.sdp, 'answer');
+        assert.equal(e.state.finalizeOnClose, true);
+        assert.equal(e.state.inputSampleRate, null);
+        assert.equal(e.state.frameReceipts, false);
+        connected = true;
+      }
+      if (e?.type === 'transcript' && e.text === 'Hello.') child.stdin.end('{"type":"close"}\n');
+    }
+    assert.equal((await closed)[0], scenario === 'retry' ? 0 : 1);
+    assert.equal(livePosts - postsBefore, 1);
+    assert.equal(attempts, {retry: 2, unavailable: 4, unauthorized: 1, 'early-close': 1}[scenario]);
+    assert.equal(connected, scenario === 'retry' || scenario === 'early-close');
+    assert.equal(finalized, scenario === 'retry');
+    if (scenario === 'unauthorized') {
+      assert.equal(failure.status, 401);
+      assert.doesNotMatch(JSON.stringify(failure), /fixture|live_123/);
+    } else if (scenario === 'unavailable') {
+      assert.equal(failure.status, 503);
+    } else if (scenario === 'early-close') {
+      assert.match(failure.message, /session\.closed/);
+    } else assert.equal(failure, undefined);
+  } finally {
+    clearTimeout(timeout);
+    child.kill();
+    for (const socket of server.clients) socket.terminate();
+    server.close();
+  }
+}
 try {
   assert.equal((await speech({ operation: 'transcribe', audio: pcm.toString('base64'), sampleRate: 24000 })).at(-1).text, 'Recorded speech.');
   for (const provider of ['openai', 'elevenlabs']) {
@@ -263,5 +348,9 @@ try {
   await live('google', 'gemini-live-1');
   await live('google', 'gemini-live-duplex-1');
   await live('openai');
+  await gptLiveVideo('retry');
+  await gptLiveVideo('unauthorized');
+  await gptLiveVideo('unavailable');
+  await gptLiveVideo('early-close');
   console.log('Native media: transcription, speech, keyless Cascade endpoints, Ollama URL alias, live protocols, tools, PCM and errors passed.');
 } finally { http.closeAllConnections(); http.close(); }

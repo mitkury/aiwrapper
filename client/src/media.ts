@@ -17,7 +17,11 @@ export type MicStats = {
 };
 
 // Clone caller-owned tracks so closing a session never stops the original stream.
-async function acquire(signal: AbortSignal, kind: 'audio' | 'video' | 'screen', stream?: MediaStream) {
+export async function acquire(
+	signal: AbortSignal,
+	kind: 'audio' | 'video' | 'screen',
+	stream?: MediaStream
+) {
 	const audio = kind === 'audio';
 	let device = stream;
 	if (!device) {
@@ -27,7 +31,10 @@ async function acquire(signal: AbortSignal, kind: 'audio' | 'video' | 'screen', 
 			device = await media.getUserMedia({
 				audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
 			});
-		else device = await media.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 } } });
+		else
+			device = await media.getUserMedia({
+				video: { width: { ideal: 640 }, height: { ideal: 360 } }
+			});
 	}
 	const original = audio ? device.getAudioTracks()[0] : device.getVideoTracks()[0];
 	if (!original) throw new Error(`Missing ${kind} track`);

@@ -54,7 +54,7 @@ in `Usage.counts`.
 | API | Reports |
 | --- | --- |
 | Rust language providers | OpenAI Responses, compatible Chat Completions presets including OpenRouter, Anthropic, Google, Ollama, Cohere |
-| Live voice | Gemini `usageMetadata` and OpenAI response and input-transcription usage |
+| Live voice | Gemini usage, OpenAI Realtime response and transcription usage, GPT-Live voice seconds and delegated Responses tokens |
 | Transcription | OpenAI batch, Gemini and Google Cloud billed duration |
 | Synthesis | ElevenLabs HTTP `character-cost` header when supplied |
 
@@ -66,6 +66,13 @@ and compression use the same provider boundary and need no metering wrapper.
 
 Live usage is emitted as reports arrive, including cancelled/failed OpenAI
 responses. Gemini Bidi reports each billed turn. Duplex reports cumulative usage on provider completion or cancellation when a terminal event is received. Closing the socket locally can skip that final report. Continue polling the live receiver in Rust.
+
+GPT-Live `live-usage` provider events carry cumulative snapshots. Use the latest
+value for display. The usage callback receives final `audioSeconds` once on
+`session.closed` and a separate `responses` report for each delegated response
+with usage. A `live-finalization-incomplete` event means the socket closed before
+the final voice report arrived. `LiveAgent::close` returns an error if the
+session ends without `session.closed` or the two-second wait expires.
 
 No callback is emitted without a usage report. In particular, OpenAI PCM TTS,
 ElevenLabs WebSocket TTS, and the current Deepgram/ElevenLabs realtime
@@ -82,7 +89,7 @@ persistence visible, drain its queue at shutdown and decide its retry policy.
 
 Persist `id` with a unique constraint when forwarding/replaying an event. The ID
 is retained when an event is serialized. OpenAI live reports use their provider
-response/item ID. Reports without a provider report ID receive a generated ID.
+response, item or session ID. Reports without a provider report ID receive a generated ID.
 A fresh call is a new operation; this is not an exactly-once delivery guarantee
 across provider reconnections or process crashes.
 

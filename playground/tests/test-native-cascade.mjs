@@ -9,7 +9,7 @@ const timeout=setTimeout(()=>{child.kill();throw new Error('Cascade host test ti
 let tool=false,audio=false,stopped=false,requested=false,requests=0;
 const exited=new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(new Error(`Cascade exited ${code}`)));});
 try {
- send({instructions:'Speak plainly. This is a custom playground instruction.',offline:true,cameraContext:'recent',provider:'anthropic',model:'mock',sttModel:'flux-general-en',tts:'elevenlabs',ttsModel:'mock',voice:'mock'});
+ send({instructions:'Speak plainly. This is a custom playground instruction.',offline:true,cameraContext:'recent',provider:'anthropic',model:'mock'});
  for await(const line of createInterface({input:child.stdout})) {
   const packet=JSON.parse(line);
   assert.notEqual(packet.type,'error',packet.message);
@@ -36,7 +36,7 @@ const quietExit=new Promise((resolve,reject)=>{quiet.on('error',reject);quiet.on
 const quietTimeout=setTimeout(()=>{quiet.kill();},10000);
 let resumeTimer, resumed=false, silentResult=false, silentRequests=0, heardNext=false;
 try {
- quietSend({offline:true,provider:'anthropic',model:'mock',sttModel:'flux-general-en',tts:'elevenlabs',ttsModel:'mock',voice:'mock'});
+ quietSend({offline:true,provider:'anthropic',model:'mock'});
  for await(const line of createInterface({input:quiet.stdout})) {
   const packet=JSON.parse(line), event=packet.event;
   assert.notEqual(packet.type,'error',packet.message);

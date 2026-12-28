@@ -680,6 +680,7 @@ async fn google_waits_for_setup_then_sends_pcm_context_and_manual_results() {
     assert_eq!(sent[0]["setup"]["sessionResumption"]["handle"], "previous");
     assert_eq!(sent[1]["realtimeInput"]["audio"]["data"], "AQD//w==");
     assert_eq!(sent[2]["clientContent"]["turnComplete"], false);
+    assert_eq!(sent[2]["clientContent"]["turns"][0]["role"], "model");
     assert_eq!(
         sent[3]["toolResponse"]["functionResponses"][0]["response"]["result"],
         3
@@ -772,6 +773,38 @@ async fn openai_deduplicates_calls_suppresses_interrupted_audio_and_truncates() 
             .is_err()
     );
 }
+#[tokio::test]
+async fn live_setup_identifies_key_rejections_without_echoing_credentials() {
+    for (event, rejected, closed) in [
+        (
+            json!({"__closed":true, "code":1008, "reason":"API key not valid. secret-key"}),
+            true,
+            true,
+        ),
+        (
+            json!({"error":{"code":"invalid_api_key", "message":"secret-key"}}),
+            true,
+            false,
+        ),
+        (
+            json!({"__closed":true, "code":1008, "reason":"bad model at ?key=secret-key"}),
+            false,
+            true,
+        ),
+    ] {
+        let fixture = SocketFixture::new(vec![event]);
+        let result = LiveConfig::new(LiveProvider::Google, "test", "secret-key")
+            .connect_with(&fixture)
+            .await;
+        let Err(Error::Protocol(detail)) = result else {
+            panic!("expected a failed setup");
+        };
+        assert_eq!(detail.contains("API key"), rejected);
+        assert_eq!(detail.contains("1008"), closed);
+        assert!(!detail.contains("secret-key"));
+    }
+}
+
 #[tokio::test]
 async fn failed_setup_and_cancellation_are_errors() {
     let fixture = SocketFixture::new(vec![json!({"error":{"message":"bad config"}})]);
@@ -1112,6 +1145,35 @@ async fn transcript_failures_keep_utterance_identity_and_do_not_end_the_connecti
 }
 
 #[tokio::test]
+async fn realtime_preserves_speaker_roles_and_only_replies_to_complete_turns() {
+    let (session, fixture) = openai_session(vec![]).await;
+    session
+        .sender
+        .send_text("Hello", Role::Assistant, false)
+        .await
+        .unwrap();
+    assert_eq!(fixture.count("response.create"), 0);
+    session.sender.send_realtime_text("Hi").await.unwrap();
+
+    let sent = fixture.sent.lock().unwrap();
+    assert_eq!(
+        sent[1]["item"],
+        json!({
+            "type": "message", "role": "assistant",
+            "content": [{"type": "output_text", "text": "Hello"}]
+        })
+    );
+    assert_eq!(
+        sent[2]["item"],
+        json!({
+            "type": "message", "role": "user",
+            "content": [{"type": "input_text", "text": "Hi"}]
+        })
+    );
+    assert_eq!(sent[3]["type"], "response.create");
+}
+
+#[tokio::test]
 async fn realtime_input_and_silent_context_have_distinct_wire_messages() {
     let fixture = SocketFixture::new(vec![json!({"setupComplete":{}})]);
     let session = LiveConfig::new(LiveProvider::Google, "test", "key")
@@ -1384,4 +1446,429 @@ async fn google_reports_voice_activity_from_both_wire_shapes() {
             Some(LiveEvent::ProviderState { state }) if state["inputActivity"] == expected
         ));
     }
+}
+
+#[tokio::test]
+async fn gpt_live_replays_overlapping_fragments_and_several_replies() {
+    // Protocol fixtures. Audio is a continuous stream, including silent samples.
+    let fixture = SocketFixture::new(vec![
+        json!({"type":"session.started","session":{"id":"live_1"}}),
+        json!({"type":"session.output_audio.delta","delta":"AAA="}),
+        json!({"type":"session.output_transcript.delta","start_ms":100,"end_ms":300,"delta":"A"}),
+        json!({"type":"session.input_transcript.delta","start_ms":120,"end_ms":240,"delta":"Uh-huh"}),
+        json!({"type":"session.output_transcript.delta","start_ms":300,"end_ms":800,"delta":" blue vase."}),
+        json!({"type":"session.output_audio.delta","delta":"AAA="}),
+        json!({"type":"session.output_transcript.delta","start_ms":2050,"end_ms":2200,"delta":"Two."}),
+        json!({"type":"session.output_transcript.delta","start_ms":3400,"end_ms":3600,"delta":"Three."}),
+        json!({"type":"session.closed","usage":{"seconds":4}}),
+    ]);
+    let config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+    let mut session = config.connect_with(&fixture).await.unwrap();
+    assert_eq!(
+        fixture.connection.lock().unwrap().as_ref().unwrap().0,
+        "wss://api.openai.com/v1/live/sessions"
+    );
+    let profile = session.sender.input_profile();
+    assert_eq!(profile.sample_rate, Some(24000));
+    assert!(profile.continuous_audio && !profile.text_input && !profile.streaming_video);
+    session
+        .sender
+        .append_audio(&PcmFrame {
+            samples: vec![0],
+            sample_rate: 24000,
+        })
+        .await
+        .unwrap();
+    assert!(session.sender.send_realtime_text("text").await.is_err());
+    assert!(
+        session
+            .sender
+            .append_image("AA==", "image/jpeg")
+            .await
+            .is_err()
+    );
+    assert!(session.sender.end_audio().await.is_err());
+    assert!(session.sender.interrupt().await.is_err());
+    assert!(session.sender.truncate_audio("x", 0, 1).await.is_err());
+    let sent = fixture.sent.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0]["type"], "session.start");
+    assert_eq!(sent[0]["session"]["audio"]["format"]["rate"], 24000);
+    assert_eq!(
+        sent[1],
+        json!({"type":"session.input_audio.append","audio":"AAA="})
+    );
+    let mut markers = Vec::new();
+    let mut replies = BTreeMap::<String, String>::new();
+    let mut audio = 0;
+    while let Some(event) = session.receiver.next_event().await.unwrap() {
+        match event {
+            LiveEvent::ResponseStarted => markers.push("start"),
+            LiveEvent::SpeechStarted { .. } => markers.push("input"),
+            LiveEvent::ResponseEnded => markers.push("end"),
+            LiveEvent::Transcript {
+                input: false,
+                id: Some(id),
+                text,
+                ..
+            } => replies.entry(id).or_default().push_str(&text),
+            LiveEvent::Audio { .. } => audio += 1,
+            LiveEvent::Interrupted => panic!("overlap is not a cancellation"),
+            LiveEvent::Closed { .. } => markers.push("closed"),
+            _ => {}
+        }
+    }
+    assert_eq!(audio, 2);
+    assert_eq!(
+        markers,
+        [
+            "start", "input", "end", "start", "end", "start", "end", "closed"
+        ]
+    );
+    assert_eq!(
+        replies.into_values().collect::<Vec<_>>(),
+        ["A blue vase.", "Two.", "Three."]
+    );
+}
+
+#[tokio::test]
+async fn gpt_live_finishes_an_idle_caption_while_socket_stays_open() {
+    let mut fixture = SocketFixture::new(vec![
+        json!({"type":"session.started"}),
+        json!({"type":"session.output_transcript.delta","delta":"Hello!"}),
+    ]);
+    fixture.stay_open = true;
+    let mut session = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.1", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    assert!(matches!(
+        session
+            .receiver
+            .next_events()
+            .await
+            .unwrap()
+            .unwrap()
+            .as_slice(),
+        [
+            LiveEvent::ResponseStarted,
+            LiveEvent::Transcript {
+                final_result: false,
+                ..
+            }
+        ]
+    ));
+    let end = tokio::time::timeout(Duration::from_secs(3), session.receiver.next_events())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        end.as_slice(),
+        [
+            LiveEvent::Transcript {
+                final_result: true,
+                ..
+            },
+            LiveEvent::ResponseEnded
+        ]
+    ));
+    session.sender.close().await.unwrap();
+    session.sender.close().await.unwrap();
+    assert_eq!(fixture.count("session.close"), 1);
+}
+
+#[tokio::test]
+async fn gpt_live_delegates_tools_and_counts_final_seconds_separately() {
+    let call = |id| {
+        json!({"type":"response.event","delegation_id":"d1","event":{
+            "type":"response.output_item.done","item":{"type":"function_call","call_id":id,"name":"add","arguments":"{\"a\":1,\"b\":2}"}
+        }})
+    };
+    let fixture = SocketFixture::new(vec![
+        json!({"type":"session.started"}),
+        call("a"),
+        call("a"),
+        call("b"),
+        json!({"type":"response.event","event":{"type":"response.completed","response":{
+            "model":"test-model","id":"resp_1","usage":{"input_tokens":10,"output_tokens":2}
+        }}}),
+        json!({"type":"session.usage.updated","usage":{"seconds":3}}),
+        json!({"type":"session.closed","session":{"id":"live_1"},"usage":{"seconds":5}}),
+    ]);
+    let mut config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+    config.tools = vec![definition("add", false)];
+    config.settings.insert(
+        "delegation".into(),
+        json!({"type":"responses","responses":{"model":"test-model"}}),
+    );
+    let usage = Arc::new(Mutex::new(Vec::new()));
+    let log = usage.clone();
+    config.on_usage = Some(Arc::new(move |event| log.lock().unwrap().push(event)));
+    let mut session = config.connect_with(&fixture).await.unwrap();
+    for id in ["a", "b"] {
+        assert!(
+            matches!(session.receiver.next_event().await.unwrap(),Some(LiveEvent::ToolCall{call_id,arguments,..}) if call_id==id && arguments["a"]==1)
+        );
+    }
+    session
+        .sender
+        .send_tool_results(&[tool_result("a")])
+        .await
+        .unwrap();
+    assert_eq!(fixture.count("response.create"), 0);
+    session
+        .sender
+        .send_tool_results(&[tool_result("b")])
+        .await
+        .unwrap();
+    assert_eq!(fixture.count("response.item.create"), 2);
+    assert_eq!(fixture.count("response.create"), 1);
+    assert!(
+        matches!(session.receiver.next_event().await.unwrap(),Some(LiveEvent::ProviderState{state}) if state["usage"]["seconds"]==3)
+    );
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Closed { .. })
+    ));
+    let sent = fixture.sent.lock().unwrap();
+    let backend = &sent[0]["session"]["delegation"]["responses"];
+    assert_eq!(backend["model"], "test-model");
+    assert_eq!(backend["tools"][0]["name"], "add");
+    assert_eq!(
+        sent[1]["item"],
+        json!({"type":"function_call_output","call_id":"a","output":"3"})
+    );
+    let reports = usage.lock().unwrap();
+    assert_eq!(reports.len(), 2);
+    assert_eq!(reports[0].usage.counts["inputTokens"], 10.);
+    assert_eq!(reports[1].usage.counts["audioSeconds"], 5.);
+}
+
+#[tokio::test]
+async fn gpt_live_requires_h264_before_starting_a_paid_video_session() {
+    let offer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 VP8/90000\r\n";
+    let valid = offer.replace("VP8", "H264");
+    for invalid in [
+        offer.to_owned(),
+        valid.replace("rtpmap:96", "rtpmap:97"),
+        valid.replace("m=video 9", "m=video 0"),
+        valid.replace("m=video", "a=recvonly\r\nm=video"),
+        valid.replace("m=audio", "a=sendonly\r\nm=audio"),
+        format!("{valid}a=inactive\r\n"),
+    ] {
+        let mut config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+        config.endpoint = "ws://127.0.0.1:1".into();
+        assert!(matches!(
+            config.connect_webrtc(&invalid).await,
+            Err(Error::Invalid(_))
+        ));
+    }
+    for model in ["gpt-live-1.1", "gpt-live-1", "gpt-realtime-2.1"] {
+        let config = LiveConfig::new(LiveProvider::Openai, model, "key");
+        assert!(matches!(
+            config.connect_webrtc(offer).await,
+            Err(Error::Unsupported(_))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn gpt_live_command_and_delegation_errors_leave_media_active() {
+    let fixture = SocketFixture::new(vec![
+        json!({"type":"session.started"}),
+        json!({"type":"error","client_event_id":"cmd_1","error":{"code":"responses_validation_failed"}}),
+        json!({"type":"error","error":{"type":"invalid_request_error","message":"Bad input"}}),
+        json!({"type":"response.event","delegation_id":"d_1","event":{
+            "type":"response.failed","response":{"error":{"message":"Backend unavailable"}}
+        }}),
+        json!({"type":"session.output_transcript.delta","delta":"Still here."}),
+        json!({"type":"session.closed","usage":{"seconds":8}}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    for (key, expected) in [
+        ("client_event_id", "cmd_1"),
+        ("kind", "live-error"),
+        ("delegation_id", "d_1"),
+    ] {
+        let Some(LiveEvent::ProviderState { state }) = session.receiver.next_event().await.unwrap()
+        else {
+            panic!("expected a recoverable Live error")
+        };
+        assert_eq!(state["kind"], "live-error");
+        assert_eq!(state[key], expected);
+        assert!(state["error"].is_object());
+    }
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ResponseStarted)
+    ));
+    assert!(
+        matches!(session.receiver.next_event().await.unwrap(),Some(LiveEvent::Transcript{text,..}) if text=="Still here.")
+    );
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Transcript {
+            final_result: true,
+            ..
+        })
+    ));
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::ResponseEnded)
+    ));
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Closed { .. })
+    ));
+}
+
+#[tokio::test]
+async fn gpt_live_setup_and_transport_failures_remain_fatal() {
+    let config = || LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+    let rejected = SocketFixture::new(vec![
+        json!({"type":"error","error":{"type":"invalid_request_error"}}),
+    ]);
+    assert!(config().connect_with(&rejected).await.is_err());
+    let closed = SocketFixture::new(vec![
+        json!({"type":"session.closed"}),
+        json!({"type":"session.started"}),
+    ]);
+    assert!(config().connect_with(&closed).await.is_err());
+    let fixture = SocketFixture::new(vec![
+        json!({"type":"session.started"}),
+        json!({"type":"session.output_audio.delta"}),
+    ]);
+    let mut session = config().connect_with(&fixture).await.unwrap();
+    assert!(session.receiver.next_events().await.is_err());
+}
+
+#[tokio::test]
+async fn gpt_live_buffered_captions_take_priority_over_idle_timeout() {
+    let fixture = SocketFixture::new(vec![
+        json!({"type":"session.started"}),
+        json!({"type":"session.output_transcript.delta","start_ms":0,"end_ms":300,"delta":"Still"}),
+        json!({"type":"session.output_transcript.delta","start_ms":300,"end_ms":600,"delta":" here."}),
+        json!({"type":"session.closed","usage":{"seconds":2}}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let mut events = session.receiver.next_events().await.unwrap().unwrap();
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    while let Some(batch) = session.receiver.next_events().await.unwrap() {
+        events.extend(batch);
+    }
+    assert!(matches!(
+        events.as_slice(),
+        [
+            LiveEvent::ResponseStarted,
+            LiveEvent::Transcript {
+                final_result: false,
+                ..
+            },
+            LiveEvent::Transcript {
+                final_result: false,
+                ..
+            },
+            LiveEvent::Transcript {
+                final_result: true,
+                ..
+            },
+            LiveEvent::ResponseEnded,
+            LiveEvent::Closed { .. }
+        ]
+    ));
+}
+
+#[tokio::test]
+async fn gpt_live_agent_requires_close_confirmation_even_if_already_polled() {
+    for confirmed in [false, true] {
+        for polled in [false, true] {
+            let mut events = vec![json!({"type":"session.started"})];
+            if confirmed {
+                events.push(json!({"type":"session.closed","usage":{"seconds":5}}));
+            }
+            let fixture = SocketFixture::new(events);
+            let usage = Arc::new(Mutex::new(Vec::new()));
+            let log = usage.clone();
+            let mut config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+            config.on_usage = Some(Arc::new(move |report| log.lock().unwrap().push(report)));
+            let session = config.connect_with(&fixture).await.unwrap();
+            assert!(session.sender.requires_finalization());
+            let mut agent = LiveAgent::new(session, vec![], Default::default()).unwrap();
+            if polled {
+                while agent.next_events().await.unwrap().is_some() {}
+            }
+            let result = agent.close().await;
+            assert_eq!(result.is_ok(), confirmed, "{result:?}");
+            assert_eq!(usage.lock().unwrap().len(), usize::from(confirmed));
+            assert_eq!(fixture.count("session.close"), usize::from(!polled));
+        }
+    }
+}
+
+#[tokio::test]
+async fn replacing_gpt_live_settles_retired_usage_without_closing_the_replacement() {
+    for confirm in [true, false] {
+        let mut events = vec![json!({"type":"session.started"})];
+        if confirm {
+            events.push(json!({"type":"session.closed","usage":{"seconds":7}}));
+        }
+        let old = SocketFixture::new(events);
+        let usage = Arc::new(Mutex::new(Vec::new()));
+        let log = usage.clone();
+        let mut config = LiveConfig::new(LiveProvider::Openai, "gpt-live-1.2", "key");
+        config.on_usage = Some(Arc::new(move |report| log.lock().unwrap().push(report)));
+        let session = config.connect_with(&old).await.unwrap();
+        let mut agent = LiveAgent::new(session, vec![], Default::default()).unwrap();
+        let (next, fixture) = openai_session(vec![]).await;
+        let retired = agent.replace(next, vec![]).await.unwrap();
+        assert_eq!(old.count("session.close"), 1);
+        if confirm {
+            assert!(retired.is_empty());
+            let log = usage.lock().unwrap();
+            assert_eq!(log.len(), 1);
+            assert_eq!(log[0].usage.counts["audioSeconds"], 7.);
+        } else {
+            assert!(matches!(retired.as_slice(), [
+                LiveAgentEvent::Model { event: LiveEvent::ProviderState { state } }
+            ] if state["kind"] == "live-finalization-incomplete"));
+        }
+        agent.sender().send_realtime_text("Hi").await.unwrap();
+        assert_eq!(fixture.count("response.create"), 1);
+        agent.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn completed_duplex_session_cannot_be_reopened_by_a_sender_clone() {
+    let fixture = SocketFixture::new(vec![
+        json!({"event_type":"interaction.created"}),
+        json!({"event_type":"interaction.completed"}),
+    ]);
+    let mut session = LiveConfig::new(LiveProvider::Google, "gemini-live-duplex-1", "key")
+        .connect_with(&fixture)
+        .await
+        .unwrap();
+    let sender = session.sender.clone();
+    assert!(matches!(
+        session.receiver.next_event().await.unwrap(),
+        Some(LiveEvent::Closed { .. })
+    ));
+    assert!(
+        sender
+            .append_audio(&PcmFrame {
+                sample_rate: 16000,
+                samples: vec![0]
+            })
+            .await
+            .is_err()
+    );
+    assert!(session.receiver.next_event().await.unwrap().is_none());
+    assert_eq!(fixture.sent.lock().unwrap().len(), 1);
 }

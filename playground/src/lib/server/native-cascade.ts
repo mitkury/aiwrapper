@@ -32,26 +32,30 @@ export function cascadeConfig() {
 		live: {
 			openai: {
 				model: env.OPENAI_SPEECH_TO_SPEECH_MODEL || 'gpt-realtime-2.1',
-				voice: env.OPENAI_SPEECH_TO_SPEECH_VOICE || 'marin'
+				voice: env.OPENAI_SPEECH_TO_SPEECH_VOICE || ''
 			},
 			google: {
 				model: env.GEMINI_LIVE_MODEL || 'gemini-live-1',
-				voice: env.GEMINI_LIVE_VOICE || 'Kore'
+				voice: env.GEMINI_LIVE_VOICE || ''
 			}
 		}
 	};
 }
 export function startCascade(value: unknown, signal: AbortSignal): Response {
 	if (!value || typeof value !== 'object') throw new Error('Session configuration required');
-	const v = value as Record<string, unknown>;
+	const input = value as Record<string, unknown>;
+	const v: Record<string, unknown> = input.live === true ? { offline: false, ...input } : input;
 	if (typeof v.offline !== 'boolean' || typeof v.provider !== 'string' || !isProviderId(v.provider))
 		throw new Error('Invalid runtime or language provider');
 	if (v.cameraContext !== undefined && !['latest', 'recent'].includes(String(v.cameraContext)))
 		throw new Error('Invalid camera context policy');
 	if (v.microphone !== undefined && typeof v.microphone !== 'boolean')
 		throw new Error('Invalid microphone setting');
-	for (const key of ['model', 'sttModel', 'ttsModel', 'voice']) {
-		if (typeof v[key] !== 'string' || (v[key] as string).length > 200)
+	if (typeof v.model !== 'string' || !v.model.trim() || v.model.length > 200)
+		throw new Error('Invalid model');
+	for (const key of ['sttModel', 'ttsModel', 'voice']) {
+		const field = v[key];
+		if (field !== undefined && (typeof field !== 'string' || field.length > 200))
 			throw new Error(`Invalid ${key}`);
 	}
 	if (
@@ -59,21 +63,31 @@ export function startCascade(value: unknown, signal: AbortSignal): Response {
 		(typeof v.instructions !== 'string' || v.instructions.length > 16000)
 	)
 		throw new Error('System instructions must be text, up to 16000 characters');
-	if (v.tts !== 'openai' && v.tts !== 'elevenlabs' && v.tts !== 'deepgram')
-		throw new Error('Invalid speech provider');
+	if (
+		v.sdp !== undefined &&
+		(!v.live ||
+			v.provider !== 'openai' ||
+			v.model !== 'gpt-live-1.2' ||
+			typeof v.sdp !== 'string' ||
+			!v.sdp ||
+			v.sdp.length > 65536)
+	)
+		throw new Error('Invalid GPT-Live WebRTC offer');
 	if (v.live !== undefined && typeof v.live !== 'boolean') throw new Error('Invalid live mode');
 	if (v.live && (v.offline || !['openai', 'google'].includes(v.provider)))
 		throw new Error('Rust live voice requires OpenAI or Google');
-	if (!v.offline) {
-		if (!languageConfig()[v.provider].configured)
-			throw new Error(`${v.provider} key is not configured`);
-		if (!v.live && (v.microphone || v.tts === 'deepgram') && !env.DEEPGRAM_API_KEY)
+	if (!v.offline && !languageConfig()[v.provider].configured)
+		throw new Error(`${v.provider} key is not configured`);
+	if (!v.live && !v.offline) {
+		if (v.tts !== 'openai' && v.tts !== 'elevenlabs' && v.tts !== 'deepgram')
+			throw new Error('Invalid speech provider');
+		if ((v.microphone || v.tts === 'deepgram') && !env.DEEPGRAM_API_KEY)
 			throw new Error('DEEPGRAM_API_KEY is not configured');
-		if (!v.live && v.tts === 'openai' && !env.OPENAI_API_KEY)
+		if (v.tts === 'openai' && !env.OPENAI_API_KEY)
 			throw new Error('OPENAI_API_KEY is not configured');
-		if (!v.live && v.tts === 'elevenlabs' && !env.ELEVENLABS_API_KEY)
+		if (v.tts === 'elevenlabs' && !env.ELEVENLABS_API_KEY)
 			throw new Error('ELEVENLABS_API_KEY is not configured');
-		if (!v.live && v.tts === 'elevenlabs' && !v.voice && !env.ELEVENLABS_VOICE_ID)
+		if (v.tts === 'elevenlabs' && !v.voice && !env.ELEVENLABS_VOICE_ID)
 			throw new Error('Choose an ElevenLabs voice ID');
 	}
 	if (sessions.size >= 8) throw new Error('Too many sessions; disconnect an existing session');
