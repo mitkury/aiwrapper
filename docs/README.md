@@ -9,6 +9,11 @@ These guides describe this checkout. The npm package and Rust crate release inde
 - [Browser client](../client/README.md) · [Rust Cascade](native-cascade.md#runtime-boundaries) · [Live voice](native.md#live-voice-and-speech)
 - [Speech clients](native.md#speech-clients) · [Context compression](native.md#context-compression) · [Networking](native.md#injecting-networking) · [Usage](usage.md)
 
+## Computer use experiments
+
+- [Try live computer use](../examples/computer/live/README.md) with moving targets, typed corrections and a repeatable voice test.
+- [Run the postcard agent](../examples/computer/README.md) in a disposable browser with rules or a vision model.
+
 ## Test a voice agent
 
 - [Configure the playground](../playground/README.md#configuration) for offline, typed or spoken sessions.
@@ -28,6 +33,7 @@ These are design notes and experiments. Use the guides above for supported APIs.
 
 - [Rust hosting and thin clients](dev/proposals/native-rust.md)
 - [Cascade follow-up work](dev/proposals/rust-cascade-agent.md)
+- [Computer use, Skydive and live control](dev/proposals/computer-use.md)
 - [Visual context experiments](dev/proposals/visual-context.md)
 - [Self-hosted voice pilot](dev/proposals/self-hosted-voice.md)
 - [Pluggable interruption detection](dev/proposals/interruption-detection.md)

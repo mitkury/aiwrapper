@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:">
+<title>AIWrapper · Live computer use</title>
+<style>
+  * { box-sizing:border-box }
+  body { background:#f2f5f4; color:#15383a; font:15px system-ui; margin:0 }
+  main { width:min(1040px,96%); margin:32px auto }
+  header,footer,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  header { margin:0 0 24px }
+  h1,h2,p { margin:0 }
+  h1 { letter-spacing:-.9px; font-size:24px }
+  h1 span,footer,small { color:#5a7175; font-weight:450 }
+  h2 { font:600 12px system-ui; letter-spacing:1.4px; text-transform:uppercase; color:#537274 }
+  #status { border-radius:30px; background:#dceae5; padding:7px 15px; font-weight:600; color:#076654 }
+  article { display:grid; grid-template-columns:minmax(0,640px) minmax(300px,1fr); gap:18px }
+  #screen { position:relative; aspect-ratio:8/5; background:#112336; overflow:hidden }
+  #screen img { width:100%; display:block }
+  #screen img:not([src]) { visibility:hidden }
+  #cross { position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; border:2px solid white; border-radius:50%; box-shadow:0 0 0 2px #11233688; background:#11233666 }
+  #cross::after { content:''; position:absolute; inset:8px; border-radius:50%; background:white }
+  section,aside,form,#player { border-radius:18px; overflow:hidden; background:white; border:1px solid #d7e1df }
+  section { background:#112336; color:#eaf2f5; border:none }
+  #coordinates { font:13px ui-monospace,monospace; border-top:1px solid #304153; padding:17px 24px; color:#c7dbe6 }
+  aside { padding:24px; display:flex; flex-direction:column; gap:18px }
+  #headline { font-size:22px; line-height:1.24; font-weight:560; letter-spacing:-.5px; min-height:56px }
+  .metrics { display:grid; grid-template-columns:1fr 1fr; gap:18px 10px; border-block:1px solid #dde4e2; padding:18px 0 }
+  strong { font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; display:block }
+  small { font-size:13px }
+  #log { list-style:none; margin:0; padding:0; overflow:auto; max-height:98px }
+  li { margin-bottom:6px; font-size:14px; overflow-wrap:anywhere }
+  li span { font:12px ui-monospace,monospace; color:#71898a; margin-right:12px }
+  #player,form { margin-top:18px; padding:18px 20px }
+  button,input { font:inherit; border-radius:11px; color:inherit; background:white; border:1px solid #bfcecc; padding:11px 15px }
+  button { font-weight:600; cursor:pointer }
+  button:hover { outline:2px solid #65bba9 }
+  button.primary { background:#076654;color:white;border-color:transparent }
+  input { flex:1; min-width:0 }
+  button i { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px }
+  footer { font-size:13px; margin-top:15px }
+  #progress { accent-color:#076654; padding:0 }
+  #clock { font:13px ui-monospace,monospace; width:100px }
+  [hidden] {display:none!important}
+  @media(max-width:890px) {
+    article {grid-template-columns:1fr}
+    main {max-width:640px}
+    aside {gap:10px}
+    header,.row,footer {flex-wrap:wrap}
+    #headline {min-height:auto}
+    .metrics {grid-template-columns:repeat(4,1fr)}
+    strong {font-size:21px}
+    form input {flex-basis:70%}
+  }
+</style>
+<main>
+  <header>
+    <h1>AIWrapper <span> / Live computer use</span></h1>
+    <div id="status">Ready</div>
+  </header>
+  <article>
+    <section>
+      <div id="screen">
+        <img alt="The agent's isolated browser">
+        <div id="cross" hidden></div>
+      </div>
+      <div class="row" id="coordinates"><span id="frame">Waiting for pixels</span><span id="point">640 × 400</span></div>
+    </section>
+    <aside>
+      <h2 id="source">Current instruction</h2>
+      <p id="headline">Choose a target below.</p>
+      <div class="metrics">
+        <div><small>Hits</small><strong id="hits">0</strong></div>
+        <div><small>Misses</small><strong id="misses">0</strong></div>
+        <div><small>Last reaction</small><strong id="reaction">—</strong></div>
+        <div><small>Model calls</small><strong id="calls">0</strong></div>
+      </div>
+      <h2 id="logTitle">Commands</h2>
+      <ol id="log"></ol>
+    </aside>
+  </article>
+  <form class="row" id="controls" hidden>
+    <input aria-label="Instruction" maxlength="150" placeholder="Click the blue circle">
+    <button class="primary">Send</button>
+    <button type="button" data-text="Click the orange circle."><i style="background:#ff7629"></i>Orange</button>
+    <button type="button" data-text="Click the blue circle."><i style="background:#2b94ff"></i>Blue</button>
+    <button type="button" data-text="Stop" id="stop">Stop · Esc</button>
+  </form>
+  <div id="player" class="row" hidden>
+    <button class="primary" id="play">Play replay</button>
+    <input type="range" aria-label="Playback position" id="progress" min="0" max="1" step=".001" value="0">
+    <span id="clock"></span>
+  </div>
+  <footer><span id="caption">Qwen3-VL 2B · Isolated Chrome · Pixels only</span><span id="hint"></span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const trace=/*TRACE*/null;
+const img=document.querySelector('img');
+let current,holdUntil=0,holdTimer;
+
+function paint(frame) {
+  $('cross').hidden=true;
+  img.src='data:image/png;base64,'+frame.png;
+  $('frame').textContent='Frame '+frame.id;
+}
+function show(event) {
+  switch(event.type) {
+    case 'frame':
+      current=event.frame;
+      if(performance.now()>=holdUntil) paint(current);
+      break;
+    case 'click':
+      $('point').textContent=(event.tracked?'Tracker':'Model')+'  ('+event.x+', '+event.y+')';
+      if(event.frame) paint(event.frame);
+      $('cross').style.left=event.x/640*100+'%';
+      $('cross').style.top=event.y/400*100+'%';
+      $('cross').hidden=false;
+      clearTimeout(holdTimer);
+      holdUntil=performance.now()+105;
+      holdTimer=setTimeout(()=>{if(current)paint(current)},106);
+      break;
+    case 'score':
+      const counter=$(event.score.hit?'hits':'misses');
+      counter.textContent=Number(counter.textContent)+1;
+      $('reaction').textContent=Math.round(event.score.ms)+' ms';
+      break;
+    case 'thinking':
+      $('calls').textContent=Number($('calls').textContent)+1;
+      break;
+    case 'instruction':
+      $('headline').textContent=event.text;
+      $('status').textContent=event.intent==='pause'?'Stopped':'Following '+event.intent;
+      break;
+    case 'listening':
+      $('headline').textContent='Listening…';
+      $('status').textContent='Input paused';
+      break;
+    case 'text':
+      const line=document.createElement('li');
+      const time=document.createElement('span');
+      time.textContent=(event.at/1000).toFixed(1)+' s';
+      line.append(time,event.text);
+      $('log').prepend(line);
+      if($('log').children.length>4) $('log').lastChild.remove();
+      break;
+  }
+}
+window.show=show;
+if(!trace) {
+  $('controls').hidden=false;
+  $('hint').textContent='Type orange or blue. Esc stops pending clicks.';
+  const input=document.querySelector('#controls input');
+  $('controls').onsubmit=e=>{e.preventDefault();window.sendCommand(input.value);input.value=''};
+  for(const button of document.querySelectorAll('[data-text]')) button.onclick=()=>window.sendCommand(button.dataset.text);
+  document.onkeydown=e=>{if(e.key==='Escape')window.sendCommand('Stop')};
+} else {
+  $('player').hidden=false;
+  $('source').textContent='Voice instruction';
+  $('logTitle').textContent='Local transcript';
+  $('hint').textContent=trace.guarded?'Synthetic voice · Pause on speech':'Synthetic voice · Act until transcript';
+  const audio=new Audio('data:audio/wav;base64,'+trace.wav);
+  const entries=trace.events;
+  const end=trace.duration;
+  let next, offset, start, playing, raf;
+  function reset() {
+    next=0;offset=0;holdUntil=0;current=null;clearTimeout(holdTimer);
+    $('headline').textContent='Listening…';
+    $('status').textContent='Ready';
+    $('log').replaceChildren();
+    $('reaction').textContent='—';
+    $('point').textContent='640 × 400';
+    for(const key of ['hits','misses','calls']) $(key).textContent=0;
+    paint(entries.find(e=>e.type==='frame').frame);
+  }
+  function go(ms) {
+    if(ms<offset)reset();
+    offset=Math.min(ms,end);
+    while(next<entries.length&&entries[next].at<=offset) show(entries[next++]);
+    $('progress').value=offset/end;
+    $('clock').textContent=(offset/1000).toFixed(1)+' / '+(end/1000).toFixed(1)+' s';
+  }
+  function pause(){
+    playing=false;
+    cancelAnimationFrame(raf);
+    audio.pause();
+    $('play').textContent=offset>=end?'Play again':'Play replay';
+  }
+  function tick(){
+    go(performance.now()-start);
+    if(offset>=end)pause();
+    else raf=requestAnimationFrame(tick);
+  }
+  $('play').onclick=()=>{
+    if(playing) return pause();
+    if(offset>=end)go(0);
+    playing=true;
+    start=performance.now()-offset;
+    if(offset<trace.audioMs){audio.currentTime=offset/1000;audio.play()}
+    $('play').textContent='Pause';
+    tick();
+  };
+  $('progress').oninput=e=>{pause();go(e.target.value*end)};
+  reset();go(0);
+}
+</script>
+</html>
