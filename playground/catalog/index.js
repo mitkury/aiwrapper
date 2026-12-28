@@ -4772,12 +4772,13 @@ var models = {
       "video-in",
       "txt-out",
       "reason",
-      "fn-out"
+      "fn-out",
+      "json-out"
     ],
     "context": {
       "type": "token",
       "total": 1048576,
-      "maxOutput": null
+      "maxOutput": 1048576
     },
     "releasedAt": "2026-12-22",
     "creatorId": "kimi"
@@ -5356,6 +5357,14 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "meta-models/Muse-Glimmer-1.5-30B:tee": {
+    "id": "meta-models/Muse-Glimmer-1.5-30B:tee",
+    "extends": "meta-models/Muse-Glimmer-1.5-30B",
+    "overrides": {
+      "name": "Muse Glimmer 1.5 30B (TEE)"
+    },
+    "creatorId": "meta"
   },
   "meta-models/Muse-Glimmer-1.5-30B": {
     "id": "meta-models/Muse-Glimmer-1.5-30B",
@@ -12395,6 +12404,15 @@ var providers = {
     "apiDocsUrl": "https://llm.chutes.ai/v1/models",
     "models": [
       {
+        "creator": "meta",
+        "include": [
+          "meta-models/Muse-Glimmer-1.5-30B:tee"
+        ],
+        "idOverrides": {
+          "meta-models/Muse-Glimmer-1.5-30B:tee": "meta/Muse-Glimmer-1.5-30B-TEE"
+        }
+      },
+      {
         "creator": "tencent",
         "include": [
           "tencent/Hy4.1-flash:tee"
@@ -12969,11 +12987,15 @@ var providers = {
       {
         "creator": "kimi",
         "include": [
+          "k3.2-flash",
           "kimi-k3.1-pro",
           "kimi-k3",
           "kimi-k2.7-code",
           "kimi-k2.6"
-        ]
+        ],
+        "idOverrides": {
+          "k3.2-flash": "kimi-k3.2-flash"
+        }
       }
     ]
   },
@@ -13785,18 +13807,14 @@ var providers = {
           "gemini-3.1-flash-lite",
           "gemini-3-flash-preview",
           "gemini-3.1-pro-preview",
-          "gemini-3-pro-image-preview",
-          "gemini-3.1-flash-image-preview",
           "gemini-3.1-flash-image",
           "gemini-3.1-flash-lite-image",
           "gemini-3-pro-image",
           "lyria-3-clip-preview",
           "lyria-3-pro-preview",
-          "gemini-2.5-pro-preview-06-05",
           "gemini-2.5-flash-lite",
           "gemini-2.5-flash-preview-tts",
           "gemini-2.5-pro-preview-tts",
-          "gemini-3.1-flash-lite-preview",
           "gemma-3-4b-it",
           "gemma-3-12b-it",
           "gemma-3-27b-it",
@@ -13804,7 +13822,6 @@ var providers = {
         ],
         "idPrefix": "google/",
         "idOverrides": {
-          "gemini-2.5-pro-preview-06-05": "google/gemini-2.5-pro-preview",
           "gemini-2.5-flash-preview-tts": "google/gemini-2.5-flash-tts",
           "gemini-2.5-pro-preview-tts": "google/gemini-2.5-pro-tts"
         }
@@ -13822,12 +13839,14 @@ var providers = {
           "muse-spark-1.2",
           "muse-spark-1.3",
           "meta-models/Muse-Glimmer-1.5-30B",
+          "meta-models/Muse-Glimmer-1.5-30B:tee",
           "meta-models/Muse-Glimmer-30B",
           "meta-llama/llama-guard-4-12b"
         ],
         "idPrefix": "meta/",
         "idOverrides": {
           "meta-models/Muse-Glimmer-1.5-30B": "meta/muse-glimmer-1.5",
+          "meta-models/Muse-Glimmer-1.5-30B:tee": "meta/muse-glimmer-1.5:tee",
           "meta-models/Muse-Glimmer-30B": "meta/muse-glimmer-30b",
           "muse-image-2.0": "meta/muse-image-2",
           "muse-video-2.0": "meta/muse-video-2",
@@ -13841,12 +13860,10 @@ var providers = {
         "creator": "nvidia",
         "include": [
           "nvidia/nemotron-3.5-decision-8b",
-          "nvidia/nemotron-3.5-decision-8b:free",
           "nvidia/nemotron-3.5-super-vl-120b-a12b",
           "nvidia/nemotron-3.5-lightning-30b-a3b",
           "nvidia/nemotron-3-ultra-550b-a55b",
           "nvidia/nemotron-3-super-120b-a12b",
-          "nvidia/nemotron-3-nano-30b-a3b",
           "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
         ],
         "idOverrides": {
@@ -13963,7 +13980,7 @@ var providers = {
         ],
         "idOverrides": {
           "toolcall": "scaledown/toolcall:free",
-          "toolcall-fast": "scaledown/toolcall-fast:free"
+          "toolcall-fast": "scaledown/toolcall-fast"
         }
       },
       {
