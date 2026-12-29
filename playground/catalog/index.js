@@ -381,6 +381,49 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/Duo-1.2-causal-base": {
+    "id": "inclusionAI/Duo-1.2-causal-base",
+    "name": "Duo 1.2 Causal Base",
+    "license": "minimax-h3-community-license-agreement",
+    "capabilities": [
+      "audio-in",
+      "video-in",
+      "audio-out",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/Duo-1.2-distill": {
+    "id": "inclusionAI/Duo-1.2-distill",
+    "extends": "inclusionAI/Duo-1.2-causal-base",
+    "overrides": {
+      "name": "Duo 1.2 Distill"
+    },
+    "aliases": [
+      "inclusionAI/Duo-1.2-distill-quant"
+    ],
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/DT-OCR-1.0": {
+    "id": "inclusionAI/DT-OCR-1.0",
+    "name": "DT-OCR 1.0",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
+  },
   "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1": {
     "id": "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1",
     "name": "Uni-Merge Qwen3.5 0.8B DomainMix 16-in-1",
@@ -5092,6 +5135,35 @@ var models = {
     },
     "creatorId": "kuaishou"
   },
+  "laion/Humaneness-Jukebox-1.0": {
+    "id": "laion/Humaneness-Jukebox-1.0",
+    "name": "Humaneness Jukebox 1.0",
+    "license": "mitnc-1.1",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "laion"
+  },
+  "laion/humaneness-music-ears": {
+    "id": "laion/humaneness-music-ears",
+    "name": "Humaneness Music EARS 1.0",
+    "license": "mitnc-1.1",
+    "capabilities": [
+      "audio-in"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": 0
+    },
+    "creatorId": "laion"
+  },
   "raven-1": {
     "id": "raven-1",
     "name": "Raven 1",
@@ -5216,6 +5288,28 @@ var models = {
     },
     "releasedAt": "2026-10-27",
     "creatorId": "liquid"
+  },
+  "llm-jp/sci-llm-jp-4-8b-thinking": {
+    "id": "llm-jp/sci-llm-jp-4-8b-thinking",
+    "name": "Sci-LLM-jp-4 8B Thinking",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "ja"
+    ],
+    "creatorId": "llm-jp"
   },
   "llm-jp/llm-jp-4.2-8b-thinking": {
     "id": "llm-jp/llm-jp-4.2-8b-thinking",
@@ -5357,6 +5451,37 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "facebook/stem-fission": {
+    "id": "facebook/stem-fission",
+    "name": "Stem Fission v1 Large",
+    "license": "mit",
+    "capabilities": [
+      "audio-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "meta"
+  },
+  "facebook/stem-fission:v1-Small": {
+    "id": "facebook/stem-fission:v1-Small",
+    "extends": "facebook/stem-fission",
+    "overrides": {
+      "name": "Stem Fission v1 Small"
+    },
+    "creatorId": "meta"
+  },
+  "facebook/stem-fission:dereverb-v1-Large": {
+    "id": "facebook/stem-fission:dereverb-v1-Large",
+    "extends": "facebook/stem-fission",
+    "overrides": {
+      "name": "Stem Fission Dereverb v1 Large"
+    },
+    "creatorId": "meta"
   },
   "meta-models/Muse-Glimmer-1.5-30B:tee": {
     "id": "meta-models/Muse-Glimmer-1.5-30B:tee",
@@ -9297,6 +9422,46 @@ var models = {
     },
     "creatorId": "salesforce"
   },
+  "magi-2-5": {
+    "id": "magi-2-5",
+    "extends": "magi-2",
+    "overrides": {
+      "name": "MAGI-2.5",
+      "license": "proprietary",
+      "context": {
+        "maxOutput": 1,
+        "sizes": [
+          "1080p"
+        ]
+      }
+    },
+    "creatorId": "sand-ai"
+  },
+  "magi-2": {
+    "id": "magi-2",
+    "name": "MAGI-2",
+    "license": "magi-model-community-license",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "540p",
+        "720p",
+        "1080p"
+      ]
+    },
+    "aliases": [
+      "sand-ai/MAGI-2"
+    ],
+    "creatorId": "sand-ai"
+  },
   "Sandflow/dust-research-v1-9b": {
     "id": "Sandflow/dust-research-v1-9b",
     "name": "Dust 9B",
@@ -10818,6 +10983,27 @@ var models = {
     },
     "creatorId": "valendra"
   },
+  "vllm-sr/mobius-1-flash": {
+    "id": "vllm-sr/mobius-1-flash",
+    "name": "MOBIUS-1 Flash",
+    "license": "apache-2.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in"
+    ],
+    "context": {
+      "type": "token",
+      "total": 65536,
+      "maxOutput": 0
+    },
+    "releasedAt": "2026-12-28",
+    "aliases": [
+      "vllm-sr/mobius-1-flash-FP8",
+      "vllm-sr/mobius-1-flash-INT4"
+    ],
+    "creatorId": "vllm-sr"
+  },
   "vllm-sr/mobius-1": {
     "id": "vllm-sr/mobius-1",
     "name": "MOBIUS-1",
@@ -11656,6 +11842,14 @@ var models = {
     "releasedAt": "2026-12-10",
     "creatorId": "xmax"
   },
+  "accounts/fireworks/routers/glm-5p4-spot": {
+    "id": "accounts/fireworks/routers/glm-5p4-spot",
+    "extends": "glm-5.4",
+    "overrides": {
+      "name": "GLM-5.4 Spot (Fireworks)"
+    },
+    "creatorId": "zai"
+  },
   "zai-org/GLM-5.3-Fast": {
     "id": "zai-org/GLM-5.3-Fast",
     "extends": "glm-5.3",
@@ -11976,6 +12170,9 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/Duo-1.2-causal-base",
+          "inclusionAI/Duo-1.2-distill",
+          "inclusionAI/DT-OCR-1.0",
           "inclusionAI/Uni-Merge-Qwen3.5-0.8B-DomainMix-16in1",
           "inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1",
           "inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1",
@@ -12601,6 +12798,12 @@ var providers = {
     "apiDocsUrl": "https://deepinfra.com/inclusionAI/LingSante-3.1-air-VL/api",
     "models": [
       {
+        "creator": "salesforce",
+        "include": [
+          "salesforce-sovereign-intelligence/SOV-Omni-1-Mini"
+        ]
+      },
+      {
         "creator": "tencent",
         "include": [
           "tencent/Hy4.1-flash"
@@ -12682,8 +12885,13 @@ var providers = {
       {
         "creator": "zai",
         "include": [
+          "accounts/fireworks/routers/glm-5p4-spot",
+          "glm-5.4",
           "accounts/fireworks/routers/glm-5p3-flash-ultrafast"
-        ]
+        ],
+        "idOverrides": {
+          "glm-5.4": "accounts/fireworks/models/glm-5p4"
+        }
       },
       {
         "creator": "minimax",
@@ -14491,6 +14699,35 @@ var providers = {
       }
     ]
   },
+  "sand-ai-china": {
+    "id": "sand-ai-china",
+    "name": "Sand AI China",
+    "apiUrl": "https://api.sandai.cn",
+    "apiDocsUrl": "https://platform.sandai.cn/docs/api-reference/",
+    "models": [
+      {
+        "creator": "sand-ai",
+        "include": [
+          "magi-2",
+          "magi-2-5"
+        ]
+      }
+    ]
+  },
+  "sand-ai": {
+    "id": "sand-ai",
+    "name": "Sand AI",
+    "apiUrl": "https://api.sand.ai",
+    "apiDocsUrl": "https://platform.sand.ai/docs/api-reference",
+    "models": [
+      {
+        "creator": "sand-ai",
+        "include": [
+          "magi-2"
+        ]
+      }
+    ]
+  },
   "sarvam": {
     "id": "sarvam",
     "name": "Sarvam AI",
@@ -15074,6 +15311,7 @@ var providers = {
       {
         "creator": "vllm-sr",
         "include": [
+          "vllm-sr/mobius-1-flash",
           "vllm-sr/mobius-1"
         ]
       }
@@ -15180,6 +15418,7 @@ var providers = {
         "creator": "zai",
         "include": "all",
         "exclude": [
+          "accounts/fireworks/routers/glm-5p4-spot",
           "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
           "zai-org/GLM-5.3-Fast"
         ]
@@ -15231,6 +15470,18 @@ var providers = {
   }
 };
 var organizations = {
+  "laion": {
+    "name": "LAION",
+    "websiteUrl": "https://laion.ai/",
+    "country": "DEU",
+    "founded": 2021
+  },
+  "sand-ai": {
+    "name": "Sand.ai",
+    "websiteUrl": "https://sand.ai/",
+    "country": "CHN",
+    "founded": 2024
+  },
   "loyal": {
     "name": "Loyal AI",
     "websiteUrl": "https://loyal.ai/",
