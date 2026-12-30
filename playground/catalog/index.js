@@ -381,6 +381,26 @@ var models = {
     },
     "creatorId": "amini"
   },
+  "inclusionAI/LLaDA3.0-Live": {
+    "id": "inclusionAI/LLaDA3.0-Live",
+    "name": "LLaDA 3.0 Live",
+    "license": "apache-2.0",
+    "capabilities": [
+      "audio-in",
+      "audio-out",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "creatorId": "antgroup"
+  },
   "inclusionAI/Duo-1.2-causal-base": {
     "id": "inclusionAI/Duo-1.2-causal-base",
     "name": "Duo 1.2 Causal Base",
@@ -4804,6 +4824,14 @@ var models = {
     ],
     "creatorId": "kanzhun"
   },
+  "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
+    "id": "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast",
+    "extends": "kimi-k3.1-pro",
+    "overrides": {
+      "name": "Kimi K3.1 Pro Ultra-fast on Fireworks"
+    },
+    "creatorId": "kimi"
+  },
   "k3.2-flash": {
     "id": "k3.2-flash",
     "name": "Kimi K3.2 Flash",
@@ -5059,6 +5087,52 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "krafton"
+  },
+  "image/krea/krea-2/medium": {
+    "id": "image/krea/krea-2/medium",
+    "name": "Krea 2 Medium",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1K"
+      ]
+    },
+    "creatorId": "krea"
+  },
+  "image/krea/krea-2/large": {
+    "id": "image/krea/krea-2/large",
+    "name": "Krea 2 Large",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "1K"
+      ]
+    },
+    "creatorId": "krea"
+  },
+  "krea/v2/medium/turbo/image-to-image": {
+    "id": "krea/v2/medium/turbo/image-to-image",
+    "extends": "image/krea/krea-2/medium",
+    "overrides": {
+      "name": "Krea 2 Medium Turbo on fal",
+      "context": {
+        "maxOutput": 1,
+        "sizes": []
+      }
+    },
+    "creatorId": "krea"
   },
   "image/krea/krea-3": {
     "id": "image/krea/krea-3",
@@ -5451,6 +5525,14 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "meituan"
+  },
+  "accounts/fireworks/routers/muse-spark-open-ultrafast": {
+    "id": "accounts/fireworks/routers/muse-spark-open-ultrafast",
+    "extends": "meta-models/Muse-Spark-Open-816B-A42B",
+    "overrides": {
+      "name": "Muse Spark Open Ultra-fast on Fireworks"
+    },
+    "creatorId": "meta"
   },
   "facebook/stem-fission": {
     "id": "facebook/stem-fission",
@@ -8132,6 +8214,35 @@ var models = {
     ],
     "creatorId": "openai"
   },
+  "MiniCPM-o-5.5": {
+    "id": "MiniCPM-o-5.5",
+    "name": "MiniCPM-o 5.5",
+    "license": "apache-2.0",
+    "aliases": [
+      "openbmb/MiniCPM-o-5_5",
+      "openbmb/MiniCPM-o-5_5-gguf",
+      "openbmb/MiniCPM-o-5_5-AWQ",
+      "openbmb/MiniCPM-o-5_5-GPTQ"
+    ],
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "audio-in",
+      "txt-out",
+      "audio-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-23",
+    "creatorId": "openbmb"
+  },
   "MiniCPM5-15B-A2.5B": {
     "id": "MiniCPM5-15B-A2.5B",
     "name": "MiniCPM5-15B-A2.5B",
@@ -8401,6 +8512,34 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "pulse"
+  },
+  "qwen-image-3.5": {
+    "id": "qwen-image-3.5",
+    "name": "Qwen-Image 3.5",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 6,
+      "sizes": []
+    },
+    "releasedAt": "2026-12-30",
+    "creatorId": "qwen"
+  },
+  "alibaba/qwen-image-3.5/text-to-image": {
+    "id": "alibaba/qwen-image-3.5/text-to-image",
+    "extends": "qwen-image-3.5",
+    "overrides": {
+      "name": "Qwen-Image 3.5 Text to Image on fal",
+      "capabilities": [
+        "txt-in",
+        "img-out"
+      ]
+    },
+    "creatorId": "qwen"
   },
   "qwen3.7-text-embedding": {
     "id": "qwen3.7-text-embedding",
@@ -9885,6 +10024,54 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "shanghai-innovation-institute"
+  },
+  "SimeronAI/Marlin-4B": {
+    "id": "SimeronAI/Marlin-4B",
+    "name": "Marlin-4B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "simeron"
+  },
+  "SimeronAI/Marlin-9B": {
+    "id": "SimeronAI/Marlin-9B",
+    "name": "Marlin-9B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "simeron"
+  },
+  "SimeronAI/Marlin-4B-Dory": {
+    "id": "SimeronAI/Marlin-4B-Dory",
+    "name": "Marlin-4B-Dory",
+    "license": "openmdw-1.1",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "creatorId": "simeron"
   },
   "soketlabs/EKA-1": {
     "id": "soketlabs/EKA-1",
@@ -12107,6 +12294,7 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
+          "qwen-image-3.5",
           "qwen-image-3.0",
           "qwen-image-3.0-pro",
           "qwen4-max",
@@ -12170,6 +12358,7 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/LLaDA3.0-Live",
           "inclusionAI/Duo-1.2-causal-base",
           "inclusionAI/Duo-1.2-distill",
           "inclusionAI/DT-OCR-1.0",
@@ -12866,6 +13055,28 @@ var providers = {
     "apiDocsUrl": "https://fal.ai/models/tbc/mischief/mischief-2/image-to-video/api",
     "models": [
       {
+        "creator": "qwen",
+        "include": [
+          "qwen-image-3.5",
+          "alibaba/qwen-image-3.5/text-to-image"
+        ],
+        "idOverrides": {
+          "qwen-image-3.5": "alibaba/qwen-image-3.5/edit"
+        }
+      },
+      {
+        "creator": "krea",
+        "include": [
+          "image/krea/krea-2/medium",
+          "image/krea/krea-2/large",
+          "krea/v2/medium/turbo/image-to-image"
+        ],
+        "idOverrides": {
+          "image/krea/krea-2/medium": "krea/v2/medium/image-to-image",
+          "image/krea/krea-2/large": "krea/v2/large/image-to-image"
+        }
+      },
+      {
         "creator": "tbc",
         "include": [
           "tbc/mischief-2"
@@ -12904,12 +13115,32 @@ var providers = {
         }
       },
       {
+        "creator": "meta",
+        "include": [
+          "meta-models/Muse-Spark-Open-816B-A42B",
+          "accounts/fireworks/routers/muse-spark-open-ultrafast"
+        ],
+        "idOverrides": {
+          "meta-models/Muse-Spark-Open-816B-A42B": "accounts/fireworks/models/muse-spark-open"
+        }
+      },
+      {
+        "creator": "kimi",
+        "include": [
+          "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast"
+        ]
+      },
+      {
         "creator": "deepseek",
         "include": [
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast",
           "accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214"
         ],
         "idOverrides": {
+          "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast",
+          "deepseek-ai/DeepSeek-V4.1-Flash-1214-ultrafast": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
           "deepseek-ai/DeepSeek-V4.1-Flash-1214": "accounts/fireworks/models/deepseek-v4p1-flash-1214"
         }
       }
@@ -13244,6 +13475,8 @@ var providers = {
       {
         "creator": "krea",
         "include": [
+          "image/krea/krea-2/medium",
+          "image/krea/krea-2/large",
           "image/krea/krea-3"
         ]
       }
@@ -13738,6 +13971,20 @@ var providers = {
       }
     ]
   },
+  "openbmb-global": {
+    "id": "openbmb-global",
+    "name": "MiniCPM Open Platform (Global)",
+    "apiUrl": "https://api.modelbest.ai/v1",
+    "apiDocsUrl": "https://platform.modelbest.ai/console/docs/api/o5_5",
+    "models": [
+      {
+        "creator": "openbmb",
+        "include": [
+          "MiniCPM-o-5.5"
+        ]
+      }
+    ]
+  },
   "openbmb": {
     "id": "openbmb",
     "name": "MiniCPM Open Platform",
@@ -13747,7 +13994,8 @@ var providers = {
       {
         "creator": "openbmb",
         "include": [
-          "MiniCPM5-15B-A2.5B"
+          "MiniCPM5-15B-A2.5B",
+          "MiniCPM-o-5.5"
         ]
       }
     ]
@@ -14447,11 +14695,9 @@ var providers = {
       {
         "creator": "recraft",
         "include": [
-          "recraftv2",
           "recraftv4_1_flash_v2"
         ],
         "idOverrides": {
-          "recraftv2": "recraft/recraft-v2",
           "recraftv4_1_flash_v2": "recraft/recraft-v4.1-flash-v2"
         }
       }
@@ -14544,7 +14790,8 @@ var providers = {
         "creator": "qwen",
         "include": [
           "qwen4-35b-a3b",
-          "qwen3.7-text-embedding"
+          "qwen3.7-text-embedding",
+          "qwen-image-3.5"
         ]
       }
     ]
@@ -14566,6 +14813,8 @@ var providers = {
           "qwen-audio-3.1-asr-flash",
           "qwen-audio-3.1-asr-flash-filetrans",
           "qwen-audio-3.1-tts-next",
+          "qwen-image-3.5",
+          "alibaba/qwen-image-3.5/text-to-image",
           "qwen-image-3.0",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
@@ -14608,6 +14857,7 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
+          "qwen-image-3.5",
           "qwen4-max"
         ]
       }
@@ -14625,6 +14875,25 @@ var providers = {
           "recraftv2",
           "recraftv4_1_flash_v2"
         ]
+      }
+    ]
+  },
+  "runware": {
+    "id": "runware",
+    "name": "Runware",
+    "apiUrl": "https://api.runware.ai/v1",
+    "apiDocsUrl": "https://runware.ai/docs/tools/compatible-apis",
+    "models": [
+      {
+        "creator": "minimax",
+        "include": [
+          "MiniMax-M4",
+          "MiniMax-M4-Highspeed"
+        ],
+        "idOverrides": {
+          "MiniMax-M4": "minimax:m4@0",
+          "MiniMax-M4-Highspeed": "minimax:m4@highspeed"
+        }
       }
     ]
   },
@@ -15470,6 +15739,12 @@ var providers = {
   }
 };
 var organizations = {
+  "simeron": {
+    "name": "Simeron Technologies",
+    "websiteUrl": "https://simeron.ai",
+    "country": "GRC",
+    "founded": 2020
+  },
   "laion": {
     "name": "LAION",
     "websiteUrl": "https://laion.ai/",
