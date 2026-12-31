@@ -42,7 +42,7 @@ impl Decoder {
             Provider::Google => self.google(&value)?,
             Provider::Ollama => self.ollama(&value)?,
             Provider::Cohere => self.cohere(&value)?,
-            _ => self.chat(&value)?,
+            _ => return self.chat(&value, update),
         }
         if !self.message.items.is_empty() {
             update(&self.message);
@@ -112,33 +112,39 @@ impl Decoder {
     fn meta(&mut self, key: &str, value: Value) {
         self.message.meta.get_or_insert_with(|| json!({}))[key] = value;
     }
-    fn chat(&mut self, value: &Value) -> Result<()> {
+    fn chat(&mut self, value: &Value, update: &mut (dyn FnMut(&Message) + Send)) -> Result<()> {
         if value["__done"] == true {
             self.done = true;
             return Ok(());
         }
-        if let Some(usage) = value.get("usage").filter(|u| !u.is_null()) {
+        let choice = &value["choices"][0];
+        let delta = &choice["delta"];
+        if let Some(refusal) = delta["refusal"].as_str() {
+            return Err(Error::Protocol(format!("model refused: {refusal}")));
+        }
+        let text = delta["content"].as_str().unwrap_or_default();
+        let reasoning = delta["reasoning_content"]
+            .as_str()
+            .or(delta["reasoning"].as_str())
+            .unwrap_or_default();
+        self.text(text, false);
+        self.text(reasoning, true);
+        let usage = &value["usage"];
+        if !usage.is_null() {
             self.meta("usage", usage.clone());
         }
-        let choice = &value["choices"][0];
+        // A length limit can arrive with the last readable text in the same event.
+        if !text.is_empty()
+            || !reasoning.is_empty()
+            || (!usage.is_null() && !self.message.items.is_empty())
+        {
+            update(&self.message);
+        }
         if let Some(reason) = choice["finish_reason"].as_str() {
             if !matches!(reason, "stop" | "tool_calls" | "function_call") {
                 return Err(Error::Protocol(format!("generation stopped: {reason}")));
             }
             self.done = true;
-        }
-        let delta = &choice["delta"];
-        if let Some(text) = delta["content"].as_str() {
-            self.text(text, false);
-        }
-        if let Some(text) = delta["reasoning_content"]
-            .as_str()
-            .or(delta["reasoning"].as_str())
-        {
-            self.text(text, true);
-        }
-        if let Some(refusal) = delta["refusal"].as_str() {
-            return Err(Error::Protocol(format!("model refused: {refusal}")));
         }
         if let Some(calls) = delta["tool_calls"].as_array() {
             for call in calls {

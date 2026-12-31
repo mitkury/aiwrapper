@@ -130,6 +130,15 @@ pub struct ChatOptions {
 }
 
 impl ChatOptions {
+    pub(crate) fn output_validator(&self) -> Result<Option<jsonschema::Validator>> {
+        self.schema
+            .as_ref()
+            .map(|schema| {
+                jsonschema::validator_for(schema).map_err(|e| Error::Schema(e.to_string()))
+            })
+            .transpose()
+    }
+
     pub fn tool_definitions(&self) -> &[ToolDefinition] {
         self.tools.as_deref().unwrap_or_default()
     }
@@ -242,14 +251,8 @@ impl LanguageProvider for Lang {
     ) -> Result<Message> {
         crate::error::check_cancel(&options.cancellation)?;
         conversation.validate()?;
-        let output_schema = options
-            .schema
-            .as_ref()
-            .map(|schema| {
-                jsonschema::validator_for(schema).map_err(|e| Error::Schema(e.to_string()))
-            })
-            .transpose()?;
-        let (path, body) = request::build(&self.config, conversation, options)?;
+        let output_schema = options.output_validator()?;
+        let (path, request_body) = request::build(&self.config, conversation, options)?;
         let mut headers = BTreeMap::from([
             ("content-type".into(), "application/json".into()),
             ("accept".into(), "text/event-stream".into()),
@@ -272,12 +275,10 @@ impl LanguageProvider for Lang {
         }
         headers.extend(self.config.headers.clone());
         headers.extend(options.headers.clone());
-        let model = body["model"]
+        let model = request_body["model"]
             .as_str()
             .unwrap_or(&self.config.model)
             .to_owned();
-        let request_body = body;
-        let body = serde_json::to_vec(&request_body)?;
         let url = format!("{}{path}", self.config.base_url.trim_end_matches('/'));
         for attempt in 0..=options.max_retries {
             crate::error::check_cancel(&options.cancellation)?;
@@ -291,10 +292,15 @@ impl LanguageProvider for Lang {
                 };
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(event)));
             }
+            let request = HttpRequest {
+                url: url.clone(),
+                headers: headers.clone(),
+                body: serde_json::to_vec(&request_body)?,
+            };
             let response = tokio::select! {
                 biased;
                 _ = options.cancellation.cancelled() => return Err(Error::Cancelled),
-                response = self.transport.send(HttpRequest { url: url.clone(), headers: headers.clone(), body: body.clone() }) => response?,
+                response = self.transport.send(request) => response?,
             };
             if !(200..300).contains(&response.status) {
                 let status = response.status;
@@ -340,18 +346,26 @@ impl LanguageProvider for Lang {
             .await?;
             crate::error::check_cancel(&options.cancellation)?;
             let message = decoder.finish()?;
-            if !message.has_tools()
-                && let Some(validator) = &output_schema
-            {
-                let value: Value = serde_json::from_str(&message.answer())?;
-                validator
-                    .validate(&value)
-                    .map_err(|e| Error::Schema(e.to_string()))?;
-            }
+            validate_output(&message, output_schema.as_ref())?;
             return Ok(message);
         }
         unreachable!()
     }
+}
+
+pub(crate) fn validate_output(
+    message: &Message,
+    schema: Option<&jsonschema::Validator>,
+) -> Result<()> {
+    if let Some(validator) = schema
+        && !message.has_tools()
+    {
+        let value = serde_json::from_str(&message.answer())?;
+        validator
+            .validate(&value)
+            .map_err(|e| Error::Schema(e.to_string()))?;
+    }
+    Ok(())
 }
 
 /// Gemini requires an object response; other JSON values are wrapped.

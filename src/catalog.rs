@@ -3,7 +3,7 @@
 //! Model IDs stay explicit: the catalog only fills in defaults for models it
 //! knows, and unknown IDs keep the provider defaults.
 
-use crate::{Conversation, Item, ProviderConfig};
+use crate::{Conversation, ProviderConfig};
 
 #[cfg(feature = "catalog")]
 pub use aimodels::models;
@@ -26,7 +26,7 @@ pub(crate) fn lookup(config: &ProviderConfig, conversation: &Conversation) -> Op
         .id(id)
         .or_else(|| models().from_provider_id(config.provider.as_str(), id))?;
     Some(ModelInfo {
-        response_tokens: response_tokens(model.context(), estimate_input_tokens(conversation)),
+        response_tokens: response_tokens(model.context(), conversation),
         can_reason: model.can(&[aimodels::Capability::Reason]),
     })
 }
@@ -38,22 +38,17 @@ pub(crate) fn lookup(_: &ProviderConfig, _: &Conversation) -> Option<ModelInfo> 
 
 /// Rough estimate: one token per four characters of message text, plus four
 /// tokens of overhead per message with text. Instructions are not counted.
-#[cfg_attr(not(feature = "catalog"), allow(dead_code))]
+#[cfg(feature = "catalog")]
 fn estimate_input_tokens(conversation: &Conversation) -> u64 {
     conversation
         .messages
         .iter()
         .map(|message| {
-            let texts: Vec<&str> = message
-                .items
-                .iter()
-                .filter_map(|item| match item {
-                    Item::Text { text } => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect();
-            let chars = texts.iter().map(|t| t.chars().count()).sum::<usize>()
-                + texts.len().saturating_sub(1) * 2;
+            let chars = message
+                .text_parts()
+                .map(|text| text.chars().count())
+                .reduce(|total, count| total + 2 + count)
+                .unwrap_or_default();
             if chars == 0 {
                 0
             } else {
@@ -68,12 +63,15 @@ fn estimate_input_tokens(conversation: &Conversation) -> u64 {
 /// `None` when the catalog lists no output limit, so the provider's own
 /// default applies instead of a guess that can cut replies short.
 #[cfg(feature = "catalog")]
-fn response_tokens(context: Option<&aimodels::ModelContext>, input_tokens: u64) -> Option<u32> {
+fn response_tokens(
+    context: Option<&aimodels::ModelContext>,
+    conversation: &Conversation,
+) -> Option<u32> {
     let context = context.filter(|context| context.kind == aimodels::ContextKind::Token)?;
     let max_output = context.max_output.filter(|&m| m > 0)?;
     let tokens = match context.total {
         Some(total) if total > 0 && !context.output_is_fixed => {
-            max_output.min(total.saturating_sub(input_tokens))
+            max_output.min(total.saturating_sub(estimate_input_tokens(conversation)))
         }
         _ => max_output,
     };
@@ -83,7 +81,7 @@ fn response_tokens(context: Option<&aimodels::ModelContext>, input_tokens: u64) 
 #[cfg(all(test, feature = "catalog"))]
 mod tests {
     use super::*;
-    use crate::{Message, Provider, Role};
+    use crate::{Item, Message, Provider, Role};
 
     fn info(provider: Provider, model: &str, conversation: &Conversation) -> Option<ModelInfo> {
         lookup(&ProviderConfig::new(provider, model), conversation)
@@ -153,7 +151,8 @@ mod tests {
 
     #[test]
     fn models_without_an_output_limit_leave_it_to_the_provider() {
-        assert_eq!(response_tokens(None, 10), None);
+        let conversation = Conversation::new("Hi");
+        assert_eq!(response_tokens(None, &conversation), None);
         let image = models()
             .iter()
             .find(|m| {
@@ -161,7 +160,7 @@ mod tests {
                     .is_some_and(|c| c.kind == aimodels::ContextKind::Image)
             })
             .unwrap();
-        assert_eq!(response_tokens(image.context(), 10), None);
+        assert_eq!(response_tokens(image.context(), &conversation), None);
         let unlisted = models()
             .iter()
             .find(|m| {
@@ -172,7 +171,7 @@ mod tests {
                 })
             })
             .expect("a token model with no output limit");
-        assert_eq!(response_tokens(unlisted.context(), 10), None);
+        assert_eq!(response_tokens(unlisted.context(), &conversation), None);
     }
 
     #[test]

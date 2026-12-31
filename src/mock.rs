@@ -52,9 +52,7 @@ impl LanguageProvider for MockLang {
     ) -> Result<Message> {
         crate::error::check_cancel(&options.cancellation)?;
         conversation.validate()?;
-        if let Some(schema) = &options.schema {
-            jsonschema::validator_for(schema).map_err(|error| Error::Schema(error.to_string()))?;
-        }
+        let output_schema = options.output_validator()?;
         let message = (self.respond)(conversation, options)?;
         // Text snapshots exercise cancellation and partial-history handling.
         // Tool requests remain atomic: only complete arguments can be executed.
@@ -93,11 +91,7 @@ impl LanguageProvider for MockLang {
             on_update(&message);
         }
         crate::error::check_cancel(&options.cancellation)?;
-        if !message.has_tools()
-            && let Some(schema) = &options.schema
-        {
-            crate::tools::validate_schema(schema, &serde_json::from_str(&message.answer())?)?;
-        }
+        crate::provider::validate_output(&message, output_schema.as_ref())?;
         Ok(message)
     }
 }

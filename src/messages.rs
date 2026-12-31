@@ -74,15 +74,21 @@ impl Message {
     pub fn assistant(text: impl Into<String>) -> Self {
         Self::text(Role::Assistant, text)
     }
+    pub(crate) fn text_parts(&self) -> impl Iterator<Item = &str> {
+        self.items.iter().filter_map(|item| match item {
+            Item::Text { text } => Some(text.as_str()),
+            _ => None,
+        })
+    }
+
     pub fn answer(&self) -> String {
-        self.items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Text { text } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("\n\n")
+        let mut parts = self.text_parts();
+        let mut answer = parts.next().unwrap_or_default().to_owned();
+        for text in parts {
+            answer.push_str("\n\n");
+            answer.push_str(text);
+        }
+        answer
     }
     pub fn has_tools(&self) -> bool {
         self.items.iter().any(|i| matches!(i, Item::Tool { .. }))

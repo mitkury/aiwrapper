@@ -91,8 +91,13 @@ impl ChatAgent {
         for _ in 0..self.max_iterations {
             crate::error::check_cancel(&options.cancellation)?;
             if let Some(refresh) = &self.refresh_tools {
-                self.tools = refresh().await?;
-                validate_tools(&self.tools)?;
+                let tools = tokio::select! {
+                    biased;
+                    _ = options.cancellation.cancelled() => return Err(Error::Cancelled),
+                    tools = refresh() => tools?,
+                };
+                validate_tools(&tools)?;
+                self.tools = tools;
             }
             let mut options = options.clone();
             // An explicit list restricts even dynamically registered handlers.
@@ -106,7 +111,10 @@ impl ChatAgent {
                 .map(str::to_owned)
                 .collect();
             let context = if let Some(compression) = &mut self.compression {
-                let previous = compression.checkpoint.clone();
+                let previous = compression
+                    .checkpoint
+                    .as_ref()
+                    .map(|c| c.through_message_count);
                 // History was validated above; check and hash the checkpoint once.
                 let context = compression
                     .prepare_validated(
@@ -116,9 +124,11 @@ impl ChatAgent {
                         &mut || on_event(AgentEvent::Compressing),
                     )
                     .await?;
-                if previous != compression.checkpoint {
+                if let Some(checkpoint) = &compression.checkpoint
+                    && previous != Some(checkpoint.through_message_count)
+                {
                     on_event(AgentEvent::Compressed {
-                        checkpoint: compression.checkpoint.clone().unwrap(),
+                        checkpoint: checkpoint.clone(),
                     });
                 }
                 context
@@ -152,7 +162,7 @@ impl ChatAgent {
                 save(response, index).await?;
             }
             if calls.is_empty() {
-                return Ok(());
+                return crate::error::check_cancel(&options.cancellation);
             }
             // After cancellation, later calls are not executed but still get a
             // truthful cancelled result, so the history stays resumable.

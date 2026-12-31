@@ -23,6 +23,44 @@ fn add_tool(counter: Arc<AtomicUsize>) -> Tool {
 }
 
 #[tokio::test]
+async fn invalid_refresh_leaves_the_last_valid_tools_usable() {
+    let mut agent = ChatAgent::new(Arc::new(MockLang::new([Message::assistant("ok")])));
+    agent.tools = vec![add_tool(Arc::default())];
+    agent.refresh_tools = Some(Arc::new(|| {
+        Box::pin(async { Ok(vec![add_tool(Arc::default()), add_tool(Arc::default())]) })
+    }));
+    let options = ChatOptions::default();
+    let result = agent
+        .run(vec![Message::user("Hi")], &options, &mut |_| {})
+        .await;
+    assert!(matches!(result, Err(Error::Invalid(_))));
+    assert_eq!(agent.tools.len(), 1);
+
+    agent.refresh_tools = None;
+    let conversation = agent.run(vec![], &options, &mut |_| {}).await.unwrap();
+    assert_eq!(conversation.answer(), "ok");
+}
+
+#[tokio::test]
+async fn cancellation_interrupts_pending_tool_discovery() {
+    let mut agent = ChatAgent::new(Arc::new(MockLang::new([])));
+    let options = ChatOptions::default();
+    let cancel = options.cancellation.clone();
+    agent.refresh_tools = Some(Arc::new(move || {
+        cancel.cancel();
+        Box::pin(std::future::pending())
+    }));
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(1),
+        agent.run(vec![Message::user("Hi")], &options, &mut |_| {}),
+    )
+    .await
+    .expect("stuck waiting for tools");
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert!(agent.conversation.aborted);
+}
+
+#[tokio::test]
 async fn refreshed_handlers_and_persisted_messages_precede_the_next_round() {
     let order = Arc::new(std::sync::Mutex::new(Vec::new()));
     let count = Arc::new(AtomicUsize::new(0));

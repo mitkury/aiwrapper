@@ -26,13 +26,85 @@ async fn compatible_aliases_use_injected_transport_and_preserve_split_utf8() {
         .unwrap();
         assert_eq!(result.answer(), "Olá 🦀");
         assert!(result.finished);
-        assert!(!updates.is_empty());
+        assert_eq!(updates, ["Olá 🦀"]);
         let requests = transport.requests.lock().unwrap();
         assert!(requests[0].0.ends_with("/chat/completions"));
         assert_eq!(requests[0].1["messages"][0]["content"], "Be brief");
         assert_eq!(requests[0].2["authorization"], "Bearer test-key");
     }
 }
+#[tokio::test]
+async fn length_limit_retains_the_last_text_but_never_exposes_partial_calls() {
+    let transport = Fixture::new(vec![(
+        200,
+        sse(vec![json!({"choices":[{
+            "delta":{"content":"cut short", "tool_calls":[{"index":0,"function":{"name":"add","arguments":"{"}}]},
+            "finish_reason":"length"
+        }]})]),
+    )]);
+    let mut history = Conversation::new("Hi");
+    let result = transport
+        .lang(Provider::OpenaiCompatible)
+        .chat(&mut history, &ChatOptions::default(), &mut |_| {})
+        .await;
+    assert!(matches!(result, Err(Error::Protocol(reason)) if reason.contains("length")));
+    assert_eq!(history.answer(), "cut short");
+    assert!(!history.finished);
+    assert!(!history.messages[1].has_tools());
+}
+
+#[tokio::test]
+async fn replay_metadata_cannot_replace_user_input() {
+    for (provider, key) in [
+        (Provider::Openai, "input"),
+        (Provider::Anthropic, "messages"),
+        (Provider::Google, "contents"),
+    ] {
+        let transport = Fixture::new(vec![(400, String::new())]);
+        let mut history = Conversation::new("current question");
+        history.messages[0].meta = Some(json!({
+            "openaiOutput":[{"role":"assistant","content":"stale"}],
+            "anthropicContent":[{"type":"text","text":"stale"}],
+            "googleParts":[{"text":"stale"}]
+        }));
+        let _ = transport
+            .lang(provider)
+            .chat(&mut history, &ChatOptions::default(), &mut |_| {})
+            .await;
+        let requests = transport.requests.lock().unwrap();
+        let input = &requests[0].1[key][0];
+        assert_eq!(input["role"], "user", "{provider:?}");
+        assert!(input.to_string().contains("current question"));
+    }
+}
+
+#[tokio::test]
+async fn a_silent_tool_keeps_its_live_only_setting_out_of_chat_requests() {
+    let transport = Fixture::new(vec![(200, chat("ok"))]);
+    let options = ChatOptions {
+        tools: Some(vec![ToolDefinition {
+            name: "keep_silent".into(),
+            description: "Listen".into(),
+            parameters: json!({"type": "object"}),
+            silent: true,
+        }]),
+        ..Default::default()
+    };
+    transport
+        .lang(Provider::Openrouter)
+        .ask("Hi", &options)
+        .await
+        .unwrap();
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(
+        requests[0].1["tools"][0],
+        json!({
+            "type": "function",
+            "function": {"name": "keep_silent", "description": "Listen", "parameters": {"type": "object"}},
+        })
+    );
+}
+
 #[tokio::test]
 async fn responses_replays_reasoning_tools_and_generated_images() {
     let output = json!([

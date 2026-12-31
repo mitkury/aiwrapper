@@ -93,13 +93,6 @@ impl Tool {
     }
 }
 
-pub(crate) fn validate_schema(schema: &Value, value: &Value) -> Result<()> {
-    let validator = jsonschema::validator_for(schema).map_err(|e| Error::Schema(e.to_string()))?;
-    validator
-        .validate(value)
-        .map_err(|e| Error::Schema(e.to_string()))
-}
-
 /// Explicit multimodal tool output.
 pub fn tool_content(parts: Vec<Value>) -> Result<Value> {
     if parts.is_empty() {
