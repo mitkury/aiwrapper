@@ -1,16 +1,13 @@
 # Runtime architecture
 
-Keep these boundaries clear:
-
-- `aiwrapper/client` connects browsers to Rust sessions. Keep provider code, keys,
-  and tools on the host.
-- Rust owns `Conversation`. Chat renders plain message snapshots.
-- Provider modules translate messages, tools, options and streams at the API edge.
-- `ChatAgent` owns its model/tool loop; callers can also use the lower-level
-  provider API to own orchestration themselves.
-- Speech, live sessions and image APIs stay separate where their lifecycles differ.
-- Applications own credentials, persistence, tool permissions, media devices,
-  WebRTC and frontend transport.
+| Component | Responsibility |
+| --- | --- |
+| Rust providers | Translate messages, options, tools and streams at the API boundary. Handle provider authentication with credentials supplied by the host. |
+| Rust agents | `ChatAgent` owns conversation history and the model and tool loop. `LiveSession` carries media and events. `LiveAgent` adds tool execution. |
+| Browser SDK | Connect to the host, capture media, play audio and report playback. For GPT-Live video the SDK owns the WebRTC peer and Rust negotiates with the provider. |
+| Application host | Authorize users and tools, supply credentials and handlers, persist outcomes and expose the frontend transport. |
+| Playground | Test the crate and SDK locally. SvelteKit runs the example processes. Keep simulator and inspection code here. |
+| Computer examples | Capture screens and control test devices in the host. Keep OS dependencies out of the crate and SDK. |
 
 Before changing message shapes, tool results, lifecycle events or exports,
 inspect the affected providers, tests, documentation and playground. Check

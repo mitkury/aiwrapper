@@ -30,4 +30,4 @@ Use deterministic PCM fixtures for speech/noise/silence, sample offsets, format
 changes, reset, abort, and close. Application tests must cover false interruption,
 echo, shared cancellation, and history against the playback cursor.
 
-See [speech clients](../../native.md#speech-clients) and [live voice](../../native.md#live-voice-and-speech).
+See [speech clients](../../live.md#speech-clients) and [live voice](../../live.md).

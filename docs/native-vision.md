@@ -167,7 +167,7 @@ async fn send_view(
 ```
 
 Use this helper for Cascade, Gemini and OpenAI Realtime. For GPT-Live use
-the [WebRTC video track](native.md#gpt-live). Keep a single
+the [WebRTC video track](live.md#gpt-live). Keep a single
 increasing frame ID and a nondecreasing capture clock per session. Use JPEG
 for compatibility across modes.
 

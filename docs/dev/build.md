@@ -34,3 +34,19 @@ and installs the tarball in a temporary app offline.
 
 Run `npm --prefix playground ci`. The playground imports the SDK source
 and has its own lockfile. See [test commands](testing.md) for CI checks.
+
+## Computer use examples
+
+The [browser and device demos](../../examples/computer/README.md) run from
+source. Their Node dependencies, guest setup and device drivers stay outside
+the Rust and npm packages. The rule-based browser demo requires only Chrome
+and Node. To let a model drive the browser, build the Rust host with
+`cargo build --locked --example computer`.
+
+## Check package contents
+
+Run `cargo package --list --locked -p aiwrapper` to inspect the Rust crate.
+It includes the library, integration tests and the Chat, speech and voice
+example hosts. Keep the `include` list in `Cargo.toml` in sync with their
+source files and fixtures. See [tests](testing.md#commands) for archive
+verification.

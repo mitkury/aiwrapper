@@ -350,7 +350,7 @@ currently covers the Rust cascade.
 
 Playback edits update visible provider replay text while retaining opaque
 reasoning and tool fields. Editing signed Gemini text fails explicitly. For other edits, see
-the [provider replay limitation](dev/proposals/native-rust.md#provider-replay).
+the [provider replay limitation](native.md#provider-replay).
 
 ## Limits
 

@@ -1,8 +1,9 @@
 # Browser client
 
 `aiwrapper/client` connects a browser to a Rust voice session over streaming
-HTTP. The host owns credentials, provider calls, history and tools. The client
-uses browser APIs only and has no runtime dependencies.
+HTTP. The host owns credentials, provider calls, history and tools. For
+GPT-Live video the browser sends media over WebRTC and keeps the host
+connection for session events. The client has no runtime dependencies.
 
 Version 5 removes the standalone TypeScript providers and agents. Both
 `aiwrapper` and `aiwrapper/client` export this SDK.
@@ -10,7 +11,9 @@ Version 5 removes the standalone TypeScript providers and agents. Both
 ## Start a session
 
 To try the SDK from source, run `npm ci` and `npm pack` in `client/` and install the
-resulting tarball in your app. Call `connect` from a click to enable playback.
+resulting tarball in your app. Start the [playground host](../README.md#run-the-playground)
+or implement the [HTTP contract](#host-contract). The URL below assumes the host
+and app share an origin. Call `connect` from a click to enable playback.
 
 ```ts
 import { AgentClient } from "aiwrapper/client";
@@ -30,20 +33,21 @@ A host that supplies its own defaults can accept `agent.connect()`.
 
 | Action | Method |
 | --- | --- |
-| Mute or finish speaking | `await agent.setMuted(true)` or `await agent.endAudio()` |
-| Stop a reply | `await agent.interrupt()`. Gemini Live stops local playback only |
+| Mute | `await agent.setMuted(true)`. Use `endAudio()` only for sessions that accept an explicit end of input |
+| Stop a reply | `await agent.interrupt()`. Gemini Live 1 stops local playback only. Continuous sessions manage overlap themselves |
 | Send a webcam or canvas | `await agent.enableCamera()` or `await agent.enableCamera({ source: canvas, fps: 1 })` |
 | Share a display | Call `await agent.shareScreen()` directly from a click |
 | Stop sending images | `agent.stopCamera()` |
 | End the session | `await agent.close()`. Create a new client to reconnect |
 
-One visual source is active at a time. Capture defaults to one JPEG per second.
+One visual source is active at a time. For sessions that send images, capture defaults to one JPEG per second.
 Gemini Live caps automatic and manual capture together at one frame per second.
 The long edge is limited to 640 px for cameras, 960 px for Gemini Live canvases
 and 1280 px for screen sharing. Smaller sources keep their original size.
 Use HTTPS or localhost. Pass an existing `MediaStream` to `enableMicrophone(stream)`
 or `enableCamera({ source: stream })` to reuse WebRTC tracks. The client clones
-tracks. Your app owns the originals and WebRTC signaling.
+tracks. Your app owns the original tracks. The SDK negotiates its own
+WebRTC connection for [GPT-Live video](#gpt-live-video).
 
 `connect` resolves when the host is ready. Await calls to catch startup,
 permission and command errors. A failed input POST or background stream emits `error`
@@ -57,9 +61,17 @@ provides `{ id, capturedAtMs, data }` after the host writes to the provider sock
 
 ## GPT-Live video
 
-With the playground host, connect and attach the microphone and canvas.
+Create a new client for this example and supply a canvas that your app renders.
+With the playground host, connect and attach both media sources.
 
 ```ts
+import { AgentClient } from "aiwrapper/client";
+
+const canvas = document.querySelector("canvas");
+if (!canvas) throw new Error("Mount a canvas before starting video.");
+
+const agent = new AgentClient({ url: "/api/cascade" });
+agent.on("error", console.error);
 await agent.connect({
   live: true, provider: "openai", model: "gpt-live-1.2",
   microphone: true, webRTC: true

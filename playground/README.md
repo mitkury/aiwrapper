@@ -44,12 +44,12 @@ incur provider charges.
 | Voice | `OPENAI_API_KEY` for recording transcription or OpenAI output. For ElevenLabs output, supply `ELEVENLABS_API_KEY` and a voice ID |
 | Cascade or Simulator with a microphone | `DEEPGRAM_API_KEY` for Flux and a language provider. Choose Aura to reuse the Deepgram key, or configure OpenAI or ElevenLabs output |
 | Cascade or Simulator with typed input | Turn the mic off and disable **Offline test**. Configure language and speech output only |
-| Live voice | `OPENAI_API_KEY` for OpenAI or `GOOGLE_API_KEY` for Gemini. Choose GPT-Live 1.2 or either Gemini model to stream the room |
+| Live voice | `OPENAI_API_KEY` for OpenAI or `GOOGLE_API_KEY` for Gemini. Use Simulator for room video |
 
 For example, set `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` and open
 `/simulator?tts=deepgram`. Click **Start session**, allow microphone access,
 and ask “What’s in front of me?” Select **Inspect request** to see which
-views the agent received. See [Cascade settings](../docs/native-cascade.md)
+views Rust attached to that turn. See [Cascade settings](../docs/native-cascade.md)
 and [simulator controls](../docs/native-vision.md).
 
 Chat uses the browser's selected model, then server defaults, then
@@ -60,14 +60,18 @@ in the browser. Voice session instructions reset on reload. For Ollama,
 ## Playback and inspection
 
 - Cascade and Simulator show [timing and request snapshots](../docs/native-cascade.md#turn-timeline). End a session to keep reviewing it. Starting a new session clears the review.
-- [GPT-Live 1.2](../docs/native.md#gpt-live) uses WebRTC for video and audio at `/simulator?mode=gpt-live-1.2`. End the session to stop usage.
+- [GPT-Live 1.2](../docs/live.md#gpt-live) uses WebRTC for video and audio at `/simulator?mode=gpt-live-1.2`. End the session to stop usage.
 - WebSocket voice sends 24 kHz input to OpenAI and 16 kHz to Gemini. Both return 24 kHz PCM. OpenAI Realtime supports cancellation and truncation at the played cursor. For Gemini Live 1, **Stop playback** silences local audio. Duplex accepts overlapping speech and requires continuous microphone input. Muting sends silence and still counts toward usage.
 - Session events can contain transcripts, tool data and images. Review downloads before sharing them. Check the named service and error details when a request fails.
 
 ## Development bridge
 
 Chat and recorded speech use one Rust process per request. Cascade and Live
-voice keep one process per session. The bridge relays data over stdin/stdout.
+voice keep one process per session. The bridge relays requests and newline-delimited JSON over
+stdin and stdout. During Chat, each update contains a message and its index.
+Replace the message at that index or append it if the index is next. The
+final record carries the full history and any error. A startup failure can
+return just the error and completion flag.
 After Rust source changes, restart the dev command to rebuild the examples.
 
 A trusted host can override the executables with `AIWRAPPER_NATIVE_BINARY`,

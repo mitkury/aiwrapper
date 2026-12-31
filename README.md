@@ -1,12 +1,20 @@
 # AIWrapper
 
-Build text and voice agents in Rust. Connect a browser with the
-[JavaScript and TypeScript client](client/README.md) for streaming transcripts,
-microphone input, camera and screen sharing, playback and interruptions.
+AIWrapper is a Rust library for building agents that read, speak, see and call
+tools. Embed it in your application and bring your own model credentials, tool
+handlers and storage. A [browser client](client/README.md) adds microphone and
+camera capture, playback and transcripts.
 
-- [Embed the Rust crate](#generate-text) · [Provider coverage](docs/native.md#compatibility-and-remaining-work)
-- [Connect the browser SDK](client/README.md) · [Cascade voice sessions](docs/native-cascade.md)
-- [Explore the simulator](docs/native-vision.md) · [Inspect requests and timing](docs/native-cascade.md#turn-timeline)
+| What you want to build | Start here |
+| --- | --- |
+| Make a model call or stream a reply | [`Lang` and provider support](docs/native.md#compatibility-and-remaining-work) |
+| Run a conversation with tools | [`ChatAgent`](docs/native.md#inference-and-tools) |
+| Transcribe a recording or speak a line | [Speech clients](docs/live.md#speech-clients) |
+| Choose transcription, language and voice models separately | [Cascade](docs/native-cascade.md) |
+| Use a single live model for conversation | [OpenAI and Gemini live sessions](docs/live.md) |
+
+Both voice paths return a `LiveSession`. You can compare them in the
+[playground](#run-the-playground) or connect your own frontend.
 
 ## Generate text
 
@@ -35,7 +43,8 @@ async fn main() -> aiwrapper::Result<()> {
 }
 ```
 
-The application selects the model. The default `catalog` feature embeds
+For a local test without credentials, use the [mock agent](docs/native.md#offline-mock-providers).
+The default `catalog` feature embeds
 [AIModels](https://github.com/mitkury/aimodels) for output limits and reasoning
 options. Query it with `aiwrapper::models()`.
 
@@ -56,17 +65,23 @@ Select **Inspect request** to see the frames. Check **Session events** for the t
 result. Offline mode uses a mock model, so it cannot describe the room.
 
 For a spoken conversation, follow the [provider setup](playground/README.md#configuration).
-[Cascade](docs/native-cascade.md) lets you choose transcription, language and
-speech models separately. The [simulator](docs/native-vision.md) also streams
-rooms to **GPT-Live 1.2**, **Gemini Live 1** or **Gemini Live Duplex 1**. Choose **Live voice** for OpenAI Realtime
-or a voice-only Gemini session. Provider credentials stay on the server.
+The [simulator guide](docs/native-vision.md) explains how each mode uses video
+and what you can verify in the timeline.
+
+## Computer use experiments
+
+The [computer examples](examples/computer/README.md) show how a host can provide
+screenshots and input controls to an agent. Try a disposable browser tab,
+[Android](examples/computer/android/README.md), or a [Linux VM and Android
+together](examples/computer/workspace/README.md). These demos run from a checkout
+and have their own setup. Device control stays in the example host.
 
 ## From TypeScript to Rust
 
 AIWrapper started as a TypeScript library. Its author moved the runtime to Rust
 because his projects now compile Rust to WebAssembly or run it as native binaries.
 
-The next major npm release contains only the [browser SDK](client/README.md). If you
+The npm package at version 5 contains only the [browser SDK](client/README.md). If you
 use the old provider or agent APIs, pin your existing npm version until you
 move those calls to Rust.
 

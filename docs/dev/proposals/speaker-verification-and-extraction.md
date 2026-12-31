@@ -42,5 +42,5 @@ tests should check false accepts/rejects, preservation of accepted buffered
 speech, and rejection before STT or interruption. Identification, diarization,
 hardware processing, and authentication are outside this proposal.
 
-See [speech contracts](../../native.md#speech-clients) and
+See [speech contracts](../../live.md#speech-clients) and
 [interruption detection](interruption-detection.md).

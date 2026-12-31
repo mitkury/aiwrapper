@@ -3,11 +3,25 @@
 Start with the [quick start](../README.md) or [run the playground](../playground/README.md).
 These guides describe this checkout. The npm package and Rust crate release independently.
 
-## Rust and browser SDK
+## Choose a component
 
-- [Rust setup](../README.md#generate-text) · [Inference and tools](native.md#inference-and-tools) · [Provider coverage](native.md#compatibility-and-remaining-work)
-- [Browser client](../client/README.md) · [Rust Cascade](native-cascade.md#runtime-boundaries) · [Live voice](native.md#live-voice-and-speech)
-- [Speech clients](native.md#speech-clients) · [Context compression](native.md#context-compression) · [Networking](native.md#injecting-networking) · [Usage](usage.md)
+| Task | Guide |
+| --- | --- |
+| Make a model call or run tools | [Rust setup](native.md#choose-a-dependency), [inference and tools](native.md#inference-and-tools), [provider coverage](native.md#compatibility-and-remaining-work) |
+| Keep a long conversation | [Context compression](native.md#context-compression), [provider replay](native.md#provider-replay) |
+| Connect a voice model | [Live sessions](live.md), [tool execution and lifecycle](live.md#live-tools-and-lifecycle) |
+| Combine speech and language providers | [Cascade](native-cascade.md), [standalone speech clients](live.md#speech-clients) |
+| Add browser media and controls | [Browser SDK](../client/README.md), [HTTP host contract](../client/README.md#host-contract) |
+| Integrate a backend | [Networking](native.md#injecting-networking), [usage reports](usage.md), [component boundaries](dev/rules/how-to-architect.md) |
+
+## Computer use experiments
+
+These run from source and have separate dependencies. Start with the
+[keyless browser demo](../examples/computer/README.md#run-without-a-model).
+
+- [Use a Linux VM and Android together](../examples/computer/workspace/README.md) in one local assistant workspace.
+- [Drive an Android emulator or USB phone](../examples/computer/android/README.md) with a local vision model and optional action review.
+- [Try live computer use](../examples/computer/live/README.md) with moving targets, typed corrections and a repeatable voice test.
 
 ## Test a voice agent
 
@@ -26,8 +40,9 @@ These guides describe this checkout. The npm package and Rust crate release inde
 
 These are design notes and experiments. Use the guides above for supported APIs.
 
-- [Rust hosting and thin clients](dev/proposals/native-rust.md)
+- [Rust playground host](dev/proposals/native-rust.md)
 - [Cascade follow-up work](dev/proposals/rust-cascade-agent.md)
+- [Computer use, Skydive and live control](dev/proposals/computer-use.md)
 - [Visual context experiments](dev/proposals/visual-context.md)
 - [Self-hosted voice pilot](dev/proposals/self-hosted-voice.md)
 - [Pluggable interruption detection](dev/proposals/interruption-detection.md)
