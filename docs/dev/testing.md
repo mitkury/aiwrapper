@@ -29,8 +29,9 @@ properties locally.
 ## Computer use
 
 Install [the demo dependencies](../../examples/computer/README.md#run-without-a-model)
-and Chrome. The default suite runs without a phone, VM or model. Tests that
-use a running model, emulator or workspace are opt-in. See the
+and Chrome, then run `cargo build --locked --examples`. CI runs the default
+suite without a phone, VM or model. Tests that use a running model,
+emulator or workspace are opt-in. See the
 [Android](../../examples/computer/android/README.md) and
 [workspace](../../examples/computer/workspace/README.md) guides before
 enabling them.

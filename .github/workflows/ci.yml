@@ -60,3 +60,5 @@ jobs:
       - run: cargo build --locked --examples
       - run: npm --prefix playground ci
       - run: npm --prefix playground run test:hosts
+      - run: npm --prefix examples/computer ci
+      - run: npm --prefix examples/computer test
