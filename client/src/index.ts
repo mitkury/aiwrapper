@@ -58,6 +58,7 @@ type Events = {
 	transcript: Transcript;
 	error: Error;
 	playback: PlaybackMoment;
+	responding: boolean;
 	playing: boolean;
 	microphone: MicStats;
 	level: number;
@@ -86,6 +87,7 @@ export class AgentClient {
 		transcript: new Set(),
 		error: new Set(),
 		playback: new Set(),
+		responding: new Set(),
 		playing: new Set(),
 		microphone: new Set(),
 		level: new Set(),
@@ -220,8 +222,7 @@ export class AgentClient {
 			}
 			if (e.type === 'transcript') this.emit('transcript', e);
 			if (e.type === 'response-started') {
-				this.responding = true;
-				if (this.rtc) this.emit('playing', true);
+				this.setResponding(true);
 				this.response++;
 			}
 			// Duplex audio can lead or trail captions and carry silence between replies.
@@ -234,8 +235,7 @@ export class AgentClient {
 			}
 			if (e.type === 'interrupted') this.clearPlayback();
 			if (live ? e.type === 'response-ended' : state?.kind === 'synthesis-complete') {
-				this.responding = false;
-				if (this.rtc) this.emit('playing', false);
+				this.setResponding(false);
 				this.player?.finishReply();
 			}
 			if (!live && state?.kind === 'playback-stop-requested') {
@@ -247,8 +247,15 @@ export class AgentClient {
 		this.emit('event', packet);
 	}
 
+	private setResponding(active: boolean) {
+		if (this.responding === active) return;
+		this.responding = active;
+		this.emit('responding', active);
+		if (this.rtc) this.emit('playing', active);
+	}
+
 	private clearPlayback() {
-		this.responding = false;
+		this.setResponding(false);
 		this.player?.clear();
 		if (this.config.live && this.config.provider === 'openai' && this.cursor)
 			void this.command(this.cursor);
@@ -417,7 +424,9 @@ export class AgentClient {
 			}
 		} finally {
 			clearTimeout(timer);
-			await Promise.all([this.session.close(), player?.close()]);
+			await Promise.all([this.session.close(), player?.close()]).finally(() =>
+				this.setResponding(false)
+			);
 		}
 	}
 }

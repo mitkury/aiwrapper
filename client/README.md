@@ -52,8 +52,10 @@ WebRTC connection for [GPT-Live video](#gpt-live-video).
 `connect` resolves when the host is ready. Await calls to catch startup,
 permission and command errors. A failed input POST or background stream emits `error`
 and closes the session. `on` returns an unsubscribe function. Use `transcript` for partial
-and final text (`final_result`), `playback` for rendered audio and `event` for
-raw packets. Raw packets may contain sensitive session data.
+and final text (`final_result`). The `responding` event tracks reply generation
+through synthesis in Cascade or through the provider response in live mode.
+Use `playing` for playback status, `playback` for rendered audio timing and
+`event` for raw packets. Raw packets may contain sensitive session data.
 
 `frame` reports the ID after upload to the host. For streaming JPEGs, `frameForwarded`
 provides `{ id, capturedAtMs, data }` after the host writes to the provider socket.

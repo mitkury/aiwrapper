@@ -451,3 +451,23 @@ it('releases the transport if the host never confirms finalization', async () =>
 		vi.useRealTimers();
 	}
 });
+
+it.each([false, true])('reports one reply lifecycle and clears it on stop (live=%s)', async (live) => {
+	const { client, connect, send } = host();
+	const events: boolean[] = [];
+	client.on('responding', (value) => events.push(value));
+	await connect({ live, provider: 'openai' });
+	try {
+		send({ type: 'response-started' }, { type: 'response-ended' });
+		await vi.waitFor(() => expect(events).toEqual(live ? [true, false] : [true]));
+		if (!live) send({ type: 'provider-state', state: { kind: 'synthesis-complete' } });
+		send({ type: 'response-started' });
+		await vi.waitFor(() => expect(events).toEqual([true, false, true]));
+		await client.interrupt();
+		send({ type: 'interrupted' }, { type: 'response-started' });
+		await vi.waitFor(() => expect(events).toEqual([true, false, true, false, true]));
+	} finally {
+		await client.close();
+	}
+	expect(events.at(-1)).toBe(false);
+});
