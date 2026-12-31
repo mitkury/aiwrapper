@@ -1,10 +1,9 @@
 //! A bounded STT → language provider → speech pipeline. LiveAgent executes tools.
+mod workers;
 use super::camera::{CameraBuffer, CameraInput, MAX_FRAMES, prune};
 use super::*;
 use crate::ProviderStage;
-use crate::speech_stream::{
-    SpeechEvent, SpeechOutput, SpeechTiming, TranscriptionEvent, TranscriptionSession,
-};
+use crate::speech_stream::{SpeechOutput, SpeechTiming, TranscriptionEvent, TranscriptionSession};
 use futures_util::StreamExt;
 use serde_json::json;
 use std::{
@@ -16,6 +15,7 @@ use std::{
     time::Duration,
 };
 use tokio::sync::{mpsc, oneshot};
+use workers::SpeechInput;
 
 pub struct CascadeConfig {
     pub language: Arc<dyn LanguageProvider>,
@@ -149,14 +149,22 @@ impl CascadeSender {
             .input
             .as_ref()
             .ok_or_else(|| Error::Invalid("this session has no transcription provider".into()))?;
-        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.append(frame) => result.map_err(|e| e.at_stage(ProviderStage::Transcription)) }
+        tokio::select! {
+            biased;
+            _ = self.cancellation.cancelled() => Err(Error::Cancelled),
+            result = input.append(frame) => result.map_err(|e| e.at_stage(ProviderStage::Transcription)),
+        }
     }
     pub async fn end_audio(&self) -> Result<()> {
         let input = self
             .input
             .as_ref()
             .ok_or_else(|| Error::Invalid("this session has no transcription provider".into()))?;
-        tokio::select! { biased; _ = self.cancellation.cancelled() => Err(Error::Cancelled), result = input.end_turn() => result.map_err(|e| e.at_stage(ProviderStage::Transcription)) }
+        tokio::select! {
+            biased;
+            _ = self.cancellation.cancelled() => Err(Error::Cancelled),
+            result = input.end_turn() => result.map_err(|e| e.at_stage(ProviderStage::Transcription)),
+        }
     }
     pub async fn send_text(&self, text: &str, role: Role, complete: bool) -> Result<()> {
         if text.trim().is_empty() || text.len() > 32768 || role == Role::ToolResults {
@@ -217,7 +225,11 @@ impl CascadeReceiver {
             return Ok(Some(self.queued.drain(..).collect()));
         }
         loop {
-            let output = tokio::select! { biased; value = self.events.recv() => value, _ = self.cancellation.cancelled() => self.events.try_recv().ok() };
+            let output = tokio::select! {
+                biased;
+                value = self.events.recv() => value,
+                _ = self.cancellation.cancelled() => self.events.try_recv().ok(),
+            };
             let Some((generation, result)) = output else {
                 if let Some(error) = self.failure.lock().unwrap().take() {
                     return Err(error);
@@ -306,7 +318,7 @@ fn split_cue<'a>(
 }
 
 enum RoundPhase {
-    Generating(mpsc::Sender<(usize, String, Option<Delivery>)>),
+    Generating(mpsc::Sender<SpeechInput>),
     DrainingSpeech,
     Playing,
     AwaitingStop { since: Duration },
@@ -414,7 +426,11 @@ impl Round {
             }
             let index = self.segments.len();
             synthesis
-                .try_send((index, text.to_owned(), self.delivery.take()))
+                .try_send(SpeechInput {
+                    index,
+                    text: text.to_owned(),
+                    delivery: self.delivery.take(),
+                })
                 .map_err(|_| Error::Protocol("speech text queue overflow".into()))?;
             self.segments.push(Segment {
                 start,
@@ -588,7 +604,7 @@ impl Actor {
                 biased;
                 _ = self.cancel.cancelled() => return Ok(()),
                 command = commands.recv() => {
-                    let Some((command,reply)) = command else { return Ok(()) };
+                    let Some((command, reply)) = command else { return Ok(()) };
                     let result = self.command(command);
                     let _ = reply.send(result);
                 }
@@ -597,8 +613,10 @@ impl Actor {
                         .map_err(|e| e.at_stage(ProviderStage::Transcription))?;
                     self.transcription(event)?;
                 }
-                Some((generation,work)) = self.work_rx.recv() => {
-                    if generation == self.generation.load(Ordering::SeqCst) { self.work(work)?; }
+                Some((generation, work)) = self.work_rx.recv() => {
+                    if generation == self.generation.load(Ordering::SeqCst) {
+                        self.work(work)?;
+                    }
                 }
                 _ = tick.tick() => self.tick()?,
             }
@@ -831,7 +849,12 @@ impl Actor {
             // tail is emitted to the host, never retained in model history.
             if !cut.unplayed_text.is_empty() {
                 let meta = message.meta.get_or_insert_with(|| json!({}));
-                meta["cascadeInterruption"] = json!({"itemId":cut.item_id,"playedMs":cut.played_ms,"accuracy":cut.accuracy,"playbackConfirmed":cut.playback_confirmed});
+                meta["cascadeInterruption"] = json!({
+                    "itemId": cut.item_id,
+                    "playedMs": cut.played_ms,
+                    "accuracy": cut.accuracy,
+                    "playbackConfirmed": cut.playback_confirmed,
+                });
                 self.diagnostic(json!({"kind":"playback-cut","cut":cut}))?;
             }
             self.report_history()?;
@@ -915,135 +938,8 @@ impl Actor {
         }
         let generation = self.generation.load(Ordering::SeqCst);
         self.work_cancel = self.cancel.child_token();
-        let cancel = self.work_cancel.clone();
-        let language = self.config.language.clone();
-        let tx = self.work_tx.clone();
-        let mut options = ChatOptions {
-            cancellation: cancel.clone(),
-            tools: Some(self.config.tools.clone()),
-            max_tokens: Some(1024),
-            max_retries: 0,
-            ..Default::default()
-        };
-        let capture_requests = self.config.capture_requests;
-        if capture_requests {
-            let camera = last_user
-                .and_then(|i| self.config.conversation.messages[i].meta.as_ref())
-                .and_then(|meta| meta.get("cascadeCamera"));
-            self.diagnostic(json!({"kind":"request","itemId":generation.to_string(),"camera":camera,"conversation":conversation,"tools":options.tools,"maxTokens":options.max_tokens}))?;
-            let request_tx = tx.clone();
-            options.on_request = Some(Arc::new(move |request| {
-                let _ = request_tx.try_send((generation, Work::ProviderRequest(request)));
-            }));
-        }
-        tokio::spawn(async move {
-            let mut overflow = false;
-            let mut update = |m: &Message| {
-                if tx.try_send((generation, Work::Text(m.answer()))).is_err() {
-                    overflow = true;
-                    cancel.cancel();
-                }
-            };
-            let result = tokio::select! { biased; _=cancel.cancelled()=>Err(Error::Cancelled), _=tokio::time::sleep(Duration::from_secs(60))=>Err(Error::Protocol("language response timed out".into())), result=language.complete(&conversation,&options,&mut update)=>result };
-            let result = if overflow {
-                Err(Error::Protocol("language update queue overflow".into()))
-            } else {
-                result
-            };
-            let _ = tx.send((generation, Work::Done(result))).await;
-        });
-        let (synthesis, mut segments) = mpsc::channel::<(usize, String, Option<Delivery>)>(32);
-        let speech = self.config.speech.clone();
-        let tx = self.work_tx.clone();
-        let cancel = self.work_cancel.clone();
-        let task_cancel = cancel.clone();
-        let synthesis_work = async move {
-            let result: Result<()> = async {
-                while let Some((index, mut text, delivery)) = segments.recv().await {
-                    let mut prefix_len = 0;
-                    let mut instructions = None;
-                    match delivery {
-                        Some(Delivery::Inline(tag)) => {
-                            prefix_len = tag.len() + 1;
-                            text = format!("{tag} {text}");
-                        }
-                        Some(Delivery::Instructions(direction)) => instructions = Some(direction),
-                        None => {}
-                    }
-                    if capture_requests {
-                        tx.send((
-                            generation,
-                            Work::SynthesisText(index, text.clone(), instructions.clone()),
-                        ))
-                        .await
-                        .map_err(|_| Error::Cancelled)?;
-                    }
-                    let mut stream = tokio::time::timeout(Duration::from_secs(15), async {
-                        match &instructions {
-                            Some(direction) => {
-                                speech
-                                    .synthesize_directed(&text, direction, cancel.clone())
-                                    .await
-                            }
-                            None => speech.synthesize_timed(&text, cancel.clone()).await,
-                        }
-                    })
-                    .await
-                    .map_err(|_| Error::Protocol("speech setup timed out".into()))??;
-                    while let Some(frame) =
-                        tokio::time::timeout(Duration::from_secs(15), stream.next())
-                            .await
-                            .map_err(|_| Error::Protocol("speech stream timed out".into()))?
-                    {
-                        let frame = match frame? {
-                            SpeechEvent::Audio(frame) => frame,
-                            SpeechEvent::Timing(mut points) => {
-                                if prefix_len != 0 {
-                                    points.retain(|p| p.text_end > prefix_len);
-                                    for p in &mut points {
-                                        p.text_end -= prefix_len;
-                                    }
-                                }
-                                tx.send((generation, Work::Timing(index, points)))
-                                    .await
-                                    .map_err(|_| Error::Cancelled)?;
-                                continue;
-                            }
-                        };
-                        frame.validate()?;
-                        // At most 100 ms per queued frame, independent of provider chunking.
-                        for samples in frame.samples.chunks((frame.sample_rate / 10) as usize) {
-                            tx.send((
-                                generation,
-                                Work::Audio(
-                                    index,
-                                    PcmFrame {
-                                        samples: samples.to_vec(),
-                                        sample_rate: frame.sample_rate,
-                                    },
-                                ),
-                            ))
-                            .await
-                            .map_err(|_| Error::Cancelled)?;
-                        }
-                    }
-                    tx.send((generation, Work::SegmentDone(index)))
-                        .await
-                        .map_err(|_| Error::Cancelled)?;
-                }
-                tx.send((generation, Work::Synthesized))
-                    .await
-                    .map_err(|_| Error::Cancelled)?;
-                Ok(())
-            }
-            .await;
-            if let Err(error) = result {
-                let _ = tx.send((generation, Work::Failed(error))).await;
-            }
-        };
-        tokio::spawn(async move {
-            tokio::select! { biased; _=task_cancel.cancelled()=>{}, _=synthesis_work=>{} }
-        });
+        self.start_language(generation, conversation, last_user)?;
+        let synthesis = self.start_synthesis(generation);
         let message = self.config.conversation.messages.len();
         self.config
             .conversation

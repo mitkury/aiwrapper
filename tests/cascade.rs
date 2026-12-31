@@ -878,6 +878,39 @@ async fn invalid_result_batch_is_atomic() {
     s.sender.close().await.unwrap();
 }
 
+struct ReasoningBurst;
+#[async_trait]
+impl LanguageProvider for ReasoningBurst {
+    async fn complete(
+        &self,
+        _: &Conversation,
+        _: &ChatOptions,
+        update: &mut (dyn for<'m> FnMut(&'m Message) + Send),
+    ) -> Result<Message> {
+        let mut message = Message::assistant("One moment.");
+        for i in 0..256 {
+            message.items.push(Item::Reasoning {
+                text: i.to_string(),
+            });
+            update(&message);
+        }
+        Ok(message)
+    }
+}
+
+#[tokio::test]
+async fn reasoning_only_updates_do_not_fill_the_speech_queue() {
+    let inputs = Arc::new(Mutex::new(vec![]));
+    let speech = Arc::new(RecordedSpeech(inputs.clone()));
+    let mut session = CascadeConfig::new(Arc::new(ReasoningBurst), speech)
+        .connect()
+        .unwrap();
+    session.sender.send_realtime_text("hello").await.unwrap();
+    synthesized(&mut session).await;
+    assert_eq!(*inputs.lock().unwrap(), ["One moment."]);
+    session.sender.close().await.unwrap();
+}
+
 struct BurstLanguage;
 #[async_trait]
 impl LanguageProvider for BurstLanguage {

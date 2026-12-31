@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/cascade-proofs.yml
       - src/live/cascade.rs
+      - src/live/cascade/**
       - Cargo.toml
       - Cargo.lock
       - aimodels
