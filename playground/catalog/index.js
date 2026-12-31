@@ -18,6 +18,54 @@ var models = {
     "releasedAt": "2026-12-04",
     "creatorId": "0g"
   },
+  "Agnes-AI/Agnes-3.1-Flash": {
+    "id": "Agnes-AI/Agnes-3.1-Flash",
+    "name": "Agnes 3.1 Flash",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "creatorId": "agnes-ai"
+  },
+  "Agnes-AI/Agnes-3.1-Pro": {
+    "id": "Agnes-AI/Agnes-3.1-Pro",
+    "name": "Agnes 3.1 Pro",
+    "license": "qwen-community-1.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "video-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1e6,
+      "maxOutput": null
+    },
+    "languages": [
+      "en",
+      "zh"
+    ],
+    "creatorId": "agnes-ai"
+  },
   "Aleph-Alpha/Bienenelfe-Mini-Base": {
     "id": "Aleph-Alpha/Bienenelfe-Mini-Base",
     "name": "Bienenelfe Mini Base",
@@ -380,6 +428,44 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "amini"
+  },
+  "inclusionAI/LLaDA3.0-Air-Preview": {
+    "id": "inclusionAI/LLaDA3.0-Air-Preview",
+    "name": "LLaDA 3.0 Air Preview",
+    "license": "mit",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "img-in",
+      "txt-out",
+      "reason",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "creatorId": "antgroup"
+  },
+  "inclusionAI/GroovaMusic": {
+    "id": "inclusionAI/GroovaMusic",
+    "name": "GroovaMusic Producer",
+    "license": "groovamusic-academic-research",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "creatorId": "antgroup"
   },
   "inclusionAI/LLaDA3.0-Live": {
     "id": "inclusionAI/LLaDA3.0-Live",
@@ -1616,6 +1702,29 @@ var models = {
     "releasedAt": "2026-12-03",
     "creatorId": "black-forest-labs"
   },
+  "ByteDance/DreamLite2/DreamLite2-base": {
+    "id": "ByteDance/DreamLite2/DreamLite2-base",
+    "name": "DreamLite2 Base",
+    "license": "cc-by-nc-4.0",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "img-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "bytedance"
+  },
+  "ByteDance/DreamLite2/DreamLite2-mobile": {
+    "id": "ByteDance/DreamLite2/DreamLite2-mobile",
+    "extends": "ByteDance/DreamLite2/DreamLite2-base",
+    "overrides": {
+      "name": "DreamLite2 Mobile"
+    },
+    "creatorId": "bytedance"
+  },
   "doubao-seed-evolving": {
     "id": "doubao-seed-evolving",
     "name": "Doubao Seed Evolving",
@@ -1771,6 +1880,29 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "bytedance"
+  },
+  "XingChen-AGI/Xing4.1-Flash": {
+    "id": "XingChen-AGI/Xing4.1-Flash",
+    "name": "Xing4.1 Flash",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "reason",
+      "fn-out",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "creatorId": "china-telecom"
   },
   "@cf/cloudflare/clef-2": {
     "id": "@cf/cloudflare/clef-2",
@@ -4823,6 +4955,30 @@ var models = {
       "zh"
     ],
     "creatorId": "kanzhun"
+  },
+  "accounts/fireworks/routers/kimi-k3p1-pro-flex": {
+    "id": "accounts/fireworks/routers/kimi-k3p1-pro-flex",
+    "extends": "kimi-k3.1-pro",
+    "overrides": {
+      "name": "Kimi K3.1 Pro Flex on Fireworks"
+    },
+    "creatorId": "kimi"
+  },
+  "accounts/fireworks/routers/kimi-k3p2-flash-flex": {
+    "id": "accounts/fireworks/routers/kimi-k3p2-flash-flex",
+    "extends": "k3.2-flash",
+    "overrides": {
+      "name": "Kimi K3.2 Flash Flex on Fireworks"
+    },
+    "creatorId": "kimi"
+  },
+  "accounts/fireworks/routers/kimi-k3p2-flash-spot": {
+    "id": "accounts/fireworks/routers/kimi-k3p2-flash-spot",
+    "extends": "k3.2-flash",
+    "overrides": {
+      "name": "Kimi K3.2 Flash Spot on Fireworks"
+    },
+    "creatorId": "kimi"
   },
   "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {
     "id": "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast",
@@ -8513,6 +8669,74 @@ var models = {
     },
     "creatorId": "pulse"
   },
+  "qwen-audio-4-live": {
+    "id": "qwen-audio-4-live",
+    "name": "Qwen Audio 4 Live",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "audio-in",
+      "audio-out",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-30",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-4-tts": {
+    "id": "qwen-audio-4-tts",
+    "name": "Qwen Audio 4 TTS",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "audio-out"
+    ],
+    "context": {
+      "type": "audio-out",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-30",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-4-asr": {
+    "id": "qwen-audio-4-asr",
+    "name": "Qwen Audio 4 ASR",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-30",
+    "creatorId": "qwen"
+  },
+  "qwen-audio-4-asr-streaming": {
+    "id": "qwen-audio-4-asr-streaming",
+    "name": "Qwen Audio 4 ASR Streaming",
+    "license": "proprietary",
+    "capabilities": [
+      "audio-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "audio-in",
+      "total": null,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-30",
+    "creatorId": "qwen"
+  },
   "qwen-image-3.5": {
     "id": "qwen-image-3.5",
     "name": "Qwen-Image 3.5",
@@ -8611,6 +8835,7 @@ var models = {
     "capabilities": [
       "txt-in",
       "audio-in",
+      "video-in",
       "audio-out"
     ],
     "context": {
@@ -10025,6 +10250,29 @@ var models = {
     },
     "creatorId": "shanghai-innovation-institute"
   },
+  "viduq4-preview": {
+    "id": "viduq4-preview",
+    "name": "Vidu Q4 Preview",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-out",
+      "audio-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "540p",
+        "720p",
+        "1080p",
+        "2K",
+        "4K"
+      ]
+    },
+    "creatorId": "shengshu"
+  },
   "SimeronAI/Marlin-4B": {
     "id": "SimeronAI/Marlin-4B",
     "name": "Marlin-4B",
@@ -10447,6 +10695,25 @@ var models = {
     },
     "releasedAt": "2026-12-21",
     "creatorId": "tbc"
+  },
+  "tencent/Joi-C1-Avatar": {
+    "id": "tencent/Joi-C1-Avatar",
+    "name": "Joi C1-Avatar Turbo",
+    "license": "minimax-h3-community",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "audio-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": [
+        "540p",
+        "720p"
+      ]
+    },
+    "creatorId": "tencent"
   },
   "tencent/Hy4.1-flash:tee": {
     "id": "tencent/Hy4.1-flash:tee",
@@ -12358,6 +12625,8 @@ var providers = {
         "creator": "antgroup",
         "include": "all",
         "exclude": [
+          "inclusionAI/LLaDA3.0-Air-Preview",
+          "inclusionAI/GroovaMusic",
           "inclusionAI/LLaDA3.0-Live",
           "inclusionAI/Duo-1.2-causal-base",
           "inclusionAI/Duo-1.2-distill",
@@ -13127,8 +13396,17 @@ var providers = {
       {
         "creator": "kimi",
         "include": [
-          "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast"
-        ]
+          "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast",
+          "accounts/fireworks/routers/kimi-k3p1-pro-flex",
+          "accounts/fireworks/routers/kimi-k3p2-flash-flex",
+          "accounts/fireworks/routers/kimi-k3p2-flash-spot",
+          "kimi-k3.1-pro",
+          "k3.2-flash"
+        ],
+        "idOverrides": {
+          "kimi-k3.1-pro": "accounts/fireworks/models/kimi-k3p1-pro",
+          "k3.2-flash": "accounts/fireworks/models/kimi-k3p2-flash"
+        }
       },
       {
         "creator": "deepseek",
@@ -14791,7 +15069,11 @@ var providers = {
         "include": [
           "qwen4-35b-a3b",
           "qwen3.7-text-embedding",
-          "qwen-image-3.5"
+          "qwen-image-3.5",
+          "qwen-audio-4-live",
+          "qwen-audio-4-tts",
+          "qwen-audio-4-asr",
+          "qwen-audio-4-asr-streaming"
         ]
       }
     ]
@@ -14807,6 +15089,10 @@ var providers = {
         "creator": "qwen",
         "include": "all",
         "exclude": [
+          "qwen-audio-4-live",
+          "qwen-audio-4-tts",
+          "qwen-audio-4-asr",
+          "qwen-audio-4-asr-streaming",
           "qwen3.7-text-embedding",
           "qwen-audio-3.1-understanding",
           "qwen-image-3.0-pro",
@@ -14838,6 +15124,10 @@ var providers = {
       {
         "creator": "qwen",
         "include": [
+          "qwen-audio-4-live",
+          "qwen-audio-4-tts",
+          "qwen-audio-4-asr",
+          "qwen-audio-4-asr-streaming",
           "qwen-audio-3.1-tts-plus",
           "qwen-audio-3.1-tts-flash",
           "qwen-audio-3.1-tts-next",
@@ -14893,6 +15183,61 @@ var providers = {
         "idOverrides": {
           "MiniMax-M4": "minimax:m4@0",
           "MiniMax-M4-Highspeed": "minimax:m4@highspeed"
+        }
+      },
+      {
+        "creator": "aws",
+        "include": [
+          "amazon.ergo-1.0"
+        ],
+        "idOverrides": {
+          "amazon.ergo-1.0": "amazon:ergo@0"
+        }
+      },
+      {
+        "creator": "fish-audio",
+        "include": [
+          "drama-3"
+        ],
+        "idOverrides": {
+          "drama-3": "fishaudio:drama@3"
+        }
+      },
+      {
+        "creator": "google",
+        "include": [
+          "gemini-3.8-flash-lite-tts",
+          "gemini-transcribe-1",
+          "lyria-4"
+        ],
+        "idOverrides": {
+          "gemini-3.8-flash-lite-tts": "google:gemini@3.8-flash-lite-tts",
+          "gemini-transcribe-1": "google:gemini-transcribe@1",
+          "lyria-4": "google:lyria@4"
+        }
+      },
+      {
+        "creator": "qwen",
+        "include": [
+          "qwen-image-3.5",
+          "qwen-audio-3.1-asr-flash-filetrans",
+          "qwen-audio-3.1-tts-flash",
+          "qwen-audio-3.1-tts-next"
+        ],
+        "idOverrides": {
+          "qwen-image-3.5": "alibaba:qwen-image@3.5",
+          "qwen-audio-3.1-asr-flash-filetrans": "alibaba:qwen-audio@3.1-asr-flash-filetrans",
+          "qwen-audio-3.1-tts-flash": "alibaba:qwen-audio@3.1-tts-flash",
+          "qwen-audio-3.1-tts-next": "alibaba:qwen-audio@3.1-tts-next"
+        }
+      },
+      {
+        "creator": "shengshu",
+        "include": [
+          "viduq4-preview"
+        ],
+        "idOverrides": {
+          "viduq4-preview": "vidu:q4@preview"
         }
       }
     ]
@@ -15092,6 +15437,7 @@ var providers = {
         "creator": "tencent",
         "include": "all",
         "exclude": [
+          "tencent/Joi-C1-Avatar",
           "tencent/WeMM-Embedding-Omni-0.9B",
           "tencent/WeMM-Embedding-Omni-3B",
           "tencent/WeMM-Embedding-Omni-5B",
@@ -15571,6 +15917,20 @@ var providers = {
       }
     ]
   },
+  "vidu": {
+    "id": "vidu",
+    "name": "Vidu",
+    "apiUrl": "https://api.vidu.com/ent/v2",
+    "apiDocsUrl": "https://platform.vidu.com/docs/api-reference/video-models/vidu-q4-preview/text-to-video",
+    "models": [
+      {
+        "creator": "shengshu",
+        "include": [
+          "viduq4-preview"
+        ]
+      }
+    ]
+  },
   "vllm-sr": {
     "id": "vllm-sr",
     "name": "Semantic Router Labs System One",
@@ -15739,6 +16099,24 @@ var providers = {
   }
 };
 var organizations = {
+  "china-telecom": {
+    "name": "China Telecom TeleAI",
+    "websiteUrl": "https://www.teleai.com.cn/product/AboutTeleAI_en",
+    "country": "CHN",
+    "founded": 2024
+  },
+  "agnes-ai": {
+    "name": "Agnes AI",
+    "websiteUrl": "https://agnes-ai.com/",
+    "country": "SGP",
+    "founded": 2024
+  },
+  "shengshu": {
+    "name": "ShengShu Technology",
+    "websiteUrl": "https://www.vidu.com/",
+    "country": "CHN",
+    "founded": 2023
+  },
   "simeron": {
     "name": "Simeron Technologies",
     "websiteUrl": "https://simeron.ai",
