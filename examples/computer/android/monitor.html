@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Android · AIWrapper</title>
+<style>
+  * {box-sizing:border-box}
+  [hidden] {display:none!important}
+  body {margin:0;background:#f5f7f7;color:#172e36;font:14px/1.45 system-ui}
+  header {background:white;border-bottom:1px solid #dce3e5}
+  header>div,main {max-width:1110px;margin:auto;padding:0 32px}
+  header>div,.row,nav,form {display:flex;align-items:center;gap:10px}
+  header>div {height:64px;font-size:16px;font-weight:650;letter-spacing:-.4px}
+  header svg {padding:7px;background:#087861;color:white;border-radius:10px}
+  header span {font-weight:450;color:#657580}
+  small {color:#61717a;font-size:13px;font-weight:450;letter-spacing:0}
+  header small {margin-left:auto}
+  main {display:grid;grid-template-columns:1fr 1fr;gap:40px;padding-block:24px}
+  #stage {min-height:500px;height:calc(100vh - 112px);display:flex;flex-direction:column;
+    justify-content:center;align-items:center;gap:16px;border-radius:22px;
+    background:radial-gradient(#cddbd9 .85px,transparent .85px) 0 0 / 18px 18px,#e7eeed}
+  #phone {position:relative;display:flex;border-radius:23px;overflow:hidden;background:#162228;
+    box-shadow:0 0 0 7px #162228,0 14px 28px #1234;margin:7px}
+  img {max-height:max(390px,calc(100vh - 228px));max-width:calc(min(50vw,555px) - 102px);
+    user-select:none;touch-action:none;cursor:crosshair}
+  #mark {position:absolute;width:32px;height:32px;border-radius:50%;border:3px solid #fff;
+    background:#e6532dbb;box-shadow:0 0 0 2px #b33b1b;transform:translate(-50%,-50%);pointer-events:none}
+  nav {gap:6px}
+  button,textarea,input {border:1px solid #cfdbdf;background:#fff;border-radius:10px;
+    color:inherit;padding:10px 14px;font:inherit}
+  button {font-weight:600;cursor:pointer;white-space:nowrap}
+  button:hover:not(:disabled) {filter:brightness(.95)}
+  button:disabled {opacity:.48;cursor:default}
+  .primary {background:#067762;color:#fff;border-color:#067762}
+  #stop:not(:disabled) {color:#ac361a;background:#fff6f3;border-color:#f6bfad}
+  article {min-width:0;display:flex;flex-direction:column;gap:16px}
+  h1,h2,p {margin:0}
+  h1 {font-size:25px;letter-spacing:-.8px}
+  h2,label {font-size:15px;font-weight:650}
+  #status {margin-left:auto;padding:5px 12px;background:#dff2e9;color:#00634f;border-radius:30px;font-weight:600;
+    text-transform:capitalize}
+  section {border:1px solid #dde5e6;background:white;border-radius:16px;padding:18px}
+  textarea {display:block;resize:vertical;width:100%;min-height:70px;margin:10px 0 14px;font-size:16px}
+  :focus-visible {outline:3px solid #75cdb9;outline-offset:2px}
+  #mode {margin-left:auto;white-space:nowrap}
+  .row:has(#read) {flex-wrap:wrap}
+  #review {background:#fff7e6;border:1px solid #ead6ac;padding:12px;border-radius:10px;
+    overflow-wrap:anywhere;margin-top:12px;white-space:pre-wrap}
+  #approve {margin-left:auto}
+  form {margin:10px 0}
+  input {min-width:0;flex:1}
+  .log {flex:1;min-height:142px;display:flex;flex-direction:column}
+  ol {overflow:auto;height:0;flex:1;list-style:none;margin:10px 0 0;padding:0}
+  li {display:flex;gap:12px;border-top:1px solid #edf1f2;padding:9px 0;overflow-wrap:anywhere}
+  time {color:#71828b;font-size:12px;font-variant-numeric:tabular-nums;padding-top:2px}
+  @media (max-width:840px) {
+    main {grid-template-columns:1fr;gap:20px;padding:16px}
+    #stage {height:auto;padding:18px 0;min-height:260px}
+    img {max-width:80vw;max-height:52vh}
+    #mode {white-space:normal}
+    .log {min-height:220px}
+  }
+</style>
+<header><div>
+  <svg width="34" height="34" viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" fill="none" stroke-width="2">
+    <path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+  </svg> AIWrapper <span>Android</span><small>Local vision · Qwen3-VL</small>
+</div></header>
+<main>
+  <div id="stage">
+    <span id="empty">Waiting for screen…</span>
+    <div id="phone" hidden>
+      <img id="screen" draggable="false" alt="Device screen">
+      <div id="mark" hidden></div>
+    </div>
+    <nav aria-label="Android navigation">
+      <button data-key="back">‹ &nbsp; Back</button><button data-key="home">○ &nbsp; Home</button>
+      <button data-key="recents">□ &nbsp; Recents</button>
+    </nav>
+  </div>
+  <article>
+    <div>
+      <div class="row"><h1 id="device">Android</h1><span role="status" id="status"></span></div>
+      <small id="serial"></small>
+    </div>
+    <section>
+      <label for="goal">What should the agent do?</label>
+      <textarea id="goal" rows="3" maxlength="1000" placeholder="Open Settings and find the Android version."></textarea>
+      <div class="row">
+        <button id="start" class="primary">Run agent</button><button id="read" title="Ask about this screen without sending input">Read screen</button><button id="stop" disabled>Stop · Esc</button>
+        <small id="mode"></small>
+      </div>
+      <div id="review" class="row" hidden><span id="proposal"></span><button id="approve">Approve</button></div>
+    </section>
+    <section>
+      <h2>Manual control</h2>
+      <small>Tap, hold or drag on the screen while the agent is idle.</small>
+      <form><input id="text" autocomplete="off" maxlength="240" aria-label="Text for focused field" placeholder="Text for the focused field">
+        <button>Type</button><button type="button" data-key="enter">Enter</button></form>
+      <small>Use a dedicated test device. Don’t enter passwords.</small>
+    </section>
+    <section class="log">
+      <div class="row"><h2>Activity</h2><small id="step"></small></div>
+      <ol aria-live="polite"></ol>
+    </section>
+  </article>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const image = el('screen');
+  let busy = false, steps, origin, revision;
+  function controls() {
+    document.querySelectorAll('nav button,form button,form input,#goal,#start,#read').forEach(c => c.disabled = busy || el('phone').hidden);
+    el('stop').disabled = !busy;
+    if (!el('goal').value.trim()) el('start').disabled = el('read').disabled = true;
+  }
+  window.render = event => {
+    if (event.name) {
+      el('device').textContent = event.name;
+      el('serial').textContent = event.serial;
+      el('goal').value = event.goal;
+      steps = event.steps;
+      el('mode').textContent = event.auto ? 'Automatic' : 'Review each action';
+    }
+    if ('busy' in event) busy = event.busy;
+    if (event.status) el('status').textContent = event.status;
+    if (event.step) el('step').textContent = event.step + ' of ' + steps;
+    if ('png' in event) {
+      el('phone').hidden = !event.png;
+      el('empty').hidden = !!event.png;
+      if (event.png) {
+        image.src = 'data:image/png;base64,' + event.png;
+        revision = event.revision;
+      }
+    }
+    el('review').hidden = !event.proposal;
+    if (event.proposal) {
+      const d = event.decision;
+      el('proposal').textContent = d.action === 'type' ? 'Type “' + d.text + '”' : event.proposal;
+      el('approve').disabled = false;
+    }
+    const point = event.decision?.point_2d;
+    el('mark').hidden = !point;
+    if (point) {
+      el('mark').style.left = point[0] / 10 + '%';
+      el('mark').style.top = point[1] / 10 + '%';
+    }
+    if (event.note) {
+      const item = document.createElement('li'), time = document.createElement('time');
+      time.textContent = new Date().toTimeString().slice(0,8);
+      item.append(time, document.createTextNode(event.note));
+      const log = document.querySelector('ol');
+      log.prepend(item);
+      if (log.children.length > 80) log.lastChild.remove();
+    }
+    controls();
+  };
+  el('goal').oninput = controls;
+  el('start').onclick = () => window.command({kind:'start',goal:el('goal').value});
+  el('read').onclick = () => window.command({kind:'read',goal:el('goal').value});
+  el('stop').onclick = () => window.command({kind:'stop'});
+  el('approve').onclick = () => { el('approve').disabled = true; window.command({kind:'approve'}); };
+  window.onkeydown = e => { if (e.key === 'Escape') el('stop').click(); };
+  const manual = decision => window.command({kind:'manual',decision,revision});
+  document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => manual({action:b.dataset.key}));
+  document.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    if (el('text').value) manual({action:'type',text:el('text').value});
+    el('text').value = '';
+  };
+  function coords(e) {
+    const rect = image.getBoundingClientRect();
+    return [Math.floor((e.clientX - rect.x) / rect.width * 1000), Math.floor((e.clientY - rect.y) / rect.height * 1000)];
+  }
+  image.onpointerdown = e => {
+    if (busy || e.button || !e.isPrimary) return;
+    image.setPointerCapture(e.pointerId);
+    origin = {point:coords(e),time:e.timeStamp,revision};
+  };
+  image.onpointercancel = () => origin = null;
+  image.onpointerup = e => {
+    const start = origin;
+    origin = null;
+    const end = coords(e);
+    if (busy || !start || start.revision !== revision || end.some(c => c < 0 || c > 999)) return;
+    const [x,y] = start.point;
+    const drag = Math.hypot(end[0]-x,end[1]-y) > 16;
+    manual({action:drag?'swipe':e.timeStamp-start.time>500?'hold':'tap',point_2d:start.point,end_2d:end});
+  };
+  controls();
+</script>
+</html>

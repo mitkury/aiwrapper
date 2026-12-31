@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Device workspace · AIWrapper</title>
+<style>
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;color:#172e36;background:#f3f6f6;font:14px/1.45 system-ui,sans-serif}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button,select{background:white;border:1px solid #d5dfe2;border-radius:7px;padding:7px 11px;cursor:pointer;font-weight:550;font-size:13px}
+  button:hover:not(:disabled){background:#edf6f4;border-color:#91bab2}
+  button:disabled{opacity:.43;cursor:default}
+  :focus-visible{outline:3px solid #62b9bc;outline-offset:2px}
+  header,section,.row,.tools,.tag{display:flex;align-items:center;gap:10px}
+  header{background:white;border-bottom:1px solid #dce4e4;padding:14px 3%;font-size:17px;letter-spacing:-.5px}
+  svg{display:block;flex-shrink:0}header span{color:#657a81;font-weight:450}
+  .tag{font-size:12px;letter-spacing:0;color:#47636a;gap:6px}
+  .tag:before,.online:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#139877}
+  .grow{flex:1}
+  main{max-width:1580px;width:94%;margin:24px auto}
+  h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.9px}h2{font-size:15px;letter-spacing:-.25px}
+  small,.muted{font-size:12px;color:#62777e}section{margin:0 0 15px}
+  .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(230px,1.2fr) minmax(264px,1.45fr);gap:16px}
+  article,aside,form{background:white;border:1px solid #d9e2e3;border-radius:14px;box-shadow:0 2px 3px #142e3605;overflow:hidden}
+  article,aside{display:flex;flex-direction:column;min-width:0}
+  .top{padding:15px 16px;height:56px;gap:9px}
+  .online{font-size:11px;font-weight:550;color:#44635f;display:flex;gap:6px;align-items:center}
+  .offline{color:#ad482a}.offline:before{background:#ad482a}
+  article.active{outline:2px solid #088168;outline-offset:1px}
+  article.active .top{background:#ecfaf6}
+  .stage{background:#e6ecee;flex:1;display:grid;place-items:center;position:relative;min-height:310px}
+  .view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .view img{object-fit:contain;max-height:100%;max-width:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-drag:none}
+  #android img{border-radius:12px;box-shadow:0 0 0 3px #162631,0 4px 10px #16334822}
+  #android .view{inset:12px}
+  #linux .stage{background:#213a4d}
+  #linux img{width:100%;height:auto}
+  .tools{gap:5px;flex-wrap:wrap;padding:10px;min-height:54px}
+  .tools button{padding:6px 8px;font-size:12px}
+  #android .tools{justify-content:center}
+  #marker{position:fixed;width:26px;height:26px;border:3px solid #e66021;background:#ffcb9455;box-shadow:0 0 0 2px white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+  aside .top{border-bottom:1px solid #e2e9eb}
+  #activity{flex:1;min-height:0;height:0;overflow-y:auto;overflow-wrap:anywhere;scrollbar-width:thin;padding:0 16px 16px}
+  #activity p{margin-top:12px;font-size:13px}
+  #activity .request{color:#172e36;font-weight:600;border-top:1px solid #e6ecee;padding-top:12px}
+  #activity .request:first-child{border:none;padding:0}
+  .step{display:flex;align-items:center;gap:9px;font-size:12px;color:#56727a;margin-top:9px}
+  .step b{border-radius:50%;font-size:11px;line-height:21px;width:21px;flex-shrink:0;text-align:center;background:#edf1f2}
+  .step.active{color:#006c56;font-weight:650}.step.active b{background:#007961;color:white}
+  .result{white-space:pre-wrap;background:#e7f6f1;color:#085c4d;padding:10px;border-radius:8px}.warn{color:#863b20;background:#fff0e8;padding:10px;border-radius:8px}
+  #intro{margin-top:22px}#intro h2{margin-bottom:5px}#intro p{color:#647980;line-height:1.55}
+  .suggest{font-weight:475;display:block;width:100%;margin-top:9px;text-align:left;padding:11px;line-height:1.4}
+  #status,#mode{border-radius:6px;background:#e8f5f1;color:#006650;font-weight:600;padding:5px 9px;font-size:12px}
+  form{margin-top:16px;padding:15px 17px}form .row{margin-top:11px}
+  textarea{outline:none;width:100%;resize:vertical;display:block;border:0;min-height:48px;font-size:16px;line-height:1.45;padding:3px}
+  textarea:focus-visible{outline:none}form:focus-within{border-color:#70a99f;box-shadow:0 0 0 2px #1198791c}
+  .primary,.primary:hover:not(:disabled){background:#007862;color:white;border-color:#007862;padding:9px 18px}
+  .primary:hover:not(:disabled){background:#006451}
+  #stop{color:#9e3924;border-color:#e2bfb5}
+  #proposal{color:#924b1d;overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px;max-height:85px;overflow:auto}
+  dialog{border:1px solid #c6d6d9;border-radius:12px;padding:20px}dialog::backdrop{background:#16263166}
+  input{width:min(400px,75vw);border:1px solid #92aaad;padding:9px;border-radius:6px;margin:15px 0}
+  @media(min-width:1081px){.grid{grid-template-rows:clamp(430px,calc(100vh - 290px),690px)}}
+  @media(max-height:800px){header{padding:9px 3%}main{margin:12px auto}form{margin-top:12px;padding:10px 15px}form .row{margin-top:5px}section{margin-bottom:10px}.grid{grid-template-rows:clamp(420px,calc(100vh - 255px),650px)}}
+  @media(max-width:1080px){#linux .stage{aspect-ratio:1024/704}.grid{grid-template-columns:2.7fr 1fr;grid-template-rows:auto auto}aside{grid-column:1/-1;min-height:175px}#intro{margin-top:8px}.suggest{width:auto;display:inline-block}.grid{gap:10px}main{margin:12px auto}}
+  @media(max-width:680px){.grid{display:flex;flex-direction:column}.stage{min-height:310px}#android .stage{height:400px;flex:auto}header span,small{display:none}h1{font-size:20px}}
+</style>
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="#007862"/><path d="M6 11l10-5 10 5-10 5zM6 16l10 5 10-5M6 21l10 5 10-5" stroke="white" stroke-width="1.7" stroke-linejoin="round"/></svg>
+  <b>AIWrapper</b><span>Computer use</span><div class="grow"></div><div class="tag">Local · Qwen3-VL 2B</div>
+</header>
+<main>
+  <section><h1>Device workspace</h1><div class="grow"></div><span id="mode">Review each action</span></section>
+  <div class="grid">
+    <article id="linux">
+      <div class="row top"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg><h2>Linux</h2><small>Debian 13</small><div class="grow"></div><span class="online">Starting</span></div>
+      <div class="stage"><div class="view"><img alt="Linux desktop" hidden></div></div>
+      <div class="tools"></div>
+    </article>
+    <article id="android">
+      <div class="row top"><svg width="18" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg><h2>Android</h2><div class="grow"></div><span class="online">Starting</span></div>
+      <div class="stage"><div class="view"><img alt="Android phone" hidden></div></div>
+      <div class="tools"></div>
+    </article>
+    <aside>
+      <div class="row top"><h2>Activity</h2><div class="grow"></div><span id="status" role="status">Ready</span></div>
+      <div id="activity" aria-live="polite">
+        <div id="intro"><h2>One task, two devices</h2><p>Name one device to stay on it, or both to copy a value. Use Read screens to ask without sending input.</p>
+          <button class="suggest">Read the bill amount on Linux.</button>
+          <button class="suggest">Open the calculator on Linux.</button>
+          <button class="suggest">Copy the visible app name from Android to Linux.</button>
+          <p>Click either screen to take control. Focus the destination field before transferring text.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <form>
+    <textarea id="goal" rows="2" maxlength="1000" placeholder="What should the assistant do?" aria-label="Task"></textarea>
+    <div id="proposal" hidden></div>
+    <div class="row">
+      <small id="help">Enter to run · Shift + Enter for a new line</small><div class="grow"></div>
+      <button type="button" id="stop" hidden>Stop · Esc</button>
+      <button type="button" class="primary" id="approve" hidden>Approve action</button>
+      <button type="button" id="read" title="Ask about the named screen or both screens without sending input">Read screens</button>
+      <button class="primary" id="run">Run task ↗</button>
+    </div>
+  </form>
+</main>
+<div id="marker" hidden></div>
+<dialog><h2></h2><input aria-label="Text to type" maxlength="240" autocomplete="off"><div class="row"><div class="grow"></div><button id="cancel">Cancel</button><button class="primary" id="type">Type text</button></div></dialog>
+<script>
+  const $ = selector => document.querySelector(selector);
+  const goal = $('#goal'), log = $('#activity'), dialog = $('dialog'), marker = $('#marker');
+  const names = {linux:'Linux',android:'Android'};
+  let busy = false, typing, steps = [], point;
+  const append = (text,css='') => {
+    const p = document.createElement('p');
+    p.className=css;
+    p.textContent=text;
+    $('#intro')?.remove();
+    log.append(p);
+    while(log.children.length>90) log.firstElementChild.remove();
+    log.scrollTop=log.scrollHeight;
+    return p;
+  };
+  const rect = img => {
+    const box = img.getBoundingClientRect();
+    const scale = Math.min(box.width/img.naturalWidth,box.height/img.naturalHeight);
+    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+    return {left:box.x+(box.width-w)/2,top:box.y+(box.height-h)/2,w,h};
+  };
+  function mark() {
+    marker.hidden=!point;
+    if(!point) return;
+    const {left,top,w,h}=rect(point.img);
+    marker.style.left=left+point.xy[0]*w/1000+'px';
+    marker.style.top=top+point.xy[1]*h/1000+'px';
+  }
+  addEventListener('resize',mark);
+  addEventListener('scroll',mark);
+  window.render = e => {
+    if(e.auto) $('#mode').textContent='Automatic control';
+    if(e.goal!==undefined) goal.value=e.goal;
+    if(e.busy!==undefined){
+      busy=e.busy;
+      $('#run').hidden=$('#read').hidden=busy;
+      $('#stop').hidden=!busy;
+      goal.disabled=busy;
+      for(const b of document.querySelectorAll('.tools button, .suggest')) b.disabled=busy || !!b.closest('article')?.querySelector('img[hidden]');
+      if(!busy) {
+        for (const el of document.querySelectorAll('.active')) el.classList.remove('active');
+        steps=[];
+      }
+    }
+    if(e.apps) append(Object.entries(e.apps).map(([k,v])=>names[k]+' · '+v).join('  /  '),'muted');
+    if(e.request) append(e.request,'request');
+    if(e.status) $('#status').textContent=e.status;
+    if(e.steps) steps=e.steps.map((s,i)=>{
+      const el=append(names[s.device]+' · '+s.operation+' · '+s.task,'step');
+      const badge=document.createElement('b');
+      badge.textContent=i+1;
+      el.prepend(badge);
+      return el;
+    });
+    if(e.target){
+      const card=$('#'+e.target), img=card.querySelector('img'), state=card.querySelector('.online');
+      if(e.png || e.offline){
+        if(e.png) { img.src='data:image/png;base64,'+e.png; img.dataset.rev=e.revision; }
+        img.hidden=!!e.offline;
+        for(const button of card.querySelectorAll('.tools button')) button.disabled=busy || img.hidden;
+        if(e.offline && !state.classList.contains('offline')) append(names[e.target]+' · '+e.offline,'warn');
+        state.textContent=e.offline?'Offline':'Connected';
+        state.title=e.offline||'';
+        state.classList.toggle('offline',!!e.offline);
+      }
+      if(e.index!==undefined){
+        for(const el of document.querySelectorAll('article')) el.classList.toggle('active',el===card);
+        steps.forEach((el,i)=>el.classList.toggle('active',i===e.index));
+      }
+      if(e.note && e.status!=='Checking') append(names[e.target]+' · '+e.note,'muted');
+      if(e.proposal){
+        const path=e.from ? e.from+' → '+names[e.target]+' ('+e.app+')' : names[e.target];
+        $('#approve').dataset.id=e.approvalId;
+        $('#proposal').textContent=path+' · '+(e.decision.action==='type'?'Type “'+e.decision.text+'”':e.proposal);
+        $('#proposal').hidden=$('#approve').hidden=false;
+        $('#help').textContent='Check the destination and input before approving.';
+        $('#approve').scrollIntoView({block:'nearest'});
+        if(e.decision.point_2d){ point={img,xy:e.decision.point_2d}; mark(); }
+      }
+    }
+    if(e.clear || e.busy===false){
+      $('#proposal').hidden=$('#approve').hidden=true;
+      $('#help').textContent='Enter to run · Shift + Enter for a new line';
+      point=null; mark();
+    }
+    if(e.result) append(e.result,e.status==='Finished'?'result':'warn');
+  };
+  const manual=(target,decision,revision)=>window.command({kind:'manual',target,decision,revision});
+  const controls={
+    linux:{browser:'Firefox',editor:'Editor',calculator:'Calculator',address:'URL',select_all:'Select all',type:'Type',enter:'Enter',escape:'Esc',recents:'Switch'},
+    android:{back:'Back',home:'Home',recents:'Apps',type:'Type'}
+  };
+  for(const [target,actions] of Object.entries(controls)){
+    const img=$('#'+target+' img');
+    img.onload=mark;
+    const revision=()=>Number(img.dataset.rev);
+    for(const [action,name] of Object.entries(actions)){
+      const button=document.createElement('button');
+      button.textContent=name;
+      button.onclick=()=>{
+        if(action!=='type') return manual(target,{action},revision());
+        typing={target,revision:revision()};
+        window.command({kind:'freeze',target,revision:revision()});
+        $('dialog h2').textContent='Type on '+names[target];
+        $('input').value='';
+        dialog.showModal();
+      };
+      $('#'+target+' .tools').append(button);
+    }
+    const xy=e=>{
+      const {left,top,w,h}=rect(img);
+      return [(e.clientX-left)/w,(e.clientY-top)/h].map(v=>Math.floor(v*1000));
+    };
+    let start;
+    img.onpointerdown=e=>{
+      if(busy || e.button!==0) return;
+      img.setPointerCapture(e.pointerId);
+      start={pos:xy(e),time:performance.now(),rev:revision()};
+    };
+    img.onpointercancel=()=>start=null;
+    img.onpointerup=e=>{
+      if(busy||!start)return;
+      const {pos,time,rev}=start;
+      start=null;
+      const end=xy(e);
+      if([...pos,...end].some(n=>n<0||n>999))return;
+      const drag=Math.hypot(end[0]-pos[0],end[1]-pos[1])>22;
+      manual(target,{action:drag?'swipe':performance.now()-time>550?'hold':'tap',point_2d:pos,end_2d:end},rev);
+    };
+  }
+  $('#type').onclick=()=>{
+    dialog.close();
+    manual(typing.target,{action:'type',text:$('input').value},typing.revision);
+  };
+  $('input').onkeydown=e=>{if(e.key==='Enter')$('#type').click()};
+  $('#cancel').onclick=()=>dialog.close();
+  for(const b of document.querySelectorAll('.suggest')) b.onclick=()=>{goal.value=b.textContent;goal.focus()};
+  $('#stop').onclick=()=>window.command({kind:'stop'});
+  $('#approve').onclick=()=>window.command({kind:'approve',id:Number($('#approve').dataset.id)});
+  $('#read').onclick=()=>{
+    if(!busy && goal.value.trim()) window.command({kind:'read',goal:goal.value.trim()});
+    else goal.focus();
+  };
+  $('form').onsubmit=e=>{
+    e.preventDefault();
+    if(!busy && goal.value.trim()) window.command({kind:'run',goal:goal.value.trim()});
+  };
+  goal.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}};
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&busy)$('#stop').click()});
+</script>
+</html>

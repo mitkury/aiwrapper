@@ -1,0 +1,17 @@
+base: template:_images/debian-13
+vmType: vz
+cpus: 2
+memory: 2GiB
+disk: 8GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+portForwards:
+  - guestIP: 0.0.0.0
+    guestIPMustBeZero: false
+    proto: any
+    ignore: true

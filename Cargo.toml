@@ -4,13 +4,21 @@ version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-description = "A Universal AI Wrapper for Rust"
+description = "Build text and voice agents with streaming responses, tools and live sessions"
 repository = "https://github.com/mitkury/aiwrapper"
 documentation = "https://docs.rs/aiwrapper"
 readme = "README.md"
 keywords = ["llm", "ai", "agents", "openai", "anthropic"]
 categories = ["api-bindings", "asynchronous", "multimedia::audio"]
-include = ["/src/**", "/examples/**", "/tests/**", "/README.md", "/LICENSE"]
+include = [
+    "/src/**/*.rs",
+    "/examples/*.rs",
+    "/examples/support/*.rs",
+    "/examples/voice-instructions.json",
+    "/tests/**/*.rs",
+    "/README.md",
+    "/LICENSE",
+]
 
 [workspace]
 members = ["aimodels/rust"]

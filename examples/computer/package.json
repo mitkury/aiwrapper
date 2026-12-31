@@ -1,0 +1,13 @@
+{
+  "name": "aiwrapper-computer-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs",
+    "test": "node --test demo.test.mjs live/live.test.mjs android/android.test.mjs workspace/workspace.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}

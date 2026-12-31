@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>AIWrapper · Computer use</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#edf0ee; color:#1a3333; font:16px system-ui }
+  main { width:1024px; margin:36px auto }
+  header, footer, .row { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  header { margin-bottom:18px }
+  header b { font-size:20px; letter-spacing:-.7px }
+  small, label, #state { font-size:14px; font-weight:550; color:#516666 }
+  article { display:grid; grid-template-columns:620px 1fr; gap:18px }
+  section, aside { background:white; border:1px solid #d2dcd9; border-radius:20px; padding:28px }
+  h1, h2 { margin:0 0 18px; font-size:23px; letter-spacing:-.7px }
+  h2 { font-size:19px }
+  button, input, select { padding:12px; font:inherit; color:inherit; background:white; border-radius:10px; border:1px solid #bfcdca }
+  button { cursor:pointer; font-weight:550 }
+  button:hover { border-color:#067862 }
+  button:disabled { opacity:.5; cursor:default }
+  :focus-visible { outline:3px solid #e77b46; outline-offset:2px }
+  button[aria-pressed=true] { background:#dff5ea; border-color:#03715e; color:#005442 }
+  .primary { background:#056655; color:white; border-color:#056655 }
+  .row > button { flex:1 }
+  .row { margin:14px 0 }
+  .field { position:relative; display:block }
+  input[type=text] { width:100%; font-size:17px }
+  .field input { padding-left:52px }
+  [data-ref] { position:relative; padding-left:47px; min-height:50px }
+  .field span, button[data-ref]::before { position:absolute; left:10px; top:50%; transform:translateY(-50%); background:#1c3141; color:white; border-radius:7px; font: bold 17px/27px system-ui; width:27px; text-align:center; pointer-events:none }
+  button[data-ref]::before { content:attr(data-ref) }
+  #review { margin:20px 0; font-size:18px }
+  #card { position:relative; isolation:isolate; overflow:hidden; height:234px; border-radius:10px; margin-bottom:20px; padding:22px; background:linear-gradient(#accfda,#ffe6c8); color:#133648 }
+  #card[data-scene="Dunes"] { background:linear-gradient(#ffb579,#feecc4); color:#633425 }
+  #card[data-scene="Alpine"] { background:linear-gradient(#cfc9f1,#eceddc); color:#343b56 }
+  #card::before, #card::after { content:""; position:absolute; z-index:-1; inset:0 }
+  #card::before { background:radial-gradient(circle at 69% 54%,#fff5cd 0 42px,transparent 43px) }
+  #card::after { top:45%; background:linear-gradient(175deg,#3f8590 47%,#286878 48% 60%,#174252 61%); clip-path:polygon(0 26%,24% 41%,45% 32%,100% 40%,100% 100%,0 100%) }
+  #card[data-scene="Dunes"]::after { background:linear-gradient(166deg,#d97e42 49%,#a04730 50% 70%,#783b31 71%); clip-path:polygon(0 30%,26% 6%,73% 45%,100% 20%,100% 100%,0 100%) }
+  #card[data-scene="Alpine"]::after { background:linear-gradient(173deg,#faf9f7 25%,#647891 26% 54%,#294657 55%); clip-path:polygon(0 63%,26% 0,47% 49%,65% 18%,100% 62%,100% 100%,0 100%) }
+  #headline { font:italic 37px Georgia; display:block; max-width:410px; overflow-wrap:anywhere }
+  #stamp { position:absolute; right:20px; top:22px; border:3px dotted white; padding:8px; transform:rotate(8deg); font:bold 14px/1.1 system-ui; text-align:center }
+  #stamp b { font-size:28px }
+  [hidden] { display:none!important }
+  #saved { margin:0; color:#006552; font-weight:600 }
+  .line { padding-top:20px; border-top:1px solid #dce4e2; margin-top:22px }
+  #events { height:196px; overflow:auto; padding:0; margin:8px 0 0; list-style:none; font:13px/1.8 ui-monospace,monospace }
+  #state { overflow-wrap:anywhere; max-height:58px; overflow:auto }
+  #pointer { position:fixed; width:20px; height:20px; border:3px solid white; border-radius:50%; background:#e44a35; box-shadow:0 0 0 4px #e44a3533; pointer-events:none; transform:translate(-50%,-50%) }
+  footer { margin-top:16px; color:#546969; font-size:14px }
+</style>
+<main>
+  <header><b>AIWrapper &nbsp; / &nbsp; Computer use</b><small id="mode"></small></header>
+  <article>
+    <section id="surface" aria-label="Postcard editor">
+      <h1>Postcard studio</h1>
+      <div id="card" data-scene="Coast">
+        <span id="headline"></span>
+        <span id="stamp" hidden>POST<br><b>✦</b></span>
+      </div>
+      <div id="editor">
+        <label for="title">Title</label>
+        <div class="field"><input id="title" data-ref="1" aria-label="Title" type="text" maxlength="32" placeholder="Enter a title"><span>1</span></div>
+        <div class="row" id="scenes">
+          <button data-ref="2" aria-pressed="true">Coast</button>
+          <button data-ref="3" aria-pressed="false">Dunes</button>
+          <button data-ref="4" aria-pressed="false">Alpine</button>
+        </div>
+        <div class="row">
+          <button data-ref="5" id="toggle" aria-pressed="false" aria-label="Stamp">Stamp off</button>
+          <button data-ref="6" id="next" class="primary">Review</button>
+        </div>
+      </div>
+      <div id="review" hidden>
+        <div id="summary"></div>
+        <div class="row"><button data-ref="7" id="back">Edit</button><button data-ref="8" class="primary" id="save">Save draft</button></div>
+      </div>
+      <p id="saved" hidden role="status">Draft saved in this tab</p>
+    </section>
+    <aside>
+      <h2>Agent request</h2>
+      <form>
+        <label for="brief">Save a draft titled</label>
+        <input id="brief" type="text" required maxlength="32" value="Desert light">
+        <div class="row">
+          <select aria-label="Scene" id="scene"><option>Dunes</option><option>Alpine</option><option>Coast</option></select>
+          <label><input type="checkbox" id="withStamp" checked> Include stamp</label>
+        </div>
+        <div class="row"><button class="primary" id="run">Run agent</button><button id="stop" type="button" disabled>Stop · Esc</button></div>
+      </form>
+      <div class="line">
+        <h2>Action log</h2>
+        <div id="state" aria-live="polite">Ready</div>
+        <ol id="events"></ol>
+      </div>
+    </aside>
+  </article>
+  <footer><span>Only the editor on the left is visible to the agent.</span><span>Change the request to interrupt a run.</span></footer>
+</main>
+<div id="pointer" hidden></div>
+<script>
+  const $ = id => document.getElementById(id)
+  function selectScene(scene) {
+    $('card').dataset.scene = scene
+    for (const button of $('scenes').children) button.setAttribute('aria-pressed', button.textContent === scene)
+  }
+  function showStamp(on) {
+    $('stamp').hidden = !on
+    $('toggle').setAttribute('aria-pressed', on)
+    $('toggle').textContent = on ? 'Stamp on' : 'Stamp off'
+  }
+  $('title').oninput = () => $('headline').textContent = $('title').value
+  for (const button of $('scenes').children) button.onclick = () => selectScene(button.textContent)
+  $('toggle').onclick = () => showStamp($('stamp').hidden)
+  $('next').onclick = () => {
+    $('editor').hidden = true
+    $('review').hidden = false
+    $('summary').textContent = [$('title').value, $('card').dataset.scene, $('toggle').textContent].join(' · ')
+  }
+  $('back').onclick = () => {
+    $('editor').hidden = false
+    $('review').hidden = true
+  }
+  $('save').onclick = () => {
+    $('review').hidden = true
+    $('saved').hidden = false
+    $('saved').textContent = 'Draft saved in this tab · ' + $('summary').textContent
+  }
+  window.resetEditor = () => {
+    $('title').value = $('headline').textContent = ''
+    selectScene('Coast')
+    showStamp(false)
+    $('back').click()
+    $('saved').hidden = true
+    $('pointer').hidden = true
+    $('events').replaceChildren()
+  }
+  document.querySelector('form').onsubmit = e => {
+    e.preventDefault()
+    window.startRun({title:$('brief').value, scene:$('scene').value, stamp:$('withStamp').checked})
+  }
+  document.querySelector('form').oninput = () => window.stopRun()
+  $('stop').onclick = () => window.stopRun()
+  document.onkeydown = e => { if (e.key === 'Escape') window.stopRun() }
+</script>
+</html>
