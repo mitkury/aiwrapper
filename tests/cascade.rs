@@ -26,13 +26,14 @@ async fn next_state(session: &mut LiveSession, kind: &str) -> serde_json::Value 
     }
 }
 
-async fn failure_before(session: &mut LiveSession, unexpected: fn(&LiveEvent) -> bool) -> Error {
+async fn terminal_error(session: &mut LiveSession, unexpected: fn(&LiveEvent) -> bool) -> Error {
     tokio::time::timeout(Duration::from_secs(3), async {
+        let mut failure = None;
         loop {
             match session.receiver.next_events().await {
                 Ok(Some(events)) => assert!(!events.iter().any(unexpected)),
-                Ok(None) => panic!("session closed without an error"),
-                Err(error) => return error,
+                Ok(None) => return failure.expect("session closed without an error"),
+                Err(error) => assert!(failure.replace(error).is_none(), "reported failure twice"),
             }
         }
     })
@@ -551,27 +552,15 @@ async fn asynchronous_speech_failure_reaches_receiver() {
         .connect()
         .unwrap();
     s.sender.send_realtime_text("hello").await.unwrap();
-    tokio::time::timeout(Duration::from_secs(3), async {
-        loop {
-            match s.receiver.next_events().await {
-                Err(e) => {
-                    assert!(e.to_string().contains("speech failed"));
-                    assert!(matches!(
-                        e,
-                        Error::Provider {
-                            stage: ProviderStage::Speech,
-                            ..
-                        }
-                    ));
-                    break;
-                }
-                Ok(Some(_)) => {}
-                Ok(None) => panic!("failure lost"),
-            }
+    let error = terminal_error(&mut s, |_| false).await;
+    assert!(error.to_string().contains("speech failed"));
+    assert!(matches!(
+        error,
+        Error::Provider {
+            stage: ProviderStage::Speech,
+            ..
         }
-    })
-    .await
-    .unwrap();
+    ));
 }
 
 struct NoInput;
@@ -799,7 +788,7 @@ async fn restored_tool_ids_cannot_be_dispatched_again() {
     ];
     let mut session = config.connect().unwrap();
     session.sender.send_realtime_text("continue").await.unwrap();
-    let error = failure_before(&mut session, |event| {
+    let error = terminal_error(&mut session, |event| {
         matches!(event, LiveEvent::ToolCall { .. })
     })
     .await;
@@ -825,7 +814,7 @@ async fn malformed_call_blocks_dispatch_of_the_whole_batch() {
     .connect()
     .unwrap();
     session.sender.send_realtime_text("save").await.unwrap();
-    let error = failure_before(&mut session, |event| {
+    let error = terminal_error(&mut session, |event| {
         matches!(event, LiveEvent::ToolCall { .. })
     })
     .await;
@@ -932,20 +921,8 @@ async fn a_synchronous_model_burst_fails_visibly_instead_of_hanging_or_growing_a
         .connect()
         .unwrap();
     s.sender.send_realtime_text("hello").await.unwrap();
-    tokio::time::timeout(Duration::from_secs(3), async {
-        loop {
-            match s.receiver.next_events().await {
-                Err(e) => {
-                    assert!(e.to_string().contains("overflow"));
-                    break;
-                }
-                Ok(Some(_)) => {}
-                Ok(None) => panic!("overflow was hidden"),
-            }
-        }
-    })
-    .await
-    .unwrap();
+    let error = terminal_error(&mut s, |_| false).await;
+    assert!(error.to_string().contains("overflow"));
 }
 
 #[tokio::test]
@@ -1393,7 +1370,7 @@ async fn failed_playback_edit_cannot_resume_with_unheard_signed_text() {
 
     // A host can already have sent the next input when the stop acknowledgement fails.
     let _ = session.sender.send_realtime_text("continue").await;
-    let error = failure_before(&mut session, |event| {
+    let error = terminal_error(&mut session, |event| {
         matches!(event, LiveEvent::ResponseStarted)
     })
     .await;
@@ -1425,7 +1402,18 @@ async fn fully_played_reply_is_not_marked_interrupted_or_delayed() {
         if events.iter().any(|e| matches!(e, LiveEvent::ProviderState {state} if state["kind"] == "synthesis-complete")) { break; }
     }
     session.sender.truncate_audio(&id, 0, 200).await.unwrap();
+    // Late playback reports must be harmless both at rest and during the next reply.
+    session.sender.truncate_audio(&id, 0, 200).await.unwrap();
+    let future_id = (id.parse::<u64>().unwrap() + 1).to_string();
+    assert!(
+        session
+            .sender
+            .truncate_audio(&future_id, 0, 100)
+            .await
+            .is_err()
+    );
     session.sender.send_realtime_text("next").await.unwrap();
+    session.sender.truncate_audio(&id, 0, 200).await.unwrap();
     loop {
         let events = next(&mut session).await;
         for e in &events {

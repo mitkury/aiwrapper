@@ -123,14 +123,13 @@ impl LiveConfig {
                 let answer =
                     gpt_live::negotiate(&mut url, &self.headers, &setup["session"], sdp).await?;
                 let socket = gpt_live::attach(transport, url.as_str(), &self.headers).await?;
-                Ok::<_, Error>((socket, VecDeque::new(), answer))
+                Ok::<_, Error>((socket, answer))
             } else {
-                let mut socket = transport.connect(url.to_string(), self.headers).await?;
-                let queued = socket.start(protocol, setup).await?;
-                Ok((socket, queued, String::new()))
+                let socket = transport.connect(url.to_string(), self.headers).await?;
+                Ok((socket.start(protocol, setup).await?, String::new()))
             }
         };
-        let (socket, queued, answer) = tokio::select! {
+        let (socket, answer) = tokio::select! {
             biased;
             _ = self.cancellation.cancelled() => return Err(Error::Cancelled),
             result = tokio::time::timeout(self.connect_timeout, open) => {
@@ -168,7 +167,6 @@ impl LiveConfig {
         let receiver = SocketReceiver {
             receiver: socket.receiver,
             connection,
-            queued,
             processing: None,
         };
         Ok((
@@ -322,8 +320,8 @@ fn setup_error(value: &Value) -> Error {
 
 impl LiveSocket {
     /// Preserve events received before the provider acknowledges our setup.
-    async fn start(&mut self, protocol: Protocol, setup: Value) -> Result<VecDeque<Value>> {
-        let mut queued = VecDeque::new();
+    async fn start(mut self, protocol: Protocol, setup: Value) -> Result<Self> {
+        let mut queued = Vec::new();
         self.sender.send(setup).await?;
         while let Some(message) = self.receiver.next().await {
             let value = message?;
@@ -340,14 +338,19 @@ impl LiveSocket {
                 Protocol::Realtime => value["type"] == "session.updated",
             };
             if ready {
-                return Ok(queued);
+                if !queued.is_empty() {
+                    self.receiver = futures_util::stream::iter(queued)
+                        .chain(self.receiver)
+                        .boxed();
+                }
+                return Ok(self);
             }
             if queued.len() >= 128 {
                 return Err(Error::Protocol(
                     "too many events before setup acknowledgement".into(),
                 ));
             }
-            queued.push_back(value);
+            queued.push(Ok(value));
         }
         Err(Error::Protocol(SETUP_CLOSED.into()))
     }

@@ -210,20 +210,20 @@ impl SocketSender {
     }
     pub fn input_profile(&self) -> LiveInputProfile {
         let protocol = self.connection.protocol;
-        let rtc = protocol == Protocol::GptLive(gpt_live::Media::WebRtc);
+        let sample_rate = match protocol {
+            Protocol::Gemini | Protocol::Duplex => Some(16000),
+            Protocol::Realtime | Protocol::GptLive(gpt_live::Media::Pcm) => Some(24000),
+            Protocol::GptLive(gpt_live::Media::WebRtc) => None,
+        };
         let continuous = matches!(protocol, Protocol::Duplex | Protocol::GptLive(_));
         LiveInputProfile {
-            sample_rate: (!rtc).then(|| self.input_sample_rate()),
+            sample_rate,
             continuous_audio: continuous,
             text_input: !continuous,
-            streaming_video: rtc || protocol.provider() == LiveProvider::Google,
-        }
-    }
-    fn input_sample_rate(&self) -> u32 {
-        if self.connection.protocol.provider() == LiveProvider::Google {
-            16000
-        } else {
-            24000
+            streaming_video: matches!(
+                protocol,
+                Protocol::Gemini | Protocol::Duplex | Protocol::GptLive(gpt_live::Media::WebRtc)
+            ),
         }
     }
     async fn send(&self, value: Value) -> Result<()> {
@@ -235,14 +235,13 @@ impl SocketSender {
             .await
     }
     pub async fn append_audio(&self, frame: &PcmFrame) -> Result<()> {
-        if self.connection.protocol == Protocol::GptLive(gpt_live::Media::WebRtc) {
+        let Some(rate) = self.input_profile().sample_rate else {
             return Err(Error::Unsupported("Use the WebRTC microphone track".into()));
-        }
+        };
         frame.validate()?;
-        if frame.sample_rate != self.input_sample_rate() {
+        if frame.sample_rate != rate {
             return Err(Error::Invalid(format!(
-                "live input requires {} Hz mono PCM",
-                self.input_sample_rate()
+                "live input requires {rate} Hz mono PCM"
             )));
         }
         if frame.samples.is_empty() {
@@ -335,26 +334,27 @@ impl SocketSender {
         })
     }
     fn image_message(&self, data: &str, mime: &str) -> Result<Value> {
-        if self.connection.protocol.is_gpt_live() {
-            return Err(Error::Unsupported(
+        match self.connection.protocol {
+            Protocol::GptLive(_) => Err(Error::Unsupported(
                 "GPT-Live video requires an H.264 WebRTC track".into(),
-            ));
-        }
-        if self.connection.protocol == Protocol::Duplex {
-            if mime != "image/jpeg" {
-                return Err(Error::Unsupported("Duplex video requires JPEG".into()));
+            )),
+            Protocol::Duplex if mime != "image/jpeg" => {
+                Err(Error::Unsupported("Duplex video requires JPEG".into()))
             }
-            return Ok(json!({"event_type":"input.video.append","data":data,"mime_type":mime}));
-        }
-        if !matches!(mime, "image/jpeg" | "image/png") {
-            return Err(Error::Invalid("live image must be JPEG or PNG".into()));
-        }
-        Ok(match self.connection.protocol.provider() {
-            LiveProvider::Google => {
-                json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}})
+            _ if !matches!(mime, "image/jpeg" | "image/png") => {
+                Err(Error::Invalid("live image must be JPEG or PNG".into()))
             }
-            LiveProvider::Openai => realtime_message(Role::User, vec![realtime_image(data, mime)]),
-        })
+            Protocol::Duplex => {
+                Ok(json!({"event_type":"input.video.append","data":data,"mime_type":mime}))
+            }
+            Protocol::Gemini => {
+                Ok(json!({"realtimeInput":{"video":{"data":data,"mimeType":mime}}}))
+            }
+            Protocol::Realtime => Ok(realtime_message(
+                Role::User,
+                vec![realtime_image(data, mime)],
+            )),
+        }
     }
     pub async fn append_image(&self, data: &str, mime: &str) -> Result<()> {
         self.send(self.image_message(data, mime)?).await
@@ -627,7 +627,6 @@ struct LiveState {
 pub(super) struct SocketReceiver {
     receiver: BoxStream<'static, Result<Value>>,
     connection: Arc<LiveConnection>,
-    queued: VecDeque<Value>,
     // Retain a consumed message while waiting for a concurrent send or provider
     // continuation. Cancelling a poll must not discard part of the protocol.
     processing: Option<tokio::task::JoinHandle<Result<()>>>,
@@ -690,23 +689,19 @@ impl SocketReceiver {
                 }
                 state.captions.deadline()
             };
-            let value = if let Some(value) = self.queued.pop_front() {
-                Ok(value)
-            } else {
-                tokio::select! {
-                    biased;
-                    _ = self.connection.cancellation.cancelled() => continue,
-                    _ = self.connection.changed.notified() => continue,
-                    // Consume buffered fragments before interpreting a delayed poll as silence.
-                    value = self.receiver.next() => value.unwrap_or_else(|| Ok(json!({"__closed":true}))),
-                    _ = async { if let Some(at) = deadline { tokio::time::sleep_until(at).await } }, if deadline.is_some() => {
-                        self.connection.state.lock().await.flush_captions(false);
-                        continue;
-                    }
+            let value = tokio::select! {
+                biased;
+                _ = self.connection.cancellation.cancelled() => continue,
+                _ = self.connection.changed.notified() => continue,
+                // Consume buffered fragments before interpreting a delayed poll as silence.
+                value = self.receiver.next() => value.unwrap_or_else(|| Ok(json!({"__closed":true}))),
+                _ = super::wait_until(deadline) => {
+                    self.connection.state.lock().await.flush_captions(false);
+                    continue;
                 }
             };
             let connection = self.connection.clone();
-            self.processing = Some(tokio::spawn(async move {
+            let mut processing = Box::pin(async move {
                 let mut state = connection.state.lock().await;
                 let result = state.process(&connection, value).await;
                 if result.is_err() {
@@ -715,7 +710,13 @@ impl SocketReceiver {
                     state.events.clear();
                 }
                 result
-            }));
+            });
+            // Most packets decode immediately. A blocked receive must keep progressing
+            // if the host cancels this poll while we hold the send lock.
+            match futures_util::poll!(&mut processing) {
+                std::task::Poll::Ready(result) => result?,
+                std::task::Poll::Pending => self.processing = Some(tokio::spawn(processing)),
+            }
         }
     }
 }

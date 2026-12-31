@@ -626,8 +626,9 @@ async fn gemini_live_1_uses_the_embedded_google_model_for_audio() {
 #[tokio::test]
 async fn google_waits_for_setup_then_sends_pcm_context_and_manual_results() {
     let fixture = SocketFixture::new(vec![
-        json!({"setupComplete":{}}),
+        // Early messages must be delivered in order after the handshake.
         json!({"toolCall":{"functionCalls":[{"id":"c","name":"add","args":{"a":2}}]}}),
+        json!({"setupComplete":{}}),
         json!({"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQD//w=="}}]},"turnComplete":true}}),
     ]);
     let mut config = LiveConfig::new(LiveProvider::Google, "test", "key");

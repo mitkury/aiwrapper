@@ -13,15 +13,15 @@ pub(super) struct SpeechInput {
 }
 
 impl Actor {
-    pub(super) fn start_language(
+    pub(super) fn start_round(
         &self,
-        generation: u64,
+        id: u64,
         conversation: Conversation,
         last_user: Option<usize>,
-    ) -> Result<()> {
-        let cancel = self.work_cancel.clone();
+    ) -> Result<Round> {
+        let (tx, updates) = mpsc::channel(128);
+        let cancel = self.cancel.child_token();
         let language = self.config.language.clone();
-        let tx = self.work_tx.clone();
         let mut options = ChatOptions {
             cancellation: cancel.clone(),
             tools: Some(self.config.tools.clone()),
@@ -35,7 +35,7 @@ impl Actor {
                 .and_then(|meta| meta.get("cascadeCamera"));
             self.diagnostic(json!({
                 "kind": "request",
-                "itemId": generation.to_string(),
+                "itemId": id.to_string(),
                 "camera": camera,
                 "conversation": conversation,
                 "tools": options.tools,
@@ -43,9 +43,20 @@ impl Actor {
             }))?;
             let request_tx = tx.clone();
             options.on_request = Some(Arc::new(move |request| {
-                let _ = request_tx.try_send((generation, Work::ProviderRequest(request)));
+                let _ = request_tx.try_send(Work::ProviderRequest(request));
             }));
         }
+        let synthesis = self.start_synthesis(tx.clone(), cancel.clone());
+        let round = Round {
+            id,
+            message: self.config.conversation.messages.len(),
+            text: String::new(),
+            segmented: 0,
+            segments: vec![],
+            phase: RoundPhase::Generating(synthesis),
+            cancel: cancel.clone(),
+            updates,
+        };
         tokio::spawn(async move {
             let mut previous = String::new();
             let mut overflow = false;
@@ -56,7 +67,7 @@ impl Actor {
                     return;
                 }
                 previous.clone_from(&text);
-                if tx.try_send((generation, Work::Text(text))).is_err() {
+                if tx.try_send(Work::Text(text)).is_err() {
                     overflow = true;
                     cancel.cancel();
                 }
@@ -74,25 +85,27 @@ impl Actor {
             } else {
                 result
             };
-            let _ = tx.send((generation, Work::Done(result))).await;
+            let _ = tx.send(Work::Done(result)).await;
         });
-        Ok(())
+        Ok(round)
     }
 
-    pub(super) fn start_synthesis(&self, generation: u64) -> mpsc::Sender<SpeechInput> {
+    fn start_synthesis(
+        &self,
+        tx: mpsc::Sender<Work>,
+        cancel: CancellationToken,
+    ) -> mpsc::Sender<SpeechInput> {
         let (input, segments) = mpsc::channel(32);
         let speech = self.config.speech.clone();
         let capture = self.config.capture_requests;
-        let cancel = self.work_cancel.clone();
-        let tx = self.work_tx.clone();
         tokio::spawn(async move {
             let result = tokio::select! {
                 biased;
                 _ = cancel.cancelled() => return,
-                result = synthesize(speech.as_ref(), segments, generation, &tx, &cancel, capture) => result,
+                result = synthesize(speech.as_ref(), segments, &tx, &cancel, capture) => result,
             };
             if let Err(error) = result {
-                let _ = tx.send((generation, Work::Failed(error))).await;
+                let _ = tx.send(Work::Failed(error)).await;
             }
         });
         input
@@ -102,16 +115,11 @@ impl Actor {
 async fn synthesize(
     speech: &dyn SpeechOutput,
     mut segments: mpsc::Receiver<SpeechInput>,
-    generation: u64,
-    tx: &mpsc::Sender<(u64, Work)>,
+    tx: &mpsc::Sender<Work>,
     cancel: &CancellationToken,
     capture: bool,
 ) -> Result<()> {
-    let send = async |work| {
-        tx.send((generation, work))
-            .await
-            .map_err(|_| Error::Cancelled)
-    };
+    let send = async |work| tx.send(work).await.map_err(|_| Error::Cancelled);
     while let Some(SpeechInput {
         index,
         mut text,

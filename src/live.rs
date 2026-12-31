@@ -214,6 +214,14 @@ impl LiveSender {
     }
 }
 
+// Idle sessions have no timeout until a reply needs a playback or caption deadline.
+async fn wait_until(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
+}
+
 enum ReceiverBackend {
     Socket(SocketReceiver),
     Cascade(CascadeReceiver),
