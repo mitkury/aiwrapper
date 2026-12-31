@@ -33,6 +33,13 @@ export type RequestSnapshot = {
 	wire?: ProviderRequest;
 };
 
+function trimRequests(requests: RequestSnapshot[]) {
+	const count = requests.length;
+	let size = requests.reduce((sum, r) => sum + r.size, 0);
+	while (requests.length > 8 || size > 16 * 1024 * 1024) size -= requests.shift()!.size;
+	return { requests, dropped: count - requests.length };
+}
+
 /** Requests arrive as independent JSON objects; keep their payload, without cloning image strings. */
 export function retainRequest(requests: RequestSnapshot[], payload: RequestPayload, at: number) {
 	const snapshot = {
@@ -42,11 +49,7 @@ export function retainRequest(requests: RequestSnapshot[], payload: RequestPaylo
 		// Conservative UTF-16 serialized size, including all text, tools and image data.
 		size: JSON.stringify(payload).length * 2
 	};
-	const retained = [...requests, snapshot];
-	let size = retained.reduce((sum, r) => sum + r.size, 0);
-	while (retained.length && (retained.length > 8 || size > 16 * 1024 * 1024))
-		size -= retained.shift()!.size;
-	return { requests: retained, dropped: requests.length + 1 - retained.length };
+	return trimRequests([...requests, snapshot]);
 }
 
 export function cameraRequest(request: RequestSnapshot) {
@@ -116,12 +119,13 @@ export function attachProviderRequest(
 	itemId: string,
 	wire: ProviderRequest
 ) {
-	const retained = requests.map((r) =>
-		r.itemId === itemId
-			? { ...r, wire, size: (JSON.stringify(r.payload).length + JSON.stringify(wire).length) * 2 }
-			: r
-	);
-	let size = retained.reduce((sum, r) => sum + r.size, 0);
-	while (retained.length && size > 16 * 1024 * 1024) size -= retained.shift()!.size;
-	return { requests: retained, dropped: requests.length - retained.length };
+	const index = requests.findIndex((r) => r.itemId === itemId);
+	if (index < 0) return { requests, dropped: 0 };
+
+	const snapshot = requests[index];
+	// The first provider attempt can reuse the measured payload size, including all images.
+	const payloadSize = snapshot.wire ? JSON.stringify(snapshot.payload).length * 2 : snapshot.size;
+	const updated = requests.slice();
+	updated[index] = { ...snapshot, wire, size: payloadSize + JSON.stringify(wire).length * 2 };
+	return trimRequests(updated);
 }

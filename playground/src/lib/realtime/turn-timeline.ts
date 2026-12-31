@@ -45,111 +45,112 @@ export const duration = (ms: number) =>
 	ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
 
 export class TurnTimeline {
-	turns: TurnTiming[] = [];
 	private sequence = 0;
+	private committedTurn?: number;
 	private currentRound?: string;
-	constructor(private change: (turns: TurnTiming[]) => void) {}
-	private publish(turn: TurnTiming) {
-		// Copy only the changed turn. Never notify for every PCM packet or microphone sample.
-		this.turns = this.turns.map((t) =>
-			t.id === turn.id ? { ...t, rounds: t.rounds.map((r) => ({ ...r })) } : t
-		);
-		this.change(this.turns);
-	}
+	constructor(readonly turns: TurnTiming[] = []) {}
+
 	begin(kind: TurnTiming['kind'], at: number, inputId?: string, label = '') {
 		if (inputId && this.turns.some((t) => t.inputId === inputId)) return;
-		this.turns = [
-			...this.turns.slice(-79),
-			{ id: ++this.sequence, inputId, kind, label: label.slice(0, 200), start: at, rounds: [] }
-		];
-		this.change(this.turns);
+		if (this.turns.length >= 80) this.turns.shift();
+		this.turns.push({
+			id: ++this.sequence,
+			inputId,
+			kind,
+			label: label.slice(0, 200),
+			start: at,
+			rounds: []
+		});
 	}
-	input(id: string | undefined, text: string, final: boolean, at: number, acknowledgement = false) {
-		let turn = id ? this.turns.find((t) => t.inputId === id) : undefined;
-		const latest = this.turns.at(-1);
-		if (!turn && latest && latest.ready === undefined && latest.stopped === undefined)
-			turn = latest;
+
+	input(
+		id: string | null | undefined,
+		text: string,
+		final: boolean,
+		at: number,
+		acknowledgement = false
+	) {
+		// Typed echoes arrive in send order. A speech transcript can arrive without a start event.
+		let turn = id
+			? this.turns.findLast((t) => t.inputId === id)
+			: this.turns.find((t) => t.kind === 'typed' && t.ready === undefined);
 		if (!turn) {
-			this.begin(id ? 'speech' : 'typed', at, id, text);
+			this.begin(id ? 'speech' : 'typed', at, id ?? undefined, text);
 			turn = this.turns.at(-1)!;
 		}
-		turn.inputId ??= id;
 		turn.label = text.slice(0, 200);
-		if (final) turn.ready ??= at;
 		if (acknowledgement) turn.acknowledgement = true;
-		this.publish(turn);
+		if (final) {
+			turn.ready ??= at;
+			if (!turn.acknowledgement && text.trim()) this.committedTurn = turn.id;
+		}
+		return turn.id;
 	}
+
 	cue(inputId: string, text: string, start: number, end?: number) {
-		const turn = this.turns.find((t) => t.inputId === inputId);
+		const turn = this.turns.findLast((t) => t.inputId === inputId);
 		if (!turn) return;
-		const cues = turn.cues ?? [];
-		turn.cues = [...cues.filter((c) => c.start !== start), { text, start, end }];
-		this.publish(turn);
+		turn.cues ??= [];
+		const cue = turn.cues.find((c) => c.start === start);
+		if (cue) cue.end = end;
+		else turn.cues.push({ text, start, end });
 	}
+
 	request(id: string, at: number, frames: number) {
-		const turn = this.turns.findLast((t) => !t.acknowledgement);
+		// A new utterance may have started while the last committed turn was waiting.
+		const turn = this.turns.findLast((t) => t.id === this.committedTurn);
 		if (!turn || turn.rounds.some((r) => r.id === id) || turn.rounds.length >= 12) return;
 		turn.rounds.push({ id, request: at, frames });
 		this.currentRound = id;
-		this.publish(turn);
 	}
+
+	private activeRound(id = this.currentRound) {
+		if (!id) return;
+		for (let i = this.turns.length - 1; i >= 0; i--) {
+			const round = this.turns[i].rounds.findLast((r) => r.id === id);
+			if (round) return round.stopped === undefined ? round : undefined;
+		}
+	}
+
 	mark(
 		id: string | undefined,
 		key: 'text' | 'tts' | 'audio' | 'modelEnd' | 'synthesisEnd',
 		at: number
 	) {
-		this.update(id ?? this.currentRound, (round) => {
-			if (round.stopped !== undefined) return false;
-			if (key === 'audio' && round.end !== undefined) {
-				round.end = undefined;
-				return true;
-			}
-			if (round[key] !== undefined) return false;
-			round[key] = at;
-			return true;
-		});
+		const round = this.activeRound(id);
+		if (!round) return;
+		if (key === 'audio' && round.end !== undefined) round.end = undefined;
+		round[key] ??= at;
 	}
+
 	playback(id: string, kind: 'start' | 'end' | 'stop', at: number) {
-		this.update(id, (r) => {
-			if (r.stopped !== undefined) return false;
-			if (kind === 'start') {
-				if (r.play !== undefined) return false;
-				r.play = at;
-			} else if (kind === 'end') r.end = at;
-			else r.stopped = at;
-			return true;
-		});
+		const round = this.activeRound(id);
+		if (!round) return;
+		if (kind === 'start') round.play ??= at;
+		else if (kind === 'end') round.end = at;
+		else round.stopped = at;
 	}
+
 	stop(at: number, includePending = true, reason: StopReason = 'interrupted') {
 		for (const turn of this.turns) {
 			if (turn.acknowledgement) continue;
-			if (!includePending && !turn.rounds.length) continue;
-			// A finalized empty transcript has no model request to wait for or stop.
-			if (!turn.rounds.length && turn.ready !== undefined && !turn.label.trim()) continue;
-			let classified = false;
-			for (const round of turn.rounds) {
-				if (round.stopped !== undefined && round.stopReason === undefined) {
-					round.stopReason = reason;
-					classified = true;
-				}
-			}
-			if (turn.stopped !== undefined || (turn.rounds.length && turn.rounds.every(finished))) {
-				if (classified) this.publish(turn);
+			if (
+				!turn.rounds.length &&
+				(!includePending || (turn.ready !== undefined && !turn.label.trim()))
+			)
 				continue;
+			for (const round of turn.rounds) {
+				if (round.stopped !== undefined) round.stopReason ??= reason;
 			}
+			if (turn.stopped !== undefined || (turn.rounds.length && turn.rounds.every(finished)))
+				continue;
 			turn.stopped = at;
 			turn.stopReason = reason;
-			for (const round of turn.rounds)
-				if (!finished(round)) {
-					round.stopped = at;
-					round.stopReason = reason;
-				}
-			this.publish(turn);
+			for (const round of turn.rounds) {
+				if (finished(round)) continue;
+				round.stopped = at;
+				round.stopReason = reason;
+			}
 		}
-	}
-	private update(id: string | undefined, apply: (r: RoundTiming) => boolean) {
-		const turn = this.turns.find((t) => t.rounds.some((r) => r.id === id));
-		const round = turn?.rounds.find((r) => r.id === id);
-		if (turn && round && apply(round)) this.publish(turn);
 	}
 }

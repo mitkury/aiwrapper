@@ -23,7 +23,7 @@ const round: RoundTiming = {
 };
 describe('parallel activity timeline', () => {
 	it('tracks multiple listening cues within the same input without adding a response', () => {
-		const t = new TurnTimeline(() => {});
+		const t = new TurnTimeline();
 		t.begin('speech', 0, 'a');
 		t.cue('a', 'Mm-hmm', 4000, 4600);
 		t.cue('a', 'Got it', 7200);
@@ -87,7 +87,7 @@ describe('parallel activity timeline', () => {
 		expect(activityTimeline({ ...turn, stopped: 9000 }, round, 10000).stop).toBeUndefined();
 	});
 	it('distinguishes interrupted playback from session shutdown without relabeling older cuts', () => {
-		const recorder = new TurnTimeline(() => {});
+		const recorder = new TurnTimeline();
 		recorder.begin('typed', 0);
 		recorder.input(undefined, 'one', true, 10);
 		recorder.request('one', 20, 0);

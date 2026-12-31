@@ -22,17 +22,11 @@
 	import { models } from '../../../catalog/index.js';
 	import { spaces } from '$lib/simulator/spaces';
 
+	import VoiceTranscript from './VoiceTranscript.svelte';
 	import FrameStrip from './FrameStrip.svelte';
 	import FrameReview from './FrameReview.svelte';
 	import TurnTimelineView from './TurnTimeline.svelte';
-	import {
-		retainRequest,
-		attachProviderRequest,
-		cameraRequest,
-		readableRequest,
-		type RequestSnapshot
-	} from '$lib/realtime/request-snapshot';
-	import { TurnTimeline, type TurnTiming } from '$lib/realtime/turn-timeline';
+	import { SessionReview, type VoiceEvent } from '$lib/realtime/session-review.svelte';
 	import {
 		getModelIdForProvider,
 		getProviderConfig,
@@ -43,11 +37,11 @@
 	import {
 		AgentClient,
 		SessionError as AgentError,
+		type Packet,
 		type MicStats,
 		type ForwardedFrame
 	} from 'aiwrapper/client';
-	import { updateTranscript, type TranscriptRow, type PlaybackCut } from '$lib/realtime/transcript';
-	import { ListeningCue } from '$lib/realtime/listening-cue';
+	import { ListeningCue, type Cue } from '$lib/realtime/listening-cue';
 	let timelineView = $state<{ inspect: (turnId: number) => void }>();
 	let { live: initialLive = false, simulator = false }: { live?: boolean; simulator?: boolean } =
 		$props();
@@ -90,16 +84,17 @@
 			: ''
 	);
 	let muted = $state(false);
-	let micReady = $state(false);
 	let micStatus = $state('Waiting for microphone'),
 		micLevel = $state(0);
 	let client = $state.raw<AgentClient>();
 	let phase = $state<'Disconnected' | 'Connecting' | 'Connected' | 'Disconnecting'>('Disconnected');
 	const connected = $derived(phase === 'Connected');
+	const configurable = $derived(ready && phase === 'Disconnected');
 	let responding = $state(false);
 	let error = $state<SessionError>(),
 		text = $state(''),
 		mic = $state(true);
+	const listening = $derived(mic && !offline && !muted);
 	let space = $state.raw<(typeof spaces)[number]>(spaces[0]);
 	let composerInput = $state<HTMLInputElement>();
 	async function showSettings() {
@@ -109,9 +104,8 @@
 	}
 	let cameraSource = $state('off');
 	let settingsOpen = $state(false);
+	let eventsOpen = $state(false);
 	let settingsPanel = $state<HTMLDetailsElement>();
-	let conversationFeed = $state<HTMLDivElement>();
-	let followConversation = $state(true);
 	let playing = $state(false);
 	const status = $derived.by(() => {
 		if (phase === 'Disconnected') {
@@ -121,13 +115,8 @@
 		if (!connected) return phase;
 		if (playing) return 'Speaking';
 		if (responding) return 'Responding';
-		if (offline || !mic || muted) return duplex ? 'Mic muted' : 'Ready for text';
+		if (!listening) return duplex ? 'Mic muted' : 'Ready for text';
 		return 'Listening';
-	});
-	$effect(() => {
-		const latest = transcripts.at(-1)?.text;
-		if (latest && followConversation)
-			void tick().then(() => conversationFeed?.scrollTo({ top: conversationFeed.scrollHeight }));
 	});
 	const camera = $derived(supportsVideo && cameraSource !== 'off');
 	const webRTC = $derived(gptLive && camera);
@@ -135,7 +124,6 @@
 	let frameLimit = $state(12);
 	let fps = $state(1);
 	let frameSettings: HTMLDivElement;
-	let sessionOffline = $state(false);
 	const captureRate = $derived(webRTC ? 12 : live ? 1 : fps);
 	async function showFrameSettings() {
 		settingsOpen = true;
@@ -146,15 +134,7 @@
 	let roomCanvas = $state<HTMLCanvasElement>();
 	let frameId = $state(0);
 	let forwarded = $state.raw<ForwardedFrame>();
-	let requestSnapshots = $state.raw<RequestSnapshot[]>([]);
-	let droppedRequests = $state(0);
-	const frameRequests = $derived(
-		requestSnapshots.flatMap((r) => {
-			const frames = cameraRequest(r);
-			return frames ? [frames] : [];
-		})
-	);
-	const frameCount = $derived(frameRequests.reduce((count, r) => count + r.frames.length, 0));
+	let review = $state.raw(new SessionReview(true));
 	let configured = $state<Record<string, { configured: boolean; model: string }>>({});
 	let adaptive = $state(true);
 	const englishMic = $derived(!live && !offline && mic && sttModel === 'flux-general-en');
@@ -166,37 +146,7 @@
 		adaptiveInterruptions: false
 	});
 	const useDetector = $derived(englishMic && adaptive && keys.adaptiveInterruptions);
-	let entries = $state<{ time: string; label: string; detail: string }[]>([]);
-	let transcripts = $state<TranscriptRow[]>([]);
-	let selected = $state<number | null>(null);
 	let video = $state<HTMLVideoElement>();
-	let started = 0;
-	let turns = $state.raw<TurnTiming[]>([]);
-	let timeline = new TurnTimeline((value) => (turns = value));
-	const elapsed = () => performance.now() - started;
-	function log(label: string, detail: unknown) {
-		// Full payloads belong only to the bounded request inspector. History and
-		// tool diagnostics must not retain additional copies of camera images.
-		const preview = readableRequest(detail) ?? 'null';
-		const previousLength = entries.length;
-		entries = [
-			...entries.slice(-299),
-			{
-				time: ((performance.now() - started) / 1000).toFixed(2),
-				label,
-				detail:
-					preview.length > 64 * 1024
-						? `${preview.slice(0, 64 * 1024)}\n… Event preview truncated. Inspect the request for its full payload.`
-						: preview
-			}
-		];
-		while (entries.reduce((size, e) => size + e.detail.length * 2, 0) > 8 * 1024 * 1024)
-			entries = entries.slice(1);
-		if (selected !== null) {
-			const dropped = previousLength + 1 - entries.length;
-			selected = selected >= dropped ? selected - dropped : null;
-		}
-	}
 	function report(packet: FailurePacket) {
 		error = sessionError(packet, {
 			transcription: live ? languageProvider.label : 'Deepgram',
@@ -204,7 +154,7 @@
 			speech: offline ? 'Offline test' : speechDefaults[tts].label,
 			live: languageProvider.label
 		});
-		log('error', { ...packet, service: error.title, message: packet.message });
+		review.log('error', { ...packet, service: error.title, message: packet.message });
 	}
 	function fail(e: unknown) {
 		if (e instanceof Error && e.name === 'AbortError' && !client) return;
@@ -220,160 +170,87 @@
 			});
 		void disconnect();
 	}
-	function event(packet: Record<string, any>) {
+	function event(packet: Packet) {
 		if (!client) return;
 		if (packet.type === 'listening-cue') {
-			const { frame, ...detail } = packet;
-			log(`Listener · ${packet.decision}`, detail);
-			if (frame && cue && cue.inputId === packet.inputId && !muted) {
-				cue.offer({ text: packet.text, frame }, performance.now());
-			}
+			const { frame, ...detail } = packet as Packet & Partial<Cue>;
+			review.log(`Listener · ${packet.decision}`, detail);
+			if (frame && detail.text && cue && cue.inputId === packet.inputId && !muted)
+				cue.offer({ text: detail.text, frame }, performance.now());
 			return;
 		}
 		if (packet.type !== 'model') {
-			log(packet.type, packet);
+			review.log(packet.type, packet);
 			return;
 		}
-		const e = packet.event;
-		const at = elapsed();
-		if (!live) {
-			if (useListener && e.type === 'speech-started' && e.id) cue = new ListeningCue(e.id);
-			if (e.type === 'response-started' || (e.type === 'transcript' && e.input && e.final_result))
+		const e = packet.event as VoiceEvent;
+		const { timeline, elapsed } = review;
+		switch (e.type) {
+			case 'audio':
+				if (!live && responding && e.frame.samples.length)
+					timeline.mark(e.item_id, 'audio', elapsed());
+				return;
+			case 'speech-started':
+				if (!live) timeline.begin('speech', elapsed(), e.id);
+				if (useListener && e.id) cue = new ListeningCue(e.id);
+				break;
+			case 'response-started':
 				cue = undefined;
-			if (e.type === 'speech-started') timeline.begin('speech', at, e.id);
-			if (e.type === 'transcript' && (e.text || e.final_result)) {
-				if (e.input) timeline.input(e.id, e.text, e.final_result, at);
-				else if (e.text) timeline.mark(e.id, 'text', at);
-			}
-			if (e.type === 'response-ended') timeline.mark(undefined, 'modelEnd', at);
+				break;
+			case 'response-ended':
+			case 'interrupted':
+				if (e.type === 'interrupted') {
+					cue = undefined;
+					if (!live) timeline.stop(elapsed(), false);
+				} else if (!live) timeline.mark(undefined, 'modelEnd', elapsed());
+				if (live && !duplex && provider === 'google')
+					for (const row of review.transcripts) row.finished = true;
+				break;
+			case 'transcription-failed':
+				report({
+					stage: 'transcription',
+					body: e.error,
+					message:
+						(typeof e.error === 'string' ? e.error : e.error?.message) ||
+						'Try speaking again or type a message.'
+				});
+				break;
+			case 'transcript':
+				if (e.input && e.final_result) cue = undefined;
+				review.transcript(e, !live ? 'cascade' : provider === 'google' ? 'gemini' : 'openai');
+				if (!e.final_result || !e.text) return;
+				break;
+			case 'provider-state':
+				if (e.state.kind === 'playback-stop-requested') cue = undefined;
+				else if (!live) return review.cascade(e.state);
+				review.log(e.state.kind || 'provider-state', e.state);
+				return;
 		}
-		if (e.type === 'audio') {
-			if (!live && responding && e.frame.samples.length) timeline.mark(e.item_id, 'audio', at);
-			return;
-		}
-		if (e.type === 'response-started') responding = true;
-		if (e.type === 'interrupted') {
-			responding = false;
-			cue = undefined;
-			if (!live) timeline.stop(at, false);
-		}
-		if (
-			live
-				? e.type === 'response-ended'
-				: e.type === 'provider-state' && e.state.kind === 'synthesis-complete'
-		)
-			responding = false;
-		if (e.type === 'transcription-failed') {
-			report({
-				stage: 'transcription',
-				body: e.error,
-				message:
-					e.error?.message ||
-					(typeof e.error === 'string' && e.error) ||
-					'Try speaking again or type a message.'
-			});
-		}
-		if (
-			live &&
-			!duplex &&
-			provider === 'google' &&
-			(e.type === 'response-ended' || e.type === 'interrupted')
-		) {
-			for (const row of transcripts) row.finished = true;
-		}
-		if (e.type === 'transcript') {
-			const turnId = e.input
-				? (turns.find((t) => e.id && t.inputId === e.id) ?? turns.at(-1))?.id
-				: undefined;
-			transcripts = updateTranscript(
-				transcripts,
-				e,
-				live ? (provider === 'google' ? 'gemini' : 'openai') : 'cascade',
-				turnId
-			);
-			if (!e.final_result || !e.text) return;
-		}
-		if (e.type === 'provider-state') {
-			if (!live) {
-				const state = e.state;
-				if (state.kind === 'stt' && state.event?.kind === 'overlap') {
-					const overlap = state.event;
-					if (overlap.decision === 'checking') timeline.begin('speech', at, overlap.id);
-					if (overlap.decision === 'continue') {
-						timeline.input(overlap.id, overlap.text, true, at, true);
-						transcripts = updateTranscript(
-							transcripts,
-							{
-								id: overlap.id,
-								text: overlap.text,
-								input: true,
-								final_result: true,
-								text_output: false
-							},
-							'cascade'
-						);
-						const row = transcripts.find((t) => t.id === `in:${overlap.id}`);
-						if (row) row.acknowledgement = true;
-					}
-					log(`overlap · ${overlap.decision}`, overlap);
-					return;
-				}
-				if (state.kind === 'request')
-					timeline.request(state.itemId, at, state.camera?.frames.length ?? 0);
-				if (state.kind === 'tts-input') timeline.mark(state.itemId, 'tts', at);
-				if (state.kind === 'synthesis-complete') timeline.mark(state.itemId, 'synthesisEnd', at);
-			}
-			if (e.state.kind === 'playback-stop-requested') cue = undefined;
-			if (!live && e.state.kind === 'playback-cut') {
-				const cut: PlaybackCut = e.state.cut;
-				const row = transcripts.find((t) => t.id === `out:${cut.itemId}`);
-				if (row) row.cut = cut;
-			}
-			if (!live && e.state.kind === 'request') {
-				const retained = retainRequest(requestSnapshots, e.state, at);
-				requestSnapshots = retained.requests;
-				droppedRequests += retained.dropped;
-			}
-			if (!live && e.state.kind === 'provider-request') {
-				const retained = attachProviderRequest(requestSnapshots, e.state.itemId, e.state.request);
-				requestSnapshots = retained.requests;
-				droppedRequests += retained.dropped;
-			}
-			log(e.state.kind || 'provider-state', e.state);
-			return;
-		}
-		log(e.type, e);
+		review.log(e.type, e);
 	}
+
 	function clearSession() {
+		review = new SessionReview(offline);
 		error = undefined;
 		micStatus = 'Waiting for microphone';
 		micLevel = 0;
-		entries = [];
-		turns = [];
-		timeline = new TurnTimeline((value) => (turns = value));
-		requestSnapshots = [];
-		droppedRequests = 0;
 		frameId = 0;
-		transcripts = [];
-		followConversation = true;
-		muted = false;
-		selected = null;
 	}
+
 	async function connect() {
-		if (!ready || phase !== 'Disconnected') return;
-		sessionOffline = offline;
+		if (!configurable) return;
 		clearSession();
-		started = performance.now();
 		const agent = new AgentClient({ url: '/api/cascade' });
 		client = agent;
 		phase = 'Connecting';
 		agent.on('event', event);
 		agent.on('error', fail);
+		agent.on('responding', (value) => (responding = value));
 		agent.on('playing', (value) => (playing = value));
 		agent.on('frame', (value) => (frameId = value));
 		agent.on('frameForwarded', (frame) => (forwarded = frame));
 		agent.on('playback', (moment) => {
-			if (!live) timeline.playback(moment.item, moment.kind, moment.at - started);
+			if (!live) review.timeline.playback(moment.item, moment.kind, moment.at - review.started);
 		});
 		agent.on('microphone', micStats);
 		agent.on('level', sample);
@@ -400,9 +277,8 @@
 				const { echoCancellation, noiseSuppression, autoGainControl, sampleRate, channelCount } =
 					await agent.enableMicrophone();
 				if (client !== agent) return;
-				micReady = true;
 				if (webRTC) micStatus = 'Microphone active · WebRTC';
-				log('microphone-settings', {
+				review.log('microphone-settings', {
 					echoCancellation,
 					noiseSuppression,
 					autoGainControl,
@@ -430,7 +306,7 @@
 		else if (!stats.sentSamples || now - stats.lastSent > 2500)
 			status = 'Microphone audio waiting to send';
 		if (status !== micStatus) {
-			log('microphone-status', { status, ...stats, queued: client?.queued });
+			review.log('microphone-status', { status, ...stats, queued: client?.queued });
 			micStatus = status;
 		}
 		if (now - stats.lastCaptured > 2500) micLevel = 0;
@@ -440,15 +316,15 @@
 		if (!cue || muted || !client) return;
 		const next = cue.sample(rms, performance.now());
 		const inputId = cue.inputId;
-		if (next === 'expired') log('Listener · missed pause', { inputId });
+		if (next === 'expired') review.log('Listener · missed pause', { inputId });
 		else if (next) {
-			const at = elapsed();
+			const at = review.elapsed();
 			const agent = client;
 			const played = agent.playCue(next.frame, (duration) => {
-				if (client === agent) timeline.cue(inputId, next.text, at, at + duration * 1000);
+				if (client === agent) review.timeline.cue(inputId, next.text, at, at + duration * 1000);
 			});
-			if (played) timeline.cue(inputId, next.text, at);
-			log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
+			if (played) review.timeline.cue(inputId, next.text, at);
+			review.log(played ? 'Listener · playing' : 'Listener · busy', { inputId, text: next.text });
 		}
 	}
 	function run(action: (agent: AgentClient) => Promise<void>) {
@@ -464,9 +340,8 @@
 		run((agent) => agent.setMuted(muted));
 	}
 	function stopReply() {
-		responding = false;
 		cue = undefined;
-		if (!live) timeline.stop(elapsed(), false);
+		if (!live) review.timeline.stop(review.elapsed(), false);
 		run((agent) => agent.interrupt());
 	}
 	function send() {
@@ -474,10 +349,9 @@
 		const value = text;
 		text = '';
 		cue = undefined;
-		responding = false;
 		if (!live) {
-			timeline.stop(elapsed());
-			timeline.begin('typed', elapsed(), undefined, value);
+			review.timeline.stop(review.elapsed());
+			review.timeline.begin('typed', review.elapsed(), undefined, value);
 		}
 		run((agent) => agent.sendText(value));
 	}
@@ -488,13 +362,13 @@
 		phase = 'Disconnecting';
 		forwarded = undefined;
 		cue = undefined;
-		micReady = muted = playing = responding = false;
+		muted = playing = false;
 		micLevel = 0;
 		await agent.close().catch((e) => {
-			if (error) log('session-cleanup-error', String(e));
+			if (error) review.log('session-cleanup-error', String(e));
 			else report(e instanceof AgentError ? e : { message: String(e) });
 		});
-		if (!live) timeline.stop(elapsed(), true, error ? 'error' : 'session-ended');
+		if (!live) review.timeline.stop(review.elapsed(), true, error ? 'error' : 'session-ended');
 		phase = 'Disconnected';
 	}
 	function currentSettings() {
@@ -626,7 +500,7 @@
 					class="input-mode"
 					aria-label="Conversation mode"
 					value={mode}
-					disabled={!ready || phase !== 'Disconnected'}
+					disabled={!configurable}
 					onchange={(event) => chooseMode(event.currentTarget.value)}
 				>
 					<option value="cascade">Cascade</option>
@@ -643,7 +517,7 @@
 					class="input-mode"
 					aria-label="Session input"
 					bind:value={cameraSource}
-					disabled={!ready || phase !== 'Disconnected'}
+					disabled={!configurable}
 				>
 					<option value="off">No video</option><option value="room">3D simulator</option><option
 						value="webcam">Webcam</option
@@ -663,7 +537,7 @@
 			{:else if !connected}
 				<button
 					class="primary"
-					disabled={!ready || phase !== 'Disconnected' || (cameraSource === 'room' && !roomCanvas)}
+					disabled={!configurable || (cameraSource === 'room' && !roomCanvas)}
 					onclick={() => void connect()}
 					><Play size={16} fill="currentColor" />
 					{offline ? 'Start offline test' : 'Start session'}</button
@@ -674,8 +548,8 @@
 				>
 			{/if}
 			<button
-				class:mic-enabled={mic && !muted && !offline}
-				aria-pressed={mic && !muted && !offline}
+				class:mic-enabled={listening}
+				aria-pressed={listening}
 				aria-label={offline
 					? 'Microphone unavailable in offline mode'
 					: connected && mic
@@ -685,18 +559,13 @@
 						: mic
 							? 'Turn microphone off'
 							: 'Turn microphone on'}
-				disabled={offline ||
-					!ready ||
-					(duplex && !connected) ||
-					phase === 'Connecting' ||
-					phase === 'Disconnecting' ||
-					(connected && !micReady)}
+				disabled={offline || (connected ? !mic : !configurable || duplex)}
 				onclick={() => {
 					if (connected) mute();
 					else mic = !mic;
 				}}
 			>
-				{#if mic && !muted && !offline}<Mic size={17} />{:else}<MicOff size={17} />{/if}
+				{#if listening}<Mic size={17} />{:else}<MicOff size={17} />{/if}
 				{offline || !mic ? 'Mic off' : muted && connected ? 'Mic muted' : 'Mic on'}
 			</button>
 			{#if connected && !duplex}<button onclick={stopReply}
@@ -760,12 +629,12 @@
 
 	{#if !live && camera}
 		<FrameStrip
-			latest={frameRequests.at(-1)}
-			offline={connected || frameRequests.length ? sessionOffline : offline}
+			latest={review.frames.at(-1)}
+			offline={connected || review.frames.length ? review.offline : offline}
 			{fps}
 			limit={cameraContext === 'latest' ? 1 : frameLimit}
 			active={phase !== 'Disconnected'}
-			dropped={droppedRequests > 0}
+			dropped={review.dropped > 0}
 			settings={showFrameSettings}
 		/>
 	{/if}
@@ -826,7 +695,7 @@
 				<span class="small-label"
 					>{connected
 						? 'Live transcript'
-						: transcripts.length
+						: review.transcripts.length
 							? 'Session ended'
 							: offline || !mic
 								? 'Text input'
@@ -835,98 +704,46 @@
 									: 'Voice + text'}</span
 				>
 			</div>
-			<div
-				class="conversation-feed"
-				bind:this={conversationFeed}
-				onscroll={() => {
-					if (conversationFeed)
-						followConversation =
-							conversationFeed.scrollHeight -
-								conversationFeed.scrollTop -
-								conversationFeed.clientHeight <
-							64;
-				}}
-			>
-				{#each transcripts as t}
-					{@const heard =
-						t.input && t.turnId ? turns.find((turn) => turn.id === t.turnId)?.cues : undefined}
-					<article class:user-message={t.input} class="message">
-						<p class="speaker">
-							{t.input ? 'You' : 'Agent'}{t.acknowledgement ? ' · Agent continued' : ''}
-						</p>
-						{#if t.cut}
-							{#if t.cut.retainedText}<p class="message-text">{t.cut.retainedText}</p>{/if}
-							<p class="interruption-marker">
-								<Square size={11} fill="currentColor" />
-								Interrupted by user · {(t.cut.playedMs / 1000).toFixed(1)}s played
-							</p>
-							<p class="cut-accuracy">
-								{t.cut.accuracy === 'provider-timed'
-									? 'Cutoff from speech timing'
-									: t.cut.accuracy === 'estimated'
-										? 'Approximate word boundary'
-										: 'Last confirmed complete segment'}
-								{!t.cut.playbackConfirmed ? ' · final playback report unavailable' : ''}
-							</p>
-							{#if t.cut.unplayedText}<details class="unplayed-text">
-									<summary>Generated remainder · excluded from model history</summary>
-									<p class="message-text">{t.cut.unplayedText}</p>
-									{#if t.cut.accuracy !== 'provider-timed'}<p class="cut-accuracy">
-											Some words near this approximate cutoff may have played.
-										</p>{/if}
-								</details>{/if}
-						{:else}<p class="message-text">{t.text}</p>{/if}
-						{#if heard}<p class="listener-note">
-								<AudioLines size={14} /> While you spoke · {heard
-									.map((c) => `“${c.text}”`)
-									.join(' · ')}
-							</p>{/if}
-						{#if !live && t.input && !t.acknowledgement && t.turnId && turns.some((turn) => turn.id === t.turnId)}<button
-								class="inspect-request"
-								onclick={() => timelineView?.inspect(t.turnId!)}>Inspect request</button
-							>{/if}
-					</article>
-				{:else}
-					<div class="conversation-empty">
-						<div class="empty-icon"><AudioLines size={29} /></div>
-						<h3>
-							{connected
-								? mic && !offline && !muted
-									? 'Listening for your voice'
-									: duplex
-										? 'Microphone muted'
-										: 'Send a message'
-								: 'Start a conversation'}
-						</h3>
-						<p>
-							{duplex
-								? connected
-									? 'You can speak while the agent is talking.'
-									: 'Start a session and speak naturally. The agent listens continuously, even while talking. Muted time still counts toward usage.'
-								: offline
-									? 'Type a message to test the pipeline with an echo reply.'
-									: connected
-										? 'Your messages and the agent’s replies will appear here.'
-										: mic
-											? 'Start a session to talk to your agent or send a message.'
-											: 'Start a session to send a message.'}
-						</p>
-						{#if cameraSource === 'room' && !duplex}
-							<div class="prompts">
-								<small>Try asking</small>
-								{#each ['What do you see?', space.question, 'What changed since we started?'] as prompt}
-									<button
-										onclick={() => {
-											text = prompt;
-											composerInput?.focus();
-										}}>{prompt}<ArrowUpRight size={15} /></button
-									>
-								{/each}
-							</div>
-						{/if}
-					</div>
-				{/each}
-			</div>
+			<VoiceTranscript {review} inspect={(id) => timelineView?.inspect(id)}>
+				<div class="conversation-empty">
+					<div class="empty-icon"><AudioLines size={29} /></div>
+					<h3>
+						{connected
+							? listening
+								? 'Listening for your voice'
+								: duplex
+									? 'Microphone muted'
+									: 'Send a message'
+							: 'Start a conversation'}
+					</h3>
+					<p>
+						{duplex
+							? connected
+								? 'You can speak while the agent is talking.'
+								: 'Start a session and speak naturally. The agent listens continuously, even while talking. Muted time still counts toward usage.'
+							: offline
+								? 'Type a message to test the pipeline with an echo reply.'
+								: connected
+									? 'Your messages and the agent’s replies will appear here.'
+									: mic
+										? 'Start a session to talk to your agent or send a message.'
+										: 'Start a session to send a message.'}
+					</p>
+					{#if cameraSource === 'room' && !duplex}
+						<div class="prompts">
+							<small>Try asking</small>
+							{#each ['What do you see?', space.question, 'What changed since we started?'] as prompt}
+								<button
+									onclick={() => {
+										text = prompt;
+										composerInput?.focus();
+									}}>{prompt}<ArrowUpRight size={15} /></button
+								>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			</VoiceTranscript>
 			{#if !duplex}<form
 					class="message-form"
 					onsubmit={(e) => {
@@ -954,7 +771,12 @@
 
 	<div class="secondary-panels">
 		{#if !live}
-			<TurnTimelineView bind:this={timelineView} {turns} {elapsed} requests={requestSnapshots} />
+			<TurnTimelineView
+				bind:this={timelineView}
+				turns={review.turns}
+				elapsed={review.elapsed}
+				requests={review.requests}
+			/>
 		{/if}
 		<details bind:open={settingsOpen} bind:this={settingsPanel} class="panel">
 			<summary
@@ -985,7 +807,7 @@
 					</details>
 				{/if}
 			</div>
-			<fieldset disabled={!ready || phase !== 'Disconnected'} class="settings-fields space-y-5">
+			<fieldset disabled={!configurable} class="settings-fields space-y-5">
 				{#if !live}
 					<div class="listener-settings">
 						<label class="flex items-center gap-2">
@@ -1218,67 +1040,59 @@
 					End the session to change providers, capture rate or frame selection.
 				</p>{/if}
 		</details>
-		{#if !live && (camera || frameCount)}
+		{#if !live && (camera || review.frameCount)}
 			<details class="panel">
 				<summary
 					><Images size={19} /><span
-						><strong>Frames sent to the model <span class="count">{frameCount}</span></strong><small
-							>{frameCount
+						><strong>Frames sent to the model <span class="count">{review.frameCount}</span></strong
+						><small
+							>{review.frameCount
 								? 'Review exact images and capture times'
 								: 'Selected images appear after your first question'}</small
 						></span
 					><ChevronDown size={17} class="chevron" /></summary
 				>
-				<FrameReview requests={frameRequests} dropped={droppedRequests} />
+				<FrameReview requests={review.frames} dropped={review.dropped} />
 			</details>
 		{/if}
-		<details class="panel">
+		<details class="panel" bind:open={eventsOpen}>
 			<summary
 				><List size={19} /><span
-					><strong>Session events <span class="count">{entries.length}</span></strong><small
+					><strong>Session events <span class="count">{review.entries.length}</span></strong><small
 						>Requests, provider errors, and playback activity</small
 					></span
 				><ChevronDown size={17} class="chevron" /></summary
 			>
-			<div class="event-panel">
-				<p class="panel-note">
-					Select an event to inspect it. Retained after the session ends; last 300 events.
-				</p>
-				{#if connected && mic && !offline && !live}<button
-						class="finish-speaking"
-						onclick={() => run((agent) => agent.endAudio())}>Finish speaking manually</button
-					>{/if}
-				<div class="event-layout">
-					<div class="event-list">
-						{#each entries as entry, i}<button
-								class="event"
-								class:selected-event={selected === i}
-								onclick={() => (selected = i)}><span>{entry.time}s</span>{entry.label}</button
-							>
-						{:else}<p class="panel-note">
-								No events yet. Start a session to record activity.
-							</p>{/each}
+			{#if eventsOpen}<div class="event-panel">
+					<p class="panel-note">
+						Select an event to inspect it. Retained after the session ends; last 300 events.
+					</p>
+					{#if connected && mic && !offline && !live}<button
+							class="finish-speaking"
+							onclick={() => run((agent) => agent.endAudio())}>Finish speaking manually</button
+						>{/if}
+					<div class="event-layout">
+						<div class="event-list">
+							{#each review.entries as entry (entry)}<button
+									class="event"
+									class:selected-event={review.selected === entry}
+									onclick={() => (review.selected = entry)}
+									><span>{entry.time}s</span>{entry.label}</button
+								>
+							{:else}<p class="panel-note">
+									No events yet. Start a session to record activity.
+								</p>{/each}
+						</div>
+						{#if review.selected}<pre>{review.selected.detail}</pre>{:else}<div class="event-empty">
+								Event details appear here.
+							</div>{/if}
 					</div>
-					{#if selected !== null && entries[selected]}<pre>{entries[selected]
-								.detail}</pre>{:else}<div class="event-empty">Event details appear here.</div>{/if}
-				</div>
-			</div>
+				</div>{/if}
 		</details>
 	</div>
 </main>
 
 <style>
-	button.inspect-request {
-		border: 0;
-		background: transparent;
-		padding: 0;
-		margin-top: 10px;
-		font-size: 12px;
-		color: #176957;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
-	}
 	:global(body:has(.agent-lab)) {
 		background: #f6f8f9;
 	}
@@ -1517,8 +1331,7 @@
 	.camera-card + .conversation {
 		height: clamp(420px, 57vh, 680px);
 	}
-	.no-visual .message-form,
-	.no-visual .conversation-feed {
+	.no-visual .message-form {
 		width: 100%;
 		max-width: 950px;
 		margin: auto;
@@ -1546,14 +1359,6 @@
 		border-radius: 20px;
 		background: #f0f4f6;
 		padding: 3px 10px;
-	}
-	.conversation-feed {
-		flex: 1;
-		height: 0;
-		overflow-y: auto;
-		padding: 20px;
-		min-height: 0;
-		overscroll-behavior: contain;
 	}
 	.conversation-empty {
 		min-height: 100%;
@@ -1616,61 +1421,6 @@
 	.prompts :global(svg) {
 		color: #688188;
 		flex-shrink: 0;
-	}
-	.message {
-		padding: 12px 14px;
-		border-radius: 10px;
-		background: #f2f5f4;
-		margin-bottom: 12px;
-	}
-	.message.user-message {
-		background: #f2f5f8;
-	}
-	.speaker {
-		font-size: 11px;
-		font-weight: 650;
-		color: #6b7c83;
-		margin-bottom: 5px;
-	}
-	.message-text {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		font-size: 14px;
-		line-height: 1.55;
-	}
-	.interruption-marker {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		margin-top: 10px;
-		font-size: 12px;
-		color: #94621d;
-		font-weight: 550;
-		border-top: 1px dashed #d8c5a5;
-		padding-top: 8px;
-	}
-	.cut-accuracy {
-		font-size: 11px;
-		color: #7c7467;
-		margin-top: 4px;
-	}
-	.unplayed-text {
-		margin-top: 10px;
-	}
-	.unplayed-text > summary {
-		display: list-item;
-		list-style: disclosure-closed;
-		padding: 0;
-		font-size: 11px;
-		color: #76838a;
-		border: 0;
-	}
-	.unplayed-text[open] > summary {
-		list-style: disclosure-open;
-	}
-	.unplayed-text > .message-text {
-		color: #78868c;
-		margin-top: 8px;
 	}
 	.message-form {
 		padding: 16px;
@@ -1812,14 +1562,6 @@
 	}
 	.instruction-editor {
 		padding: 20px 20px 0;
-	}
-	.listener-note {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: #096956;
-		font-size: 12px;
-		margin-top: 8px;
 	}
 	.listener-settings {
 		background: #f4f9f8;
@@ -1971,9 +1713,6 @@
 		}
 		.prompts {
 			margin-top: 16px;
-		}
-		.conversation-feed {
-			padding: 14px;
 		}
 		.empty-icon {
 			width: 42px;

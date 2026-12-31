@@ -130,6 +130,9 @@ it('attaches provider JSON by request ID and counts it toward the shared retenti
 	expect(result.requests[0].wire).toBe(wire);
 	expect(result.requests[1].wire).toBeUndefined();
 	expect(result.requests[0].size).toBeGreaterThan(requests[0].size);
+	const retried = attachProviderRequest(result.requests, 'old', { ...wire, attempt: 1 });
+	expect(retried.requests[0].size).toBe(result.requests[0].size);
+	expect(retried.requests[0].wire?.attempt).toBe(1);
 	expect(readableRequest(wire)).toContain('12.345s');
 	expect(readableRequest(wire)).not.toContain('image-bytes');
 	expect(attachProviderRequest(requests, 'evicted', wire).requests.every((r) => !r.wire)).toBe(

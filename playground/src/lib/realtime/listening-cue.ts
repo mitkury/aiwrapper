@@ -1,4 +1,4 @@
-type Cue = { text: string; frame: { samples: number[]; sampleRate: number } };
+export type Cue = { text: string; frame: { samples: number[]; sampleRate: number } };
 
 // Match a ready cue to a dip in the most recent speech, before a long silence.
 export class ListeningCue {

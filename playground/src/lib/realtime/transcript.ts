@@ -1,3 +1,5 @@
+import type { Transcript } from 'aiwrapper/client';
+
 export type PlaybackCut = {
 	itemId: string;
 	playedMs: number;
@@ -19,17 +21,9 @@ export type TranscriptRow = {
 	acknowledgement?: boolean;
 };
 
-type Update = {
-	id?: string | null;
-	text: string;
-	input: boolean;
-	final_result: boolean;
-	text_output: boolean;
-};
-
 export function updateTranscript(
 	rows: TranscriptRow[],
-	event: Update,
+	event: Transcript,
 	mode: 'cascade' | 'openai' | 'gemini',
 	turnId?: number
 ): TranscriptRow[] {
