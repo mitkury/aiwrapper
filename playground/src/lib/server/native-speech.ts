@@ -1,3 +1,4 @@
+import { readPackets } from '../../../../client/src/ndjson.js';
 import { json } from '@sveltejs/kit';
 import { nativeProcess } from './native-process';
 
@@ -10,28 +11,16 @@ type Packet = {
 };
 async function* packets(body: unknown, signal: AbortSignal): AsyncGenerator<Packet> {
 	const response = nativeProcess('speech', body, signal);
-	const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-	let pending = '';
-	try {
-		while (true) {
-			const { value, done } = await reader.read();
-			if (done) throw new Error('Rust speech stream ended before completion');
-			pending += value;
-			let end: number;
-			while ((end = pending.indexOf('\n')) !== -1) {
-				const packet: Packet = JSON.parse(pending.slice(0, end));
-				pending = pending.slice(end + 1);
-				if (packet.error) throw new Error(packet.error);
-				yield packet;
-				if (packet.done) return;
-			}
-			if (pending.length > 1024 * 1024) throw new Error('Rust speech packet exceeded 1 MiB');
-		}
-	} finally {
-		await reader.cancel().catch(() => {});
-		reader.releaseLock();
+	for await (const packet of readPackets<Packet>(response.body!, 'Rust speech packet', 1)) {
+		if (packet.error) throw new Error(packet.error);
+		if (packet.audio && (!Number.isSafeInteger(packet.sampleRate) || (packet.sampleRate ?? 0) <= 0))
+			throw new Error('Invalid speech sample rate');
+		yield packet;
+		if (packet.done) return;
 	}
+	throw new Error('Rust speech stream ended before completion');
 }
+
 export async function nativeTranscribe(
 	audio: ArrayBuffer,
 	sampleRate: number,
@@ -73,7 +62,9 @@ export async function nativeSpeak(
 					const packet = current.value;
 					if (!packet.audio || packet.sampleRate !== rate)
 						throw new Error('Invalid or changed speech PCM format');
-					controller.enqueue(Buffer.from(packet.audio, 'base64'));
+					const pcm = Buffer.from(packet.audio, 'base64');
+					if (!pcm.length || pcm.length % 2) throw new Error('Invalid speech PCM frame');
+					controller.enqueue(pcm);
 					current = await iterator.next();
 				} catch (error) {
 					await iterator.return(undefined);

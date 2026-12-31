@@ -42,7 +42,7 @@ export function languageConfig() {
 	) as Record<ProviderId, { configured: boolean; environmentKey?: string; model: string }>;
 }
 
-/** Only native chat can run offline; speech/live still need real providers. */
+/** The Chat mock is independent of the voice session’s offline setting. */
 export function chatConfig() {
 	const config = languageConfig();
 	if (env.AIWRAPPER_NATIVE_MOCK === '1') {

@@ -1,3 +1,4 @@
+import { readPackets } from './ndjson.js';
 import { SessionInput } from './session-input.js';
 
 export type Packet = { type: string; [key: string]: unknown };
@@ -46,28 +47,12 @@ export class Session {
 		const endpoint = new URL(url, document.baseURI);
 		endpoint.pathname = endpoint.pathname.replace(/\/$/, '') + '/' + id;
 		this.endpoint = endpoint.href;
-		const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-		const limit = 8 * 1024 * 1024;
-		let pending = '';
-		try {
-			while (true) {
-				const { value, done } = await reader.read();
-				this.signal.throwIfAborted();
-				if (done) throw new Error('Session stream closed unexpectedly');
-				pending += value;
-				let end;
-				while ((end = pending.indexOf('\n')) >= 0) {
-					if (end > limit) throw new Error('Session event exceeded 8 MiB');
-					const line = pending.slice(0, end);
-					pending = pending.slice(end + 1);
-					if (line.trim()) yield JSON.parse(line) as Packet;
-					this.signal.throwIfAborted();
-				}
-				if (pending.length > limit) throw new Error('Session event exceeded 8 MiB');
-			}
-		} finally {
-			reader.releaseLock();
+		for await (const packet of readPackets<Packet>(response.body, 'Session event', 8)) {
+			this.signal.throwIfAborted();
+			yield packet;
+			this.signal.throwIfAborted();
 		}
+		throw new Error('Session stream closed unexpectedly');
 	}
 
 	async close() {

@@ -1,4 +1,4 @@
-//! Development host adapter. One JSON request on stdin, NDJSON snapshots on stdout.
+//! Development host adapter. One JSON request on stdin, indexed message updates on stdout.
 //! This example is not a server and is not needed when embedding the crate.
 mod support;
 
@@ -56,21 +56,13 @@ async fn run() -> Result<()> {
                 Error::Invalid("invalid compression budget".into())
             })?)?);
     }
-    let mut snapshots = agent.conversation.messages.clone();
     let outcome = agent
         .run(vec![], &ChatOptions::default(), &mut |event| match event {
             AgentEvent::Streaming { message, index }
             | AgentEvent::ToolResult { message, index } => {
-                if index == snapshots.len() {
-                    snapshots.push(message);
-                } else {
-                    snapshots[index] = message;
-                }
-                emit(json!({"messages":snapshots}));
+                emit(json!({"index": index, "message": message}));
             }
-            AgentEvent::Compressed { checkpoint } => {
-                emit(json!({"messages":snapshots,"compression":checkpoint}))
-            }
+            AgentEvent::Compressed { checkpoint } => emit(json!({"compression": checkpoint})),
             _ => {}
         })
         .await

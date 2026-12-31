@@ -85,9 +85,8 @@
 				getSelectedProviderId(settings.values),
 				selectedModel(),
 				messages,
-				(event) => {
-					if (abortController === controller && Array.isArray(event.messages))
-						messages = event.messages;
+				(updated) => {
+					if (abortController === controller) messages = updated;
 				},
 				controller.signal
 			);

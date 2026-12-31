@@ -1,5 +1,5 @@
 /** Small timing records only. Image payloads remain in the separately bounded frame store. */
-export type StopReason = 'interrupted' | 'session-ended' | 'error';
+type StopReason = 'interrupted' | 'session-ended' | 'error';
 export type RoundTiming = {
 	id: string;
 	request: number;

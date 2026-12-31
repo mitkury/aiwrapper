@@ -1,3 +1,4 @@
+import { readPackets } from '../../../client/src/ndjson.js';
 import type { ProviderId } from './provider-config';
 
 type ChatItem =
@@ -27,8 +28,10 @@ export function messageImages(message: ChatMessage) {
 		);
 }
 
-export type ChatEvent = {
-	messages: ChatMessage[];
+type ChatEvent = {
+	message?: ChatMessage;
+	index?: number;
+	messages?: ChatMessage[];
 	done?: boolean;
 	error?: string;
 };
@@ -37,7 +40,7 @@ export async function runChat(
 	provider: ProviderId,
 	model: string,
 	messages: ChatMessage[],
-	onEvent: (event: ChatEvent) => void,
+	onMessages: (messages: ChatMessage[]) => void,
 	signal: AbortSignal
 ): Promise<void> {
 	const response = await fetch('/api/chat', {
@@ -51,24 +54,26 @@ export async function runChat(
 		throw new Error(body.error || 'Chat request failed');
 	}
 	if (!response.body) throw new Error('Chat response has no stream');
-	const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-	let buffer = '';
-	try {
-		while (true) {
-			const { value, done } = await reader.read();
-			if (done) throw new Error('Chat stream ended before completion');
-			buffer += value;
-			let newline: number;
-			while ((newline = buffer.indexOf('\n')) !== -1) {
-				const event = JSON.parse(buffer.slice(0, newline)) as ChatEvent;
-				buffer = buffer.slice(newline + 1);
-				onEvent(event);
-				if (event.error) throw new Error(event.error);
-				if (event.done) return;
-			}
+	// The final record can contain both the original 8 MiB request and generated media.
+	const history = [...messages];
+	for await (const event of readPackets<ChatEvent>(response.body, 'Chat update', 32)) {
+		signal.throwIfAborted();
+		if (event.message) {
+			const { index } = event;
+			if (
+				index === undefined ||
+				!Number.isInteger(index) ||
+				index < messages.length ||
+				index > history.length
+			)
+				throw new Error('Unexpected chat message index');
+			history[index] = event.message;
+			onMessages([...history]);
+		} else if (Array.isArray(event.messages)) {
+			onMessages(event.messages);
 		}
-	} finally {
-		await reader.cancel().catch(() => undefined);
-		reader.releaseLock();
+		if (event.error) throw new Error(event.error);
+		if (event.done) return;
 	}
+	throw new Error('Chat stream ended before completion');
 }

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { World, pi, type Point } from './world';
 
-export function plant(w: World, x: number, z: number, y = 0, size = 1, flowers = false) {
+function plant(w: World, x: number, z: number, y = 0, size = 1, flowers = false) {
 	const root: Point = [x, y, z];
 	const greens = ['#145948', '#328453', '#74ad3b', '#498c36'];
 	for (let i = 0; i < 18; i++) {

@@ -1,4 +1,4 @@
-import { nativeChat } from '$lib/server/native-chat';
+import { nativeProcess } from '$lib/server/native-process';
 import { json } from '@sveltejs/kit';
 import { getProviderConfig, isProviderId } from '$lib/provider-config';
 import { chatConfig } from '$lib/server/language';
@@ -35,7 +35,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			{ status: 503 }
 		);
 	}
-	return nativeChat(
+	return nativeProcess(
+		'sandbox',
 		{
 			provider: providerId,
 			model: body.model.trim() || config.model,

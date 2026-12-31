@@ -47,6 +47,15 @@ async function ask(messages, mock = false) {
     assert.equal(last.done, true);
     assert.equal(last.error, null);
     assert(events.length > 2, 'expected streaming updates');
+    const history = [...messages];
+    for (const event of events.slice(0, -1)) {
+      assert(!('messages' in event), 'intermediate events must not repeat the whole conversation');
+      if (event.message) {
+        assert(event.index >= messages.length && event.index <= history.length);
+        history[event.index] = event.message;
+      }
+    }
+    assert.deepEqual(history, last.messages);
     return last.messages;
   } finally {
     clearTimeout(timeout);

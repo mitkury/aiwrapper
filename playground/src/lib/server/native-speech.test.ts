@@ -62,3 +62,18 @@ it('aborts the native process even when cancellation arrives during a pending re
 	await response.body!.cancel();
 	expect(signal?.aborted).toBe(true);
 });
+
+it('rejects an oversized complete record in one chunk', async () => {
+	output({ text: 'a'.repeat(1024 * 1024), done: true });
+	await expect(
+		nativeTranscribe(new ArrayBuffer(2), 24000, new AbortController().signal)
+	).rejects.toThrow('Rust speech packet exceeded 1 MiB');
+});
+
+it('rejects invalid PCM metadata and incomplete samples', async () => {
+	output({ audio: 'AAE=', sampleRate: 0 }, { done: true });
+	await expect(nativeSpeak(body, new AbortController().signal)).rejects.toThrow('sample rate');
+	output({ audio: 'AA==', sampleRate: 24000 }, { done: true });
+	const response = await nativeSpeak(body, new AbortController().signal);
+	await expect(response.arrayBuffer()).rejects.toThrow('PCM frame');
+});

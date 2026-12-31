@@ -1,6 +1,6 @@
 import type { RoundTiming, TurnTiming } from './turn-timeline';
 
-export type Activity = {
+type Activity = {
 	label: string;
 	color: string;
 	from?: number;

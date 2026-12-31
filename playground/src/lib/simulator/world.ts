@@ -24,7 +24,7 @@ export function random(seed: number) {
 	};
 }
 
-export type Boundary = { x: number; z: number; width: number; depth: number };
+type Boundary = { x: number; z: number; width: number; depth: number };
 function canStand(x: number, z: number, obstacles: Boundary[]) {
 	return !obstacles.some(
 		(o) => Math.abs(x - o.x) < o.width / 2 + 0.28 && Math.abs(z - o.z) < o.depth / 2 + 0.28
