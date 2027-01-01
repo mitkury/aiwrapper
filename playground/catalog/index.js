@@ -66,6 +66,30 @@ var models = {
     ],
     "creatorId": "agnes-ai"
   },
+  "pewdsiepie/Ajax-9B": {
+    "id": "pewdsiepie/Ajax-9B",
+    "name": "Ajax 9B",
+    "license": "apache-2.0",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "fn-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 262144,
+      "maxOutput": null
+    },
+    "aliases": [
+      "pewdsiepie/Ajax-9B-GPTQ-Int4",
+      "pewdsiepie/Ajax-9B-GGUF",
+      "pewdsiepie/Ajax-9B-MLX-4bit",
+      "pewdsiepie/Ajax-9B-MLX-8bit"
+    ],
+    "creatorId": "ajax"
+  },
   "Aleph-Alpha/Bienenelfe-Mini-Base": {
     "id": "Aleph-Alpha/Bienenelfe-Mini-Base",
     "name": "Bienenelfe Mini Base",
@@ -2876,6 +2900,21 @@ var models = {
     ],
     "creatorId": "deepseek"
   },
+  "ecogpt/preemptive-prompter": {
+    "id": "ecogpt/preemptive-prompter",
+    "name": "Preemptive Prompter",
+    "license": "preemptive-prompter-noncommercial-1.0",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "character",
+      "total": null,
+      "maxOutput": 14
+    },
+    "creatorId": "ecogpt"
+  },
   "eleven_lipsync_v1": {
     "id": "eleven_lipsync_v1",
     "name": "Eleven Lipsync",
@@ -5442,6 +5481,51 @@ var models = {
     "releasedAt": "2026-11-09",
     "creatorId": "lgai"
   },
+  "video-alpha-gen": {
+    "id": "video-alpha-gen",
+    "name": "LTX Alpha Gen",
+    "license": "proprietary",
+    "capabilities": [
+      "img-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 2,
+      "sizes": []
+    },
+    "creatorId": "lightricks"
+  },
+  "video-layout-to-render": {
+    "id": "video-layout-to-render",
+    "name": "LTX Layout to Render",
+    "license": "proprietary",
+    "capabilities": [
+      "txt-in",
+      "img-in",
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "lightricks"
+  },
+  "video-to-video-hdr": {
+    "id": "video-to-video-hdr",
+    "name": "LTX SDR to HDR",
+    "license": "proprietary",
+    "capabilities": [
+      "video-in",
+      "video-out"
+    ],
+    "context": {
+      "maxOutput": 1,
+      "sizes": []
+    },
+    "creatorId": "lightricks"
+  },
   "d1.3": {
     "id": "d1.3",
     "name": "d1.3",
@@ -6966,6 +7050,27 @@ var models = {
       "maxOutput": null
     },
     "creatorId": "neuphonic"
+  },
+  "blitz-1": {
+    "id": "blitz-1",
+    "name": "Nipux Blitz-1",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "fn-out",
+      "reason",
+      "json-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "releasedAt": "2026-12-28",
+    "creatorId": "nipux"
   },
   "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16": {
     "id": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
@@ -9711,6 +9816,21 @@ var models = {
     },
     "creatorId": "resemble-ai"
   },
+  "riverai-org/River-1-Base": {
+    "id": "riverai-org/River-1-Base",
+    "name": "River-1 Base",
+    "license": "river-open-model-license",
+    "capabilities": [
+      "txt-in",
+      "txt-out"
+    ],
+    "context": {
+      "type": "token",
+      "total": 1048576,
+      "maxOutput": null
+    },
+    "creatorId": "river-ai"
+  },
   "sabicap/sabi-noema-1.5": {
     "id": "sabicap/sabi-noema-1.5",
     "name": "Sabi-Noema-1.5",
@@ -11479,6 +11599,25 @@ var models = {
     "releasedAt": "2026-12-24",
     "creatorId": "vllm-sr"
   },
+  "grok-5-beta": {
+    "id": "grok-5-beta",
+    "name": "Grok 5 Beta",
+    "license": "proprietary",
+    "capabilities": [
+      "chat",
+      "txt-in",
+      "txt-out",
+      "img-in",
+      "fn-out",
+      "reason"
+    ],
+    "context": {
+      "type": "token",
+      "total": 576e3,
+      "maxOutput": null
+    },
+    "creatorId": "xai"
+  },
   "grok-4.7": {
     "id": "grok-4.7",
     "name": "Grok 4.7",
@@ -12883,6 +13022,23 @@ var providers = {
       }
     ]
   },
+  "bedrock-global": {
+    "id": "bedrock-global",
+    "name": "Amazon Bedrock Global",
+    "apiUrl": "https://bedrock-runtime.us-east-1.amazonaws.com",
+    "apiDocsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-moonshot-ai-kimi-k3-2-flash.html",
+    "models": [
+      {
+        "creator": "kimi",
+        "include": [
+          "k3.2-flash"
+        ],
+        "idOverrides": {
+          "k3.2-flash": "global.moonshotai.kimi-k3.2-flash"
+        }
+      }
+    ]
+  },
   "bedrock-india": {
     "id": "bedrock-india",
     "name": "Amazon Bedrock India",
@@ -12906,6 +13062,15 @@ var providers = {
     "apiDocsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
     "pricing": {},
     "models": [
+      {
+        "creator": "kimi",
+        "include": [
+          "k3.2-flash"
+        ],
+        "idOverrides": {
+          "k3.2-flash": "us.moonshotai.kimi-k3.2-flash"
+        }
+      },
       {
         "creator": "zai",
         "include": [
@@ -13576,6 +13741,20 @@ var providers = {
       }
     ]
   },
+  "grok": {
+    "id": "grok",
+    "name": "Grok API",
+    "apiUrl": "https://api.grok.com/v1",
+    "apiDocsUrl": "https://docs.grok.com/developers/grok-5-beta",
+    "models": [
+      {
+        "creator": "xai",
+        "include": [
+          "grok-5-beta"
+        ]
+      }
+    ]
+  },
   "groq": {
     "id": "groq",
     "name": "Groq",
@@ -13859,6 +14038,22 @@ var providers = {
       }
     ]
   },
+  "ltx": {
+    "id": "ltx",
+    "name": "LTX API",
+    "apiUrl": "https://api.ltx.io/v2",
+    "apiDocsUrl": "https://docs.ltx.io/welcome/",
+    "models": [
+      {
+        "creator": "lightricks",
+        "include": [
+          "video-alpha-gen",
+          "video-layout-to-render",
+          "video-to-video-hdr"
+        ]
+      }
+    ]
+  },
   "meituan": {
     "id": "meituan",
     "name": "LongCat",
@@ -13988,6 +14183,20 @@ var providers = {
         "creator": "levanto",
         "include": [
           "levanto/sage2"
+        ]
+      }
+    ]
+  },
+  "nipux": {
+    "id": "nipux",
+    "name": "Nipux",
+    "apiUrl": "https://api.nipux.com/v1",
+    "apiDocsUrl": "https://app.nipux.com/docs",
+    "models": [
+      {
+        "creator": "nipux",
+        "include": [
+          "blitz-1"
         ]
       }
     ]
@@ -14369,7 +14578,7 @@ var providers = {
           "raven-1"
         ],
         "idOverrides": {
-          "raven-1": "langchain/raven-1:free"
+          "raven-1": "langchain/raven-1"
         }
       },
       {
@@ -15175,6 +15384,19 @@ var providers = {
     "apiDocsUrl": "https://runware.ai/docs/tools/compatible-apis",
     "models": [
       {
+        "creator": "lightricks",
+        "include": [
+          "video-alpha-gen",
+          "video-layout-to-render",
+          "video-to-video-hdr"
+        ],
+        "idOverrides": {
+          "video-alpha-gen": "lightricks:ltx@alpha-gen",
+          "video-layout-to-render": "lightricks:ltx@layout-to-render",
+          "video-to-video-hdr": "lightricks:ltx@sdr-to-hdr"
+        }
+      },
+      {
         "creator": "minimax",
         "include": [
           "MiniMax-M4",
@@ -15222,13 +15444,17 @@ var providers = {
           "qwen-image-3.5",
           "qwen-audio-3.1-asr-flash-filetrans",
           "qwen-audio-3.1-tts-flash",
-          "qwen-audio-3.1-tts-next"
+          "qwen-audio-3.1-tts-next",
+          "qwen-audio-4-tts",
+          "qwen-audio-4-asr"
         ],
         "idOverrides": {
           "qwen-image-3.5": "alibaba:qwen-image@3.5",
           "qwen-audio-3.1-asr-flash-filetrans": "alibaba:qwen-audio@3.1-asr-flash-filetrans",
           "qwen-audio-3.1-tts-flash": "alibaba:qwen-audio@3.1-tts-flash",
-          "qwen-audio-3.1-tts-next": "alibaba:qwen-audio@3.1-tts-next"
+          "qwen-audio-3.1-tts-next": "alibaba:qwen-audio@3.1-tts-next",
+          "qwen-audio-4-tts": "alibaba:qwen-audio@4-tts",
+          "qwen-audio-4-asr": "alibaba:qwen-audio@4-asr"
         }
       },
       {
@@ -16002,6 +16228,7 @@ var providers = {
         "creator": "xai",
         "include": "all",
         "exclude": [
+          "grok-5-beta",
           "grok-imagine-image-quality",
           "grok-code-fast-1",
           "grok-build-0.1",
@@ -16099,6 +16326,36 @@ var providers = {
   }
 };
 var organizations = {
+  "river-ai": {
+    "name": "River AI",
+    "websiteUrl": "https://river.ai/",
+    "country": "USA",
+    "founded": 2026
+  },
+  "nipux": {
+    "name": "Nipux",
+    "websiteUrl": "https://www.nipux.com/",
+    "country": "CAN",
+    "founded": 2025
+  },
+  "ajax": {
+    "name": "Ajax (PewDiePie)",
+    "websiteUrl": "https://data.pewdiepie.com/",
+    "country": "SWE",
+    "founded": 2026
+  },
+  "lightricks": {
+    "name": "Lightricks",
+    "websiteUrl": "https://www.lightricks.com/",
+    "country": "ISR",
+    "founded": 2013
+  },
+  "ecogpt": {
+    "name": "EcoGPT",
+    "websiteUrl": "https://ecogpt.com/",
+    "country": "USA",
+    "founded": 2026
+  },
   "china-telecom": {
     "name": "China Telecom TeleAI",
     "websiteUrl": "https://www.teleai.com.cn/product/AboutTeleAI_en",
